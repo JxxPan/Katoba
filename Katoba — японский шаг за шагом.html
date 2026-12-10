@@ -1,0 +1,1288 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Katoba — японский шаг за шагом</title>
+<meta name="claude:search" content="Каркас учебной платформы для подготовки к экзамену JLPT N5–N1 на русском языке: главная с обратным отсчётом, каталог учебников и уроков, три режима практики (быстрая, обучение, реальный экзамен), повторение, профиль и инструменты. Похож на сайт PassJapanese. Учебного контента пока нет, только структура.">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>:root{--bg:#f8fafc;--fg:#0f172a;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Noto Sans JP","Segoe UI",sans-serif}body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:#fff}header.sticky{top:env(safe-area-inset-top,0px)}nav.fixed{padding-bottom:env(safe-area-inset-bottom,0px)}*{-webkit-tap-highlight-color:transparent}input[type=date],select{-webkit-appearance:none;appearance:none;background-color:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:.5rem;padding:.5rem .75rem;min-height:2.5rem;font:inherit}select{padding-right:2rem;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center}input[type=date]::-webkit-date-and-time-value{text-align:left}input:focus,select:focus{outline:2px solid #fb7185;outline-offset:1px}</style>
+</head><body><div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>
+"use strict";
+const { useState, useEffect, createContext, useContext, useRef } = React;
+const SECTIONS = {
+    '文字・語彙': { read: 'もじ・ごい', ru: 'Письмо и лексика' },
+    '文法・読解': { read: 'ぶんぽう・どっかい', ru: 'Грамматика и чтение' },
+    '聴解': { read: 'ちょうかい', ru: 'Аудирование' },
+    '言語知識・読解': { read: 'げんごちしき・どっかい', ru: 'Языковые знания и чтение' },
+};
+const S3 = ['文字・語彙', '文法・読解', '聴解'];
+const S2 = ['言語知識・読解', '聴解'];
+const LEVELS = [
+    { id: 'N5', ru: 'Начальный', minutes: 90, pass: 80, sections: S3 },
+    { id: 'N4', ru: 'Базовый', minutes: 115, pass: 90, sections: S3 },
+    { id: 'N3', ru: 'Средний', minutes: 140, pass: 95, sections: S3 },
+    { id: 'N2', ru: 'Выше среднего', minutes: 155, pass: 90, sections: S2 },
+    { id: 'N1', ru: 'Продвинутый', minutes: 165, pass: 100, sections: S2 },
+];
+const COURSES = [
+    { id: 'minna', title: 'Minna no Nihongo', jp: 'みんなの日本語 (みんなのにほんご)', group: 'book', levels: [{ level: 'N5', lessons: 25 }, { level: 'N4', lessons: 25 }] },
+    { id: 'sou', title: 'Nihongo Sou Matome', jp: '日本語総まとめ (にほんごそうまとめ)', group: 'book', levels: [{ level: 'N5', lessons: 42 }, { level: 'N4', lessons: 84 }, { level: 'N3', lessons: 191 }, { level: 'N2', lessons: 235 }, { level: 'N1', lessons: 233 }] },
+    { id: 'shin', title: 'Shin Kanzen Master', jp: '新完全マスター (しんかんぜんマスター)', group: 'book', levels: [{ level: 'N4', lessons: 213 }, { level: 'N3', lessons: 379 }, { level: 'N2', lessons: 204 }, { level: 'N1', lessons: 143 }] },
+    { id: 'tanki', title: 'Tanki Master', jp: '短期マスター (たんきマスター)', group: 'book', levels: [{ level: 'N5', lessons: 32 }, { level: 'N3', lessons: 8 }, { level: 'N1', lessons: 8 }] },
+    { id: 'goukaku', title: 'Goukaku Dekiru', jp: '合格できる (ごうかくできる)', group: 'book', also: ['N5'], levels: [{ level: 'N4', lessons: 35, label: 'N4–N5' }] },
+    { id: 'genki', title: 'Genki', jp: '初級日本語 げんき (しょきゅうにほんご げんき)', group: 'book', also: ['N4'], levels: [{ level: 'N5', lessons: 23, label: 'N5–N4' }] },
+    { id: 'try', title: 'TRY!', jp: 'TRY! 日本語能力試験 (にほんごのうりょくしけん)', group: 'book', levels: [{ level: 'N5', lessons: 24 }, { level: 'N4', lessons: 14 }, { level: 'N3', lessons: 11 }, { level: 'N2', lessons: 14 }, { level: 'N1', lessons: 10 }] },
+    { id: 'pjkanji', title: 'PassJapanese Kanji', jp: '漢字コース (かんじコース)', group: 'pj', levels: [{ level: 'N5', lessons: 30 }, { level: 'N4', lessons: 20 }, { level: 'N3', lessons: 30 }, { level: 'N2', lessons: 40 }, { level: 'N1', lessons: 50 }] },
+    { id: 'pjvocab', title: 'PassJapanese Vocab', jp: '単語コース (たんごコース)', group: 'pj', levels: [{ level: 'N5', lessons: 100 }, { level: 'N4', lessons: 100 }] },
+];
+const PATH = [
+    { level: 'N5', books: [{ id: 'minna', name: 'Minna no Nihongo' }, { id: 'sou', name: 'Sou Matome N5' }] },
+    { level: 'N4', books: [{ id: 'sou', name: 'Sou Matome N4' }, { id: 'goukaku', name: 'Goukaku Dekiru' }] },
+    { level: 'N3', books: [{ id: 'sou', name: 'Sou Matome N3' }, { id: 'tanki', name: 'Tanki Master N3' }] },
+    { level: 'N2', books: [{ id: 'sou', name: 'Sou Matome N2' }] },
+    { level: 'N1', books: [{ id: 'sou', name: 'Sou Matome N1' }, { id: 'tanki', name: 'Tanki Master N1' }] },
+];
+const SSW_FIELDS = [
+    { id: 'kensetsu', ru: 'Строительство', jp: '建設 (けんせつ)' },
+    { id: 'nogyo', ru: 'Сельское хозяйство', jp: '農業 (のうぎょう)' },
+    { id: 'shokuhin', ru: 'Производство продуктов питания и напитков', jp: '飲食料品製造業 (いんしょくりょうひんせいぞうぎょう)' },
+    { id: 'gaishoku', ru: 'Общественное питание', jp: '外食業 (がいしょくぎょう)' },
+    { id: 'kogyo', ru: 'Производство промышленной продукции', jp: '工業製品製造業 (こうぎょうせいひんせいぞうぎょう)' },
+    { id: 'kaigo', ru: 'Уход за пожилыми (Kaigo)', jp: '介護 (かいご)' },
+];
+const EXAMS = [
+    { id: 'nat', ru: 'NAT-TEST (5Q–1Q)', jp: '日本語能力試験対策 NAT-TEST' },
+    { id: 'bjt', ru: 'BJT — тест делового японского', jp: 'ビジネス日本語能力テスト (BJT)' },
+];
+const TOOLS = [
+    { id: 'reader', ru: 'Читалка новостей', jp: 'ニュースリーダー' },
+    { id: 'furigana', ru: 'Фуригана', jp: 'ふりがな' },
+    { id: 'checker', ru: 'Проверка уровня JLPT', jp: 'JLPTチェッカー' },
+    { id: 'romaji', ru: 'Ромадзи', jp: 'ローマ字 (ローマじ)' },
+    { id: 'kana', ru: 'Таблица каны', jp: '五十音 (ごじゅうおん)' },
+    { id: 'katakana', ru: 'Имя катаканой', jp: '名前のカタカナ (なまえのカタカナ)' },
+    { id: 'verbs', ru: 'Спряжение глаголов', jp: '動詞の活用 (どうしのかつよう)' },
+    { id: 'counters', ru: 'Счётные слова', jp: '助数詞 (じょすうし)' },
+    { id: 'holidays', ru: 'Календарь праздников', jp: '祝日 (しゅくじつ)' },
+    { id: 'wareki', ru: 'Конвертер эр', jp: '和暦 (われき)' },
+    { id: 'address', ru: 'Адрес по-японски', jp: '住所 (じゅうしょ)' },
+    { id: 'rirekisho', ru: 'Конструктор резюме', jp: '履歴書 (りれきしょ)' },
+];
+const MODES = [
+    { id: 'quick', ru: 'Быстрая практика', jp: '練習 (れんしゅう)', tag: 'Разминка', desc: 'Без таймера, неограниченный повтор аудио, мгновенный результат с разбивкой по типам заданий.', conds: ['Без таймера', 'Аудио без ограничений', 'Итог сразу'] },
+    { id: 'study', ru: 'Режим обучения', jp: '学習 (がくしゅう)', tag: 'В своём темпе', desc: 'Пауза и повтор аудио в любой момент, панель номеров вопросов, разбор после отправки.', conds: ['Таймер с паузой', 'Свободная навигация', 'Разбор после ответа'] },
+    { id: 'real', ru: 'Реальный экзамен', jp: '本番 (ほんばん)', tag: 'Как на экзамене', desc: 'Секции, пример (例), таймер без паузы, аудио один раз, автозавершение по времени.', conds: ['Аудио 1 раз', 'Пауза отключена', 'Таймер идёт всегда'] },
+];
+const SKILLS = [
+    { id: 'grammar', ru: 'Грамматика', jp: '文法 (ぶんぽう)' }, { id: 'vocabgames', ru: 'Игры со словами', jp: '語彙ゲーム (ごいゲーム)' },
+    { id: 'vocab', ru: 'Лексика', jp: '語彙 (ごい)' }, { id: 'kanji', ru: 'Кандзи', jp: '漢字 (かんじ)' },
+    { id: 'reading', ru: 'Чтение', jp: '読解 (どっかい)' }, { id: 'listening', ru: 'Аудирование', jp: '聴解 (ちょうかい)' },
+];
+const FLAGSHIP = {
+    minna: 'Главный учебник для начинающих: 50 уроков в двух томах. Том I ведёт к N5, том II — к N4.',
+    shin: 'Углублённые курсы по лексике, грамматике, чтению, аудированию и кандзи для подготовки к JLPT.',
+    pjvocab: 'Авторский курс по словам: небольшая порция каждый день, 100 дней на уровень.',
+};
+const LOOP = ['Практика', 'Понимание', 'Запоминание', 'Улучшение', 'Повторная практика'];
+/** Экраны, для которых нужен скриншот-ориентир (используется в RefNote/StubScreen и в списке запроса). */
+const STUBS = {
+    quick: { title: 'Быстрая практика', file: '07_ekran_quick.png', covers: 'Режим «Быстрая практика»', shows: 'Открытый вопрос без таймера, кнопка аудио, итог по типам заданий' },
+    study: { title: 'Режим обучения', file: '08_ekran_study.png', covers: 'Режим «Обучение»', shows: 'Вопрос, таймер с паузой, панель номеров вопросов' },
+    real: { title: 'Реальный экзамен', file: '09_ekran_real.png', covers: 'Режим «Реальный экзамен»', shows: 'Шапка секций, блок 例, таймер, отметки условий' },
+    analysis: { title: 'Разбор вопроса', file: '10_razbor_voprosa.png', covers: 'Блок разбора после отправки', shows: 'Почему верно, почему не подходят остальные, совет преподавателя' },
+    results: { title: 'Итог теста', file: '11_itog_testa.png', covers: 'Экран результата', shows: 'Балл, разбивка по секциям, кнопки «Разбор» и «Повторить»' },
+    compare: { title: 'Сравнение режимов', file: '12_sravnenie_rezhimov.png', covers: 'Ссылка «Сравнить режимы»', shows: 'Страница exam-modes: таблица условий трёх режимов' },
+    archive: { title: 'Архив полных экзаменов', file: '13_arhiv_ekzamenov.png', covers: 'Кнопка «Архив экзаменов»', shows: 'Список полных экзаменов по годам, бейджи «Бесплатно/VIP»' },
+    sprint: { title: 'Спринт и отсчёт', file: '14_sprint_i_otschet.png', covers: 'Ссылка «План спринта»', shows: 'Страница JLPT-sprint: план по дням и обратный отсчёт' },
+    vip: { title: 'VIP-тарифы', file: '15_vip_tarify.png', covers: 'Слоты расширенного режима', shows: 'Сравнение Free/VIP и карточки цен' },
+    auth: { title: 'Вход и регистрация', file: '16_vhod_registratsiya.png', covers: 'Кнопка «Войти / Регистрация»', shows: 'Форма регистрации и входа' },
+    ssw: { title: 'Отраслевой экзамен', file: '17_ssw_pole.png', covers: 'Карточки сфер Tokutei Ginou', shows: 'Страница сферы: секции, число вопросов, время, проходной балл SSW 1 и 2' },
+    nat: { title: 'NAT-TEST', file: '18_nat_test.png', covers: 'Карточка NAT-TEST', shows: 'Страница уровней 5Q–1Q и формата' },
+    bjt: { title: 'BJT', file: '19_bjt.png', covers: 'Карточка BJT', shows: 'Страница формата, частей и порядка сдачи BJT' },
+    review: { title: 'Smart Review', file: '20_smart_review.png', covers: 'Вкладка «Повторение»', shows: 'Очередь карточек, дневной лимит, оценка «помню/забыл»' },
+    mistakes: { title: 'Работа над ошибками', file: '21_oshibki.png', covers: 'Вкладка «Работа над ошибками»', shows: 'Список неверных вопросов с вашим и верным ответом' },
+    lesson: { title: 'Экран урока', file: '22_urok_polnyj.png', covers: 'Экран урока (формула, примеры, заметка)', shows: 'Урок целиком: правило, примеры с переводом, «Заметка преподавателя»' },
+    course: { title: 'Список уроков курса', file: '23_spisok_urokov.png', covers: 'Страница курса', shows: 'Сетка уроков курса с отметками пройдено/бесплатно' },
+    skill: { title: 'Раздел навыка', file: '25_razdel_navyka.png', covers: 'Кнопки Грамматика / Лексика / Кандзи / Чтение / Аудирование', shows: 'Страница одного раздела подготовки к JLPT со списком материалов' },
+    blog: { title: 'Блог', file: '26_blog.png', covers: 'Пункт «Блог» в меню', shows: 'Список статей блога и страница одной статьи' },
+    tools: { title: 'Инструменты', file: '24_instrumenty.png', covers: 'Раздел инструментов', shows: 'Список инструментов и экран одного инструмента' },
+};
+/**
+ * Учебный контент Katoba — наполняется по одному уроку за запрос.
+ * Ориентир по структуре страницы урока: https://passjapanese.com/en
+ * Все тексты, примеры, диалоги и вопросы написаны для Katoba, а не скопированы с источника.
+ * Сейчас: Minna no Nihongo, Урок 1 (N5).
+ */
+const ex = (jp, reading, ru) => ({ jp, reading, ru });
+const words = (r) => r.map(([jp, kana, romaji, ru]) => ({ jp, kana, romaji, ru }));
+const kj = (r) => r.map(([k, read, ru, ex]) => ({ k, read, ru, ex }));
+const mkQ = (n, section, prompt, options, correct, why, others, tip) => {
+    const rest = [...others];
+    return { id: `mnn1-l01-q${n}`, level: 'N5', section, prompt, options, correct, why, whyNot: options.map((_, i) => (i === correct ? '' : rest.shift())), tip };
+};
+const LESSONS = [{
+        id: 'minna-N5-1', courseId: 'minna', level: 'N5', number: 1,
+        title: 'Знакомство', jp: '第1課 はじめまして', subtitle: 'Самопредставление, профессии, национальности и вежливые вопросы.',
+        tags: ['Самопредставление', 'Профессии', 'Национальности', 'Частица は'],
+        teacherNote: '1) Частица は пишется «ха», но читается «ва». 2) さん добавляют только к чужим именам: не к своему и не к имени родных или коллег, когда говорите с посторонними. 3) あなた звучит прямолинейно, поэтому в жизни чаще говорят «фамилия + さん». 4) Классический порядок знакомства: はじめまして → имя + です → どうぞよろしく.',
+        words: words([
+            ['', 'わたし', 'watashi', 'я'], ['', 'あなた', 'anata', 'ты, вы (в жизни используют редко)'], ['あの人', 'あのひと', 'ano hito', 'тот человек; он, она'],
+            ['あの方', 'あのかた', 'ano kata', 'тот человек (вежливо)'], ['', '〜さん', '-san', 'господин, госпожа (суффикс к чужому имени)'], ['', '〜ちゃん', '-chan', 'ласковый суффикс для детей'],
+            ['〜人', '〜じん', '-jin', 'житель, гражданин (アメリカじん — американец)'], ['先生', 'せんせい', 'sensei', 'учитель (о другом человеке)'], ['教師', 'きょうし', 'kyoushi', 'преподаватель (профессия)'],
+            ['学生', 'がくせい', 'gakusei', 'студент'], ['会社員', 'かいしゃいん', 'kaishain', 'служащий компании'], ['社員', 'しゃいん', 'shain', 'сотрудник компании (с названием фирмы)'],
+            ['銀行員', 'ぎんこういん', 'ginkouin', 'банковский служащий'], ['医者', 'いしゃ', 'isha', 'врач'], ['研究者', 'けんきゅうしゃ', 'kenkyuusha', 'исследователь'],
+            ['大学', 'だいがく', 'daigaku', 'университет'], ['病院', 'びょういん', 'byouin', 'больница'], ['誰', 'だれ (どなた)', 'dare (donata)', 'кто (どなた — вежливо)'],
+            ['〜歳', '〜さい', '-sai', '〜 лет (возраст)'], ['何歳', 'なんさい (おいくつ)', 'nansai (oikutsu)', 'сколько лет (おいくつ — вежливо)'], ['', 'はい', 'hai', 'да'], ['', 'いいえ', 'iie', 'нет'],
+            ['初めまして', 'はじめまして', 'hajimemashite', 'здравствуйте, приятно познакомиться (при первой встрече)'], ['', 'どうぞ よろしく', 'douzo yoroshiku', 'рад(а) знакомству'],
+            ['失礼ですが', 'しつれいですが', 'shitsurei desu ga', 'простите, можно спросить…'], ['お名前は?', 'おなまえは', 'onamae wa', 'как вас зовут?'],
+            ['', 'アメリカ', 'amerika', 'США'], ['', 'イギリス', 'igirisu', 'Великобритания'], ['中国', 'ちゅうごく', 'chuugoku', 'Китай'], ['韓国', 'かんこく', 'kankoku', 'Южная Корея'],
+            ['日本', 'にほん', 'nihon', 'Япония'], ['', 'ロシア', 'roshia', 'Россия'], ['', 'インド', 'indo', 'Индия'], ['', 'ブラジル', 'burajiru', 'Бразилия'],
+            ['', 'こちらは〜さんです', 'kochira wa -san desu', 'это господин/госпожа 〜 (при представлении)'], ['〜から来ました', '〜から きました', '-kara kimashita', 'я приехал(а) из 〜'], ['', 'そうです', 'sou desu', 'да, именно так'],
+            ['', 'ちがいます', 'chigaimasu', 'нет, это не так'], ['', 'はたち', 'hatachi', '20 лет'], ['友達', 'ともだち', 'tomodachi', 'друг, подруга'], ['', 'みなさん', 'minasan', 'все (обращение к группе)'], ['', 'すみません', 'sumimasen', 'простите; извините'],
+        ]),
+        grammar: [
+            { title: 'N1 は N2 です', form: 'N1 は N2 です', meaning: 'N1 — это N2. Называем тему и сообщаем о ней, вежливый стиль.',
+                usage: ['は как частица читается «ва».', 'です — вежливая связка, она завершает предложение.', 'Если тема очевидна, её часто опускают.'],
+                mistakes: ['Читать частицу は как «ха».', 'Ставить だ перед です: ✗ 学生だです → ✓ 学生です。'],
+                examples: [ex('私は学生です。', 'わたしは がくせいです。', 'Я студент.'), ex('ミラーさんは会社員です。', 'ミラーさんは かいしゃいんです。', 'Миллер — служащий компании.'), ex('あの人は先生です。', 'あのひとは せんせいです。', 'Тот человек — учитель.')] },
+            { title: 'N1 は N2 じゃありません', form: 'N1 は N2 じゃ ありません', meaning: 'N1 — не N2. Вежливое отрицание.',
+                usage: ['じゃありません — разговорная форма.', 'ではありません — более официальная, для письма и деловой речи.'],
+                mistakes: ['Терять частицу は: ✗ 私 医者じゃありません → ✓ 私は医者じゃありません。'],
+                examples: [ex('私は医者じゃありません。', 'わたしは いしゃじゃ ありません。', 'Я не врач.'), ex('サントスさんは学生ではありません。', 'サントスさんは がくせいでは ありません。', 'Сантос не студент.')] },
+            { title: 'Вопрос с か', form: 'предложение + か', meaning: 'Частица か в конце превращает предложение в вопрос. Знак «?» необязателен.',
+                usage: ['Ответ: はい、〜です / いいえ、〜じゃありません。', 'С вопросительным словом (だれ, なんさい) порядок слов не меняется, か стоит в конце.'],
+                mistakes: ['Ставить か в середину предложения: частица вопроса всегда последняя.'],
+                examples: [ex('あなたは学生ですか。', 'あなたは がくせいですか。', 'Вы студент?'), ex('いいえ、学生じゃありません。', 'いいえ、がくせいじゃ ありません。', 'Нет, не студент.'), ex('あの人はだれですか。', 'あのひとは だれですか。', 'Кто тот человек?'), ex('ゆきちゃんは何歳ですか。', 'ゆきちゃんは なんさいですか。', 'Сколько лет Юки?')] },
+            { title: 'N も', form: 'N1 は N2 です。N3 も N2 です。', meaning: 'も значит «тоже». Заменяет は, когда сообщение повторяется для другой темы.',
+                usage: ['も занимает место は, а не стоит рядом с ним.'],
+                mistakes: ['Ставить оба знака: ✗ ワンさんはも → ✓ ワンさんも。'],
+                examples: [ex('ミラーさんは会社員です。ワンさんも会社員です。', 'ミラーさんは かいしゃいんです。ワンさんも かいしゃいんです。', 'Миллер — служащий. Ван тоже служащий.')] },
+            { title: 'N1 の N2', form: 'N1 の N2', meaning: 'の соединяет два существительных: N1 уточняет N2 (принадлежность, организация).',
+                usage: ['Уточняющее слово стоит перед главным.', 'Часто: организация + の + профессия.'],
+                mistakes: ['Менять порядок: ✗ 学生の大学 (по смыслу «студент университета» — 大学の学生).'],
+                examples: [ex('私はさくら大学の学生です。', 'わたしは さくらだいがくの がくせいです。', 'Я студент университета «Сакура».'), ex('ケンさんはABCの社員です。', 'ケンさんは エービーシーの しゃいんです。', 'Кэн — сотрудник компании ABC.')] },
+            { title: 'Ответы «はい» и «いいえ»', form: 'はい、〜です。 / いいえ、〜じゃありません。', meaning: 'На вопрос «да или нет» отвечают はい («верно») или いいえ («неверно») и затем повторяют суть ответа.',
+                usage: ['Привычнее отвечать целой фразой: はい、そうです / いいえ、ちがいます.', 'Если ответ «нет», сразу называют верную информацию.'],
+                mistakes: ['Ограничиваться голым «はい» или «いいえ»: звучит сухо.', 'Говорить короткое いいえ без пояснения: добавляйте ちがいます или верный ответ.'],
+                examples: [ex('パクさんは学生ですか。', 'パクさんは がくせいですか。', 'Пак студент?'), ex('はい、学生です。', 'はい、がくせいです。', 'Да, студент.'), ex('いいえ、会社員です。', 'いいえ、かいしゃいんです。', 'Нет, служащий компании.')] },
+            { title: 'Вопросы с вопросительным словом', form: 'вопросительное слово + です か', meaning: 'だれ / どなた (кто), なんさい / おいくつ (сколько лет). Вопросительное слово занимает место ответа.',
+                usage: ['どなた и おいくつ — вежливые варианты.', 'Отвечают конкретной информацией, а не はい/いいえ.'],
+                mistakes: ['Отвечать «はい» на вопрос с だれ или なんさい.'],
+                examples: [ex('あの人はだれですか。', 'あのひとは だれですか。', 'Кто тот человек?'), ex('あの人は先生です。', 'あのひとは せんせいです。', 'Он учитель.'), ex('山田さんは何歳ですか。', 'やまださんは なんさいですか。', 'Сколько лет Ямаде?')] },
+            { title: 'Суффиксы 〜さん, 〜ちゃん, 〜じん', form: 'имя + さん / имя + ちゃん / страна + じん', meaning: 'さん — вежливый суффикс к чужому имени, ちゃん — ласковый (дети, близкие), じん — «житель или гражданин страны».',
+                usage: ['さん ставят к фамилии или имени собеседника и третьих лиц.', 'じん присоединяется к названию страны: アメリカじん — американец.'],
+                mistakes: ['Добавлять さん к своему имени: ✗ 私は田中さんです。'],
+                examples: [ex('こちらは山本さんです。', 'こちらは やまもとさんです。', 'Это господин Ямамото.'), ex('ケンさんはカナダ人です。', 'ケンさんは カナダじんです。', 'Кэн — канадец.'), ex('ゆきちゃんは学生じゃありません。', 'ゆきちゃんは がくせいじゃ ありません。', 'Юки не студентка.')] },
+            { title: 'Знакомство в три шага', form: 'はじめまして。N です。〜から 来ました。どうぞ よろしく。', meaning: 'Стандартная последовательность: приветствие, имя и откуда вы, просьба отнестись доброжелательно.',
+                usage: ['〜から来ました — «я приехал(а) из …».', 'В деловой обстановке заканчивайте фразой どうぞ よろしくお願いします。'],
+                mistakes: ['Пропускать завершающее どうぞ よろしく: знакомство звучит оборванным.'],
+                examples: [ex('はじめまして。サラです。ロシアから来ました。どうぞよろしく。', 'はじめまして。サラです。ロシアから きました。どうぞ よろしく。', 'Приятно познакомиться. Я Сара, приехала из России. Рада знакомству.')] },
+        ],
+        dialogues: [
+            { title: 'Первое знакомство', lines: [
+                    { who: 'Танака', jp: 'はじめまして。田中です。どうぞよろしくお願いします。', reading: 'はじめまして。たなかです。どうぞ よろしく おねがいします。', ru: 'Приятно познакомиться. Я Танака. Рад знакомству.' },
+                    { who: 'Ли', jp: 'はじめまして。李です。中国から来ました。', reading: 'はじめまして。リーです。ちゅうごくから きました。', ru: 'Приятно познакомиться. Я Ли. Я приехал из Китая.' },
+                    { who: 'Танака', jp: '李さんは学生ですか。', reading: 'リーさんは がくせいですか。', ru: 'Господин Ли, вы студент?' },
+                    { who: 'Ли', jp: 'はい、大学の学生です。田中さんも学生ですか。', reading: 'はい、だいがくの がくせいです。たなかさんも がくせいですか。', ru: 'Да, студент университета. А вы тоже студент?' },
+                    { who: 'Танака', jp: 'いいえ、私は会社員です。', reading: 'いいえ、わたしは かいしゃいんです。', ru: 'Нет, я служащий компании.' }
+                ] },
+            { title: 'Кто это?', lines: [
+                    { who: 'Сара', jp: 'すみません、あの人はだれですか。', reading: 'すみません、あのひとは だれですか。', ru: 'Простите, кто тот человек?' },
+                    { who: 'Кэн', jp: 'あの人はマイクさんです。医者です。', reading: 'あのひとは マイクさんです。いしゃです。', ru: 'Это Майк. Он врач.' },
+                    { who: 'Сара', jp: 'マイクさんはアメリカ人ですか。', reading: 'マイクさんは アメリカじんですか。', ru: 'Майк американец?' },
+                    { who: 'Кэн', jp: 'いいえ、イギリス人です。', reading: 'いいえ、イギリスじんです。', ru: 'Нет, британец.' }
+                ] },
+        ],
+        passages: [{ title: 'Мой друг', jp: '私はアナです。ブラジル人です。大学の学生です。友達のジョンさんも学生です。ジョンさんはアメリカ人です。',
+                reading: 'わたしは アナです。ブラジルじんです。だいがくの がくせいです。ともだちの ジョンさんも がくせいです。ジョンさんは アメリカじんです。',
+                ru: 'Я Ана. Я бразильянка. Я студентка университета. Мой друг Джон тоже студент. Джон — американец.' }],
+        kanji: kj([
+            ['私', 'わたし · シ', 'я, личное', '私'], ['人', 'ひと · ジン', 'человек', 'あの人, アメリカ人'], ['先', 'セン · さき', 'раньше, впереди', '先生'], ['生', 'セイ · い·きる', 'жизнь, рождение', '先生, 学生'],
+            ['学', 'ガク · まな·ぶ', 'учёба', '学生, 大学'], ['会', 'カイ · あ·う', 'встреча, собрание', '会社員'], ['社', 'シャ', 'фирма, общество', '会社員, 社員'], ['員', 'イン', 'член, служащий', '会社員, 銀行員'],
+            ['銀', 'ギン', 'серебро', '銀行員'], ['行', 'コウ · い·く', 'идти; банк (в слове 銀行)', '銀行員'], ['医', 'イ', 'медицина', '医者'], ['者', 'シャ · もの', 'человек по профессии', '医者, 研究者'],
+            ['大', 'ダイ · おお·きい', 'большой', '大学'], ['病', 'ビョウ', 'болезнь', '病院'], ['院', 'イン', 'учреждение', '病院'], ['日', 'ニチ · ひ', 'день, солнце', '日本'],
+            ['本', 'ホン · もと', 'основа, книга', '日本'], ['国', 'コク · くに', 'страна', '中国, 韓国'], ['中', 'チュウ · なか', 'середина', '中国'],
+        ]),
+        glossary: [['アメリカ', 'США'], ['イギリス', 'Великобритания'], ['イラン', 'Иран'], ['インド', 'Индия'], ['インドネシア', 'Индонезия'], ['エジプト', 'Египет'], ['オーストラリア', 'Австралия'], ['カナダ', 'Канада'],
+            ['サウジアラビア', 'Саудовская Аравия'], ['シンガポール', 'Сингапур'], ['スペイン', 'Испания'], ['タイ', 'Таиланд'], ['韓国（かんこく）', 'Южная Корея'], ['中国（ちゅうごく）', 'Китай'], ['ドイツ', 'Германия'], ['日本（にほん）', 'Япония'],
+            ['ブラジル', 'Бразилия'], ['フランス', 'Франция'], ['ベトナム', 'Вьетнам'], ['マレーシア', 'Малайзия'], ['メキシコ', 'Мексика'], ['ロシア', 'Россия'], ['イタリア', 'Италия'], ['フィリピン', 'Филиппины']],
+    }];
+const QUESTIONS = [
+    mkQ(1, '文法・読解', 'わたし（　）がくせいです。', ['は', 'を', 'の', 'か'], 0, 'Частица は отмечает тему предложения: «Что касается меня — студент».', ['を отмечает прямое дополнение, а здесь нет действия.', 'の связывает два существительных, а нужно указать тему.', 'か делает предложение вопросом, а перед нами утверждение.'], 'は читается «ва», но пишется «ха».'),
+    mkQ(2, '文法・読解', 'ミラーさんは いしゃ（　）。（Миллер не врач.）', ['です', 'じゃありません', 'ですか', 'だです'], 1, 'Для отрицания нужно じゃありません.', ['です утверждает, а нам нужно отрицание.', 'ですか задаёт вопрос.', 'だ и です не употребляются вместе.'], 'Официальный вариант: ではありません.'),
+    mkQ(3, '文字・語彙', '「がくせい」— это…', ['учитель', 'студент', 'врач', 'служащий'], 1, 'がくせい (学生) означает «студент».', ['учитель — せんせい.', 'врач — いしゃ.', 'служащий — かいしゃいん.'], 'Профессии учите вместе с суффиксом いん/しゃ.'),
+    mkQ(4, '文法・読解', 'A：あなたは かんこくじんですか。 B：いいえ、（　）。ちゅうごくじんです。', ['そうです', 'かんこくじんです', 'かんこくじんじゃありません', 'はい'], 2, 'После «いいえ» нужно отрицание: かんこくじんじゃありません.', ['そうです подтверждает, а ответ «нет».', 'Это утверждение, оно противоречит «いいえ».', 'はい значит «да», что не сочетается со следующей фразой.'], 'Ответ «нет» всегда начинайте с いいえ.'),
+    mkQ(5, '文法・読解', 'ワンさんは がくせいです。リーさん（　）がくせいです。（Ли тоже студент.）', ['は', 'も', 'の', 'か'], 1, 'も означает «тоже» и заменяет は.', ['は не передаёт «тоже».', 'の соединяет существительные.', 'か делает вопрос.'], 'Вместо «тоже» используйте も, не добавляя は.'),
+    mkQ(6, '文法・読解', 'わたしは IMC（　）しゃいんです。', ['の', 'は', 'も', 'か'], 0, 'の связывает организацию и профессию: «сотрудник IMC».', ['は уже стоит после «わたし».', 'も означает «тоже».', 'か задаёт вопрос.'], 'Порядок: организация の профессия.'),
+];
+const TABS = [
+    { id: 'home', ru: 'Главная', icon: '🏠' }, { id: 'learn', ru: 'Обучение', icon: '📚' },
+    { id: 'practice', ru: 'Практика', icon: '✍️' }, { id: 'review', ru: 'Повторение', icon: '🔁' },
+    { id: 'profile', ru: 'Профиль', icon: '👤' },
+];
+const init = { level: 'N5', tab: 'home', view: 'home', examDate: '', examLevel: 'N5', days: [], bookmarks: [], review: [], mistakes: [], attempts: [], furigana: true, compact: false, reviewed: {} };
+const KEY = 'katoba:v1';
+const iso = (d) => d.toLocaleDateString('sv');
+function streakOf(days) {
+    const set = new Set(days);
+    const d = new Date();
+    let n = 0;
+    if (!set.has(iso(d)))
+        d.setDate(d.getDate() - 1);
+    while (set.has(iso(d))) {
+        n++;
+        d.setDate(d.getDate() - 1);
+    }
+    return n;
+}
+const Ctx = createContext(null);
+const useApp = () => useContext(Ctx);
+function Provider({ children }) {
+    const [s, set] = useState(() => { try {
+        return { ...init, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    }
+    catch {
+        return init;
+    } });
+    useEffect(() => { try {
+        localStorage.setItem(KEY, JSON.stringify(s));
+    }
+    catch { /* хранилище недоступно */ } }, [s]);
+    const patch = (p) => set(x => ({ ...x, ...p }));
+    const go = (view) => { set(x => ({ ...x, view, tab: TABS.some(t => t.id === view.split('.')[0]) ? view.split('.')[0] : x.tab })); window.scrollTo(0, 0); };
+    const touch = () => set(x => (x.days.includes(iso(new Date())) ? x : { ...x, days: [...x.days, iso(new Date())] }));
+    const toggleBookmark = (v) => set(x => ({ ...x, bookmarks: x.bookmarks.includes(v) ? x.bookmarks.filter(b => b !== v) : [...x.bookmarks, v] }));
+    const reset = () => set(init);
+    return React.createElement(Ctx.Provider, { value: { s, patch, go, touch, toggleBookmark, reset } }, children);
+}
+const Card = ({ children, className = '' }) => React.createElement("div", { className: `rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}` }, children);
+const H = ({ children, sub }) => React.createElement("div", { className: "mb-4" },
+    React.createElement("h2", { className: "text-xl font-bold" }, children),
+    sub && React.createElement("p", { className: "text-sm text-slate-500" }, sub));
+function Btn({ children, onClick, kind = 'primary', disabled, className = '' }) {
+    const c = kind === 'primary' ? 'bg-rose-600 text-white hover:bg-rose-700' : 'border border-slate-300 bg-white hover:bg-slate-50';
+    return React.createElement("button", { disabled: disabled, onClick: onClick, className: `rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${c} ${className}` }, children);
+}
+const Chip = ({ children, on, onClick }) => React.createElement("button", { onClick: onClick, className: `rounded-full border px-3 py-1 text-sm ${on ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 bg-white hover:bg-slate-50'}` }, children);
+function EmptyState({ icon = '📭', title, text, action }) {
+    return React.createElement("div", { className: "rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center" },
+        React.createElement("div", { className: "text-3xl" }, icon),
+        React.createElement("p", { className: "mt-2 font-semibold" }, title),
+        text && React.createElement("p", { className: "mt-1 text-sm text-slate-500" }, text),
+        action && React.createElement("div", { className: "mt-4" }, action));
+}
+function RefNote({ k }) {
+    const s = STUBS[k];
+    return React.createElement("p", { className: "mt-6 rounded-xl border border-dashed border-amber-400 bg-amber-50 p-3 text-xs text-amber-900" },
+        "\uD83D\uDCCC \u041D\u0443\u0436\u0435\u043D \u043E\u0440\u0438\u0435\u043D\u0442\u0438\u0440: ",
+        React.createElement("b", null, s.file),
+        " \u2014 ",
+        s.shows);
+}
+function StubScreen({ k }) {
+    var _a;
+    const { s, go } = useApp();
+    const st = (_a = STUBS[k]) !== null && _a !== void 0 ? _a : STUBS.tools;
+    return React.createElement(Card, null,
+        React.createElement(H, { sub: `Раздел: ${st.covers}` }, st.title),
+        React.createElement(EmptyState, { icon: "\uD83D\uDEA7", title: "\u042D\u043A\u0440\u0430\u043D \u0436\u0434\u0451\u0442 \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442-\u043E\u0440\u0438\u0435\u043D\u0442\u0438\u0440", text: "\u0421\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430 \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u043E\u0432 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442, \u0430 \u0442\u043E\u0447\u043D\u0430\u044F \u043A\u043E\u043C\u043F\u043E\u043D\u043E\u0432\u043A\u0430 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u0438\u044F \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442\u0430 \u0432 \u043F\u0430\u043F\u043A\u0443 Katoba." }),
+        React.createElement(RefNote, { k: k in STUBS ? k : 'tools' }),
+        React.createElement("div", { className: "mt-4" },
+            React.createElement(Btn, { onClick: () => go(s.tab) }, "\u2190 \u041D\u0430\u0437\u0430\u0434")));
+}
+function QuestionCard({ q, n, total, picked, submitted, hideAnalysis, marked, onPick, onSubmit, onMark }) {
+    const open = submitted && !hideAnalysis;
+    return React.createElement(Card, null,
+        React.createElement("div", { className: "mb-2 flex items-center justify-between text-xs text-slate-500" },
+            React.createElement("span", null,
+                "\u0412\u043E\u043F\u0440\u043E\u0441 ",
+                n,
+                " \u0438\u0437 ",
+                total,
+                " \u00B7 ",
+                q.section),
+            React.createElement("button", { onClick: onMark, title: "\u0417\u0430\u043A\u043B\u0430\u0434\u043A\u0430" }, marked ? '★' : '☆')),
+        React.createElement("p", { className: "mb-4 text-lg font-medium" }, q.prompt),
+        React.createElement("div", { className: "grid gap-2" }, q.options.map((o, k) => {
+            const c = open ? (k === q.correct ? 'border-emerald-500 bg-emerald-50' : k === picked ? 'border-rose-500 bg-rose-50' : 'border-slate-200') : picked === k ? 'border-rose-600 bg-rose-50' : 'border-slate-200';
+            return React.createElement("button", { key: k, disabled: submitted, onClick: () => onPick(k), className: `flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-left ${c}` },
+                React.createElement("span", { className: "grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-sm font-semibold" }, k + 1),
+                o);
+        })),
+        React.createElement("div", { className: "mt-4" },
+            React.createElement(Btn, { disabled: picked == null || submitted, onClick: onSubmit }, submitted ? 'Ответ отправлен' : 'Отправить ответ')),
+        submitted && hideAnalysis && React.createElement("p", { className: "mt-4 text-sm text-slate-500" }, "\u0420\u0430\u0437\u0431\u043E\u0440 \u043E\u0442\u043A\u0440\u043E\u0435\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u0430."),
+        open && React.createElement("div", { className: "mt-4 space-y-3 rounded-xl bg-slate-50 p-4 text-sm" },
+            React.createElement("div", null,
+                React.createElement("b", { className: "text-emerald-700" },
+                    "\u041F\u043E\u0447\u0435\u043C\u0443 \u0432\u0435\u0440\u0435\u043D \u0432\u0430\u0440\u0438\u0430\u043D\u0442 ",
+                    q.correct + 1,
+                    "."),
+                " ",
+                q.why),
+            React.createElement("div", null,
+                React.createElement("b", null, "\u041F\u043E\u0447\u0435\u043C\u0443 \u043D\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0442 \u043E\u0441\u0442\u0430\u043B\u044C\u043D\u044B\u0435."),
+                React.createElement("ul", { className: "mt-1 list-disc pl-5" }, q.options.map((_, k) => k !== q.correct && React.createElement("li", { key: k },
+                    "\u0412\u0430\u0440\u0438\u0430\u043D\u0442 ",
+                    k + 1,
+                    ": ",
+                    q.whyNot[k])))),
+            React.createElement("div", null,
+                React.createElement("b", { className: "text-rose-700" }, "\u0421\u043E\u0432\u0435\u0442 \u043F\u0440\u0435\u043F\u043E\u0434\u0430\u0432\u0430\u0442\u0435\u043B\u044F."),
+                " ",
+                q.tip)));
+}
+const FAQ = [
+    ['Что такое JLPT?', 'Официальный экзамен по японскому языку (Japanese-Language Proficiency Test), его проводят Japan Foundation и JEES. Пять уровней: от N5 (начальный) до N1 (продвинутый).'],
+    ['Чем отличаются режимы практики?', 'Быстрая практика — разминка с мгновенным итогом. Режим обучения — свой темп, пауза и разбор. Реальный экзамен — таймер, секции и аудио один раз, как на тесте.'],
+    ['Это бесплатно?', 'Каркас открыт без регистрации. Расширенные возможности (VIP) пока обозначены слотами, цены не заданы.'],
+    ['Где посмотреть свои ответы и ошибки?', 'В Профиле: история попыток, статистика и работа над ошибками.'],
+];
+const BENEFITS = [
+    ['Короткие занятия каждый день', '15 минут хватает: выберите урок, немного потренируйтесь и всегда знайте, что делать дальше.'],
+    ['Колода повторения собирается сама', 'Слова урока и грамматика попадают в Smart Review одной кнопкой, а ошибки из тестов — автоматически.'],
+    ['Расписание, а не гора карточек', 'Повторения распределены по дням, поэтому вы видите, что повторить сегодня, а не бесконечную стопку.'],
+];
+function Home() {
+    const { s, patch, go, toggleBookmark } = useApp();
+    const [pick, setPick] = useState(null);
+    const [sent, setSent] = useState(false);
+    const [faq, setFaq] = useState(null);
+    const left = s.examDate ? Math.ceil((new Date(s.examDate).getTime() - Date.now()) / 864e5) : null;
+    const due = s.review.filter(r => r.due <= iso(new Date())).length;
+    const demo = QUESTIONS[0];
+    const note = LESSONS[0];
+    const test = (l) => { patch({ level: l }); go('practice'); };
+    const stat = (v, l, to) => React.createElement("button", { onClick: () => go(to), className: "rounded-2xl border bg-white p-4 text-left shadow-sm hover:bg-slate-50" },
+        React.createElement("div", { className: "text-2xl font-bold" }, v),
+        React.createElement("div", { className: "text-xs text-slate-500" }, l));
+    const books = COURSES.filter(c => c.group === 'book');
+    const pj = COURSES.filter(c => c.group === 'pj');
+    const chipRow = (c) => React.createElement("button", { key: c.id, onClick: () => go(`learn.course.${c.id}`), className: "rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-rose-400" },
+        React.createElement("div", { className: "font-semibold" }, c.title),
+        React.createElement("div", { className: "text-xs text-slate-500" }, c.jp),
+        React.createElement("div", { className: "mt-2 flex flex-wrap gap-1" }, c.levels.map(l => { var _a, _b; return React.createElement("span", { key: l.level, className: "rounded bg-slate-100 px-2 py-0.5 text-xs" }, (_a = l.label) !== null && _a !== void 0 ? _a : l.level,
+            " \u00B7 ", (_b = l.lessons) !== null && _b !== void 0 ? _b : '—'); })));
+    return React.createElement("div", { className: "space-y-10" },
+        React.createElement(Card, { className: "bg-gradient-to-br from-rose-50 to-white" },
+            React.createElement("p", { className: "text-xs font-semibold text-rose-600" }, "\u65E5\u672C\u8A9E (\u306B\u307B\u3093\u3054) \u2014 \u044F\u043F\u043E\u043D\u0441\u043A\u0438\u0439 \u044F\u0437\u044B\u043A"),
+            React.createElement("h1", { className: "mt-1 text-2xl font-bold md:text-3xl" }, "\u042F\u043F\u043E\u043D\u0441\u043A\u0438\u0439 \u0448\u0430\u0433 \u0437\u0430 \u0448\u0430\u0433\u043E\u043C \u2014 \u043E\u0442 \u043F\u0435\u0440\u0432\u043E\u0433\u043E \u0443\u0440\u043E\u043A\u0430 \u0434\u043E JLPT N1"),
+            React.createElement("p", { className: "mt-2 text-sm text-slate-600" }, "\u0423\u0440\u043E\u043A\u0438 \u043F\u043E \u0443\u0447\u0435\u0431\u043D\u0438\u043A\u0430\u043C, \u043F\u0440\u043E\u0431\u043D\u044B\u0435 \u0442\u0435\u0441\u0442\u044B \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u0430 \u0438 \u0443\u043C\u043D\u043E\u0435 \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435 \u2014 \u0432 \u043E\u0434\u043D\u043E\u043C \u043C\u0435\u0441\u0442\u0435."),
+            React.createElement("div", { className: "mt-4 flex flex-wrap gap-2" },
+                React.createElement(Btn, { onClick: () => go('practice.run.quick') },
+                    "\u041F\u0440\u043E\u0431\u043D\u044B\u0439 \u0442\u0435\u0441\u0442 ",
+                    s.level,
+                    " \u2014 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E \u2192"),
+                React.createElement(Btn, { kind: "ghost", onClick: () => go('learn') }, "\u041F\u0443\u0442\u044C \u043F\u043E \u0443\u0447\u0435\u0431\u043D\u0438\u043A\u0430\u043C")),
+            React.createElement("div", { className: "mt-4 rounded-xl border bg-white p-4" },
+                React.createElement("p", { className: "text-xs font-semibold text-slate-500" }, "\u0412\u0410\u0428 \u0411\u0415\u0421\u041F\u041B\u0410\u0422\u041D\u042B\u0419 \u041F\u0420\u041E\u0411\u041D\u042B\u0419 \u0422\u0415\u0421\u0422"),
+                React.createElement("p", { className: "font-semibold" },
+                    "JLPT ",
+                    s.level,
+                    " \u00B7 \u0444\u043E\u0440\u043C\u0430\u0442 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u0430 \u00B7 \u0431\u044B\u0441\u0442\u0440\u0430\u044F \u043F\u0440\u0430\u043A\u0442\u0438\u043A\u0430"),
+                React.createElement("p", { className: "text-xs text-slate-500" }, "\u0411\u0435\u0437 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u0438 \u0431\u0430\u043D\u043A\u043E\u0432\u0441\u043A\u043E\u0439 \u043A\u0430\u0440\u0442\u044B."),
+                React.createElement("div", { className: "mt-2 flex flex-wrap items-center gap-2" },
+                    React.createElement("span", { className: "text-sm text-slate-500" }, "\u0414\u0440\u0443\u0433\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C:"),
+                    LEVELS.map(l => React.createElement(Chip, { key: l.id, on: s.level === l.id, onClick: () => patch({ level: l.id }) }, l.id)))),
+            React.createElement("div", { className: "mt-4 flex flex-wrap gap-2 text-xs" }, ['✓ Разбор каждого ответа', '✓ Режимы как на экзамене', '✓ Умное повторение'].map(x => React.createElement("span", { key: x, className: "rounded-full bg-white px-3 py-1 shadow-sm" }, x)))),
+        React.createElement("div", { className: "grid gap-4 md:grid-cols-3" },
+            React.createElement(Card, { className: "md:col-span-2" },
+                React.createElement(H, { sub: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0434\u0430\u0442\u0443 \u0438 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u0430" }, "\u041E\u0431\u0440\u0430\u0442\u043D\u044B\u0439 \u043E\u0442\u0441\u0447\u0451\u0442 \u0434\u043E \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u0430"),
+                React.createElement("div", { className: "flex flex-wrap items-end gap-3" },
+                    React.createElement("label", { className: "text-sm" },
+                        "\u0414\u0430\u0442\u0430",
+                        React.createElement("input", { type: "date", value: s.examDate, onChange: e => patch({ examDate: e.target.value }), className: "mt-1 block rounded-lg border px-3 py-2" })),
+                    React.createElement("label", { className: "text-sm" },
+                        "\u0423\u0440\u043E\u0432\u0435\u043D\u044C",
+                        React.createElement("select", { value: s.examLevel, onChange: e => patch({ examLevel: e.target.value }), className: "mt-1 block rounded-lg border px-3 py-2" }, LEVELS.map(l => React.createElement("option", { key: l.id }, l.id)))),
+                    React.createElement("div", { className: "ml-auto text-right" }, left === null ? React.createElement("p", { className: "text-sm text-slate-500" }, "\u0414\u0430\u0442\u0430 \u043D\u0435 \u0432\u044B\u0431\u0440\u0430\u043D\u0430") : React.createElement(React.Fragment, null,
+                        React.createElement("div", { className: "text-3xl font-bold text-rose-600" }, Math.max(left, 0)),
+                        React.createElement("div", { className: "text-xs text-slate-500" }, left > 0 ? `дн. до JLPT ${s.examLevel}` : 'экзамен уже прошёл или сегодня')))),
+                React.createElement("button", { onClick: () => go('stub.sprint'), className: "mt-3 text-sm text-rose-600 underline" }, "\u041F\u043B\u0430\u043D \u0441\u043F\u0440\u0438\u043D\u0442\u0430 \u043F\u0435\u0440\u0435\u0434 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u043E\u043C")),
+            React.createElement("div", { className: "grid grid-cols-2 gap-3 md:grid-cols-1" },
+                stat(`🔥 ${streakOf(s.days)}`, 'дн. подряд (стрик)', 'profile'),
+                stat(due, 'повторений на сегодня', 'review'))),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u041A\u0430\u0436\u0434\u044B\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C: \u0443\u0447\u0435\u0431\u043D\u0438\u043A + \u043F\u0440\u043E\u0431\u043D\u044B\u0439 \u0442\u0435\u0441\u0442 \u0432 \u0444\u043E\u0440\u043C\u0430\u0442\u0435 JLPT" }, "\u0412\u0430\u0448 \u043F\u0443\u0442\u044C \u0432 \u044F\u043F\u043E\u043D\u0441\u043A\u043E\u043C"),
+            React.createElement("div", { className: "space-y-3" },
+                React.createElement("div", { className: "flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 shadow-sm" },
+                    React.createElement("b", null, "\u3042"),
+                    " \u0410\u0437\u0431\u0443\u043A\u0430 (\u0445\u0438\u0440\u0430\u0433\u0430\u043D\u0430 \u0438 \u043A\u0430\u0442\u0430\u043A\u0430\u043D\u0430) ",
+                    React.createElement(Btn, { kind: "ghost", className: "ml-auto", onClick: () => go('tools.kana') }, "\u0422\u0430\u0431\u043B\u0438\u0446\u0430 \u043A\u0430\u043D\u044B")),
+                PATH.map(p => React.createElement("div", { key: p.level, className: "flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3 shadow-sm" },
+                    React.createElement("span", { className: "w-10 text-lg font-bold text-rose-600" }, p.level),
+                    p.books.map(b => React.createElement(Chip, { key: b.name, onClick: () => go(`learn.course.${b.id}`) }, b.name)),
+                    React.createElement(Btn, { className: "ml-auto", onClick: () => test(p.level) },
+                        "\u0422\u0435\u0441\u0442 ",
+                        p.level))),
+                React.createElement("div", { className: "flex items-center gap-2 rounded-xl border bg-white p-3 shadow-sm" },
+                    React.createElement("span", { className: "w-10 text-lg font-bold text-rose-600" }, "BJT"),
+                    React.createElement("span", { className: "text-sm" }, "\u0422\u0435\u0441\u0442 \u0434\u0435\u043B\u043E\u0432\u043E\u0433\u043E \u044F\u043F\u043E\u043D\u0441\u043A\u043E\u0433\u043E: \u0444\u043E\u0440\u043C\u0430\u0442, \u0447\u0430\u0441\u0442\u0438, \u043F\u043E\u0440\u044F\u0434\u043E\u043A \u0441\u0434\u0430\u0447\u0438"),
+                    React.createElement(Btn, { kind: "ghost", className: "ml-auto", onClick: () => go('learn.exam.bjt') }, "\u041E\u0442\u043A\u0440\u044B\u0442\u044C")))),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u0422\u0435 \u0436\u0435 \u043A\u043D\u0438\u0433\u0438, \u0447\u0442\u043E \u0432 \u044F\u0437\u044B\u043A\u043E\u0432\u044B\u0445 \u0448\u043A\u043E\u043B\u0430\u0445, \u0443\u0440\u043E\u043A \u0437\u0430 \u0443\u0440\u043E\u043A\u043E\u043C" }, "\u0423\u0447\u0438\u0442\u0435\u0441\u044C \u043F\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u043C \u0443\u0447\u0435\u0431\u043D\u0438\u043A\u0430\u043C"),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-3" }, books.map(chipRow))),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u041E\u0434\u043D\u0430 \u0446\u0435\u043B\u044C \u0432 \u0434\u0435\u043D\u044C, \u0442\u0435\u0441\u0442\u044B \u0441 \u0440\u0430\u0437\u0431\u043E\u0440\u043E\u043C" }, "\u041A\u0443\u0440\u0441\u044B \u043F\u043E \u043A\u0430\u043D\u0434\u0437\u0438 \u0438 \u0441\u043B\u043E\u0432\u0430\u043C"),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-2" }, pj.map(chipRow))),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u041D\u0430\u0432\u044B\u043A \u0438 \u044F\u043F\u043E\u043D\u0441\u043A\u0438\u0439 (JFT-Basic \u0438\u043B\u0438 JLPT N4 \u0438 \u0432\u044B\u0448\u0435)" }, "Tokutei Ginou \u2014 \u043E\u0442\u0440\u0430\u0441\u043B\u0435\u0432\u044B\u0435 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u044B SSW 1\u20132"),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-3" }, SSW_FIELDS.map(f => React.createElement("button", { key: f.id, onClick: () => go(`learn.ssw.${f.id}`), className: "rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-rose-400" },
+                React.createElement("div", { className: "font-semibold" }, f.ru),
+                React.createElement("div", { className: "text-xs text-slate-500" }, f.jp)))),
+            React.createElement(Btn, { kind: "ghost", className: "mt-3", onClick: () => go('learn.exam.nat') }, "\u0415\u0449\u0451 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u044B: NAT-TEST")),
+        demo && React.createElement("section", null,
+            React.createElement(H, { sub: "\u041D\u0435 \u043F\u0440\u043E\u0441\u0442\u043E \u00AB\u0432\u0435\u0440\u043D\u043E/\u043D\u0435\u0432\u0435\u0440\u043D\u043E\u00BB: \u043F\u043E\u0447\u0435\u043C\u0443 \u0432\u0435\u0440\u043D\u044B\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0432\u0435\u0440\u0435\u043D, \u043F\u043E\u0447\u0435\u043C\u0443 \u043D\u0435 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0442 \u043E\u0441\u0442\u0430\u043B\u044C\u043D\u044B\u0435 \u0438 \u0441\u043E\u0432\u0435\u0442 \u043F\u0440\u0435\u043F\u043E\u0434\u0430\u0432\u0430\u0442\u0435\u043B\u044F" }, "\u041F\u043E\u0441\u043B\u0435 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u043E\u0442\u0432\u0435\u0442\u0430 \u2014 \u0440\u0430\u0437\u0431\u043E\u0440"),
+            React.createElement(QuestionCard, { q: demo, n: 1, total: 1, picked: pick, submitted: sent, marked: s.bookmarks.includes('home'), onPick: setPick, onSubmit: () => setSent(true), onMark: () => toggleBookmark('home') }),
+            React.createElement(Btn, { kind: "ghost", className: "mt-3", onClick: () => go('practice.run.quick') }, "\u041F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u0446\u0435\u043B\u044B\u0439 \u0442\u0435\u0441\u0442 \u2192")),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u0417\u0432\u0443\u043A \u043E\u0434\u0438\u043D \u0440\u0430\u0437, \u0442\u0430\u0439\u043C\u0435\u0440 \u043D\u0435 \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442\u0441\u044F, \u0441\u0435\u043A\u0446\u0438\u0438 \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u044E\u0442\u0441\u044F" }, "\u0423\u0441\u043B\u043E\u0432\u0438\u044F, \u043A\u0430\u043A \u0432 \u0434\u0435\u043D\u044C \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u0430"),
+            React.createElement("div", { className: "grid gap-4 md:grid-cols-3" }, MODES.map(m => React.createElement(Card, { key: m.id },
+                React.createElement("span", { className: "text-xs font-semibold text-slate-500" }, m.tag),
+                React.createElement("h3", { className: "text-lg font-bold" }, m.ru),
+                React.createElement("p", { className: "mt-2 text-sm" }, m.desc),
+                React.createElement(Btn, { className: "mt-3 w-full", onClick: () => go(`practice.run.${m.id}`) }, "\u041D\u0430\u0447\u0430\u0442\u044C")))),
+            React.createElement(Btn, { kind: "ghost", className: "mt-3", onClick: () => go('stub.compare') }, "\u0421\u0440\u0430\u0432\u043D\u0438\u0442\u044C \u0432\u0441\u0435 \u0442\u0440\u0438 \u0440\u0435\u0436\u0438\u043C\u0430")),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u041A\u0430\u0436\u0434\u044B\u0439 \u0432\u043E\u043F\u0440\u043E\u0441 \u043F\u0438\u0442\u0430\u0435\u0442 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0435 \u0437\u0430\u043D\u044F\u0442\u0438\u0435" }, "\u041A\u0430\u043A \u044D\u0442\u043E \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442"),
+            React.createElement("div", { className: "flex flex-wrap items-center gap-2" }, LOOP.map((x, i) => React.createElement("span", { key: x, className: "flex items-center gap-2" },
+                React.createElement("span", { className: "rounded-lg bg-rose-50 px-3 py-1 text-sm font-medium text-rose-700" },
+                    i + 1,
+                    ". ",
+                    x),
+                i < LOOP.length - 1 && React.createElement("span", null, "\u2192"))))),
+        React.createElement("section", null,
+            React.createElement(H, null, "\u0423\u0447\u0438\u0442\u0435\u0441\u044C, \u043D\u0435 \u0432\u044B\u0433\u043E\u0440\u0430\u044F"),
+            React.createElement("div", { className: "grid gap-4 md:grid-cols-3" }, BENEFITS.map(([t, d]) => React.createElement(Card, { key: t },
+                React.createElement("b", null, t),
+                React.createElement("p", { className: "mt-1 text-sm text-slate-600" }, d)))),
+            React.createElement(Btn, { kind: "ghost", className: "mt-3", onClick: () => go('review') }, "\u041A\u0430\u043A \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 Smart Review \u2192")),
+        note && React.createElement("section", null,
+            React.createElement(H, { sub: "\u041F\u0440\u0438\u043C\u0435\u0440 \u0437\u0430\u043C\u0435\u0442\u043A\u0438 \u043F\u0440\u0435\u043F\u043E\u0434\u0430\u0432\u0430\u0442\u0435\u043B\u044F \u0438\u0437 \u0423\u0440\u043E\u043A\u0430 1 (Minna no Nihongo, N5)" }, "\u0416\u0438\u0432\u043E\u0439 \u043F\u0440\u0438\u043C\u0435\u0440 \u0443\u0440\u043E\u043A\u0430"),
+            React.createElement(Card, { className: "bg-amber-50" },
+                React.createElement("p", { className: "text-sm" }, note.teacherNote),
+                React.createElement(Btn, { className: "mt-3", onClick: () => go('learn.lesson.minna.N5.1') }, "\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0423\u0440\u043E\u043A 1 \u2192"))),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E, \u0440\u0430\u0441\u0448\u0438\u0440\u044F\u0439\u0442\u0435 \u043F\u043E \u043C\u0435\u0440\u0435 \u043D\u0435\u043E\u0431\u0445\u043E\u0434\u0438\u043C\u043E\u0441\u0442\u0438" }, "\u0422\u0430\u0440\u0438\u0444\u044B"),
+            React.createElement("div", { className: "grid gap-4 md:grid-cols-2" },
+                React.createElement(Card, null,
+                    React.createElement("b", null, "\u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E"),
+                    React.createElement("p", { className: "text-2xl font-bold" }, "0 \u20BD"),
+                    React.createElement("ul", { className: "mt-2 list-disc pl-5 text-sm" },
+                        React.createElement("li", null, "\u0411\u044B\u0441\u0442\u0440\u0430\u044F \u043F\u0440\u0430\u043A\u0442\u0438\u043A\u0430 \u0438 \u0440\u0435\u0436\u0438\u043C \u043E\u0431\u0443\u0447\u0435\u043D\u0438\u044F"),
+                        React.createElement("li", null, "\u0423\u0440\u043E\u043A\u0438, \u0441\u043B\u043E\u0432\u0430\u0440\u044C \u0438 \u0433\u0440\u0430\u043C\u043C\u0430\u0442\u0438\u043A\u0430 \u0441 \u0440\u0430\u0437\u0431\u043E\u0440\u043E\u043C"),
+                        React.createElement("li", null, "Smart Review \u0434\u043E 20 \u043A\u0430\u0440\u0442\u043E\u0447\u0435\u043A \u0432 \u0434\u0435\u043D\u044C")),
+                    React.createElement(Btn, { className: "mt-3", onClick: () => go('practice') }, "\u041D\u0430\u0447\u0430\u0442\u044C \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E")),
+                React.createElement(Card, { className: "border-rose-300" },
+                    React.createElement("b", null, "VIP (\u0440\u0430\u0441\u0448\u0438\u0440\u0435\u043D\u043D\u044B\u0439 \u0440\u0435\u0436\u0438\u043C)"),
+                    React.createElement("p", { className: "text-2xl font-bold" }, "\u0426\u0435\u043D\u0430 \u0443\u0442\u043E\u0447\u043D\u044F\u0435\u0442\u0441\u044F"),
+                    React.createElement("ul", { className: "mt-2 list-disc pl-5 text-sm" },
+                        React.createElement("li", null, "\u041F\u043E\u043B\u043D\u044B\u0435 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u044B \u0438 \u0440\u0435\u0430\u043B\u044C\u043D\u044B\u0439 \u0440\u0435\u0436\u0438\u043C \u0431\u0435\u0437 \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u0439"),
+                        React.createElement("li", null, "\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u044B\u0439 \u0430\u043D\u0430\u043B\u0438\u0437 \u0441\u043B\u0430\u0431\u044B\u0445 \u043C\u0435\u0441\u0442"),
+                        React.createElement("li", null, "\u0411\u0435\u0437\u043B\u0438\u043C\u0438\u0442\u043D\u044B\u0439 Smart Review")),
+                    React.createElement(Btn, { className: "mt-3", onClick: () => go('stub.vip') }, "\u0423\u0437\u043D\u0430\u0442\u044C \u043E VIP")))),
+        React.createElement("section", null,
+            React.createElement(H, null, "\u0427\u0430\u0441\u0442\u044B\u0435 \u0432\u043E\u043F\u0440\u043E\u0441\u044B"),
+            React.createElement("div", { className: "space-y-2" }, FAQ.map(([q, a], i) => React.createElement("div", { key: q, className: "rounded-xl border bg-white" },
+                React.createElement("button", { onClick: () => setFaq(faq === i ? null : i), className: "flex w-full justify-between px-4 py-3 text-left font-medium" },
+                    q,
+                    React.createElement("span", null, faq === i ? '−' : '+')),
+                faq === i && React.createElement("p", { className: "px-4 pb-3 text-sm text-slate-600" }, a))))),
+        React.createElement(Card, { className: "text-center" },
+            React.createElement("h2", { className: "text-xl font-bold" }, "\u041D\u0430\u0447\u043D\u0438\u0442\u0435 \u043F\u0435\u0440\u0432\u044B\u0439 \u0443\u0440\u043E\u043A \u2014 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E"),
+            React.createElement("p", { className: "text-sm text-slate-500" }, "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0438 \u043B\u044E\u0431\u043E\u0439 \u0443\u0447\u0435\u0431\u043D\u0438\u043A. \u041A\u0430\u0440\u0442\u0430 \u043D\u0435 \u043D\u0443\u0436\u043D\u0430."),
+            React.createElement("div", { className: "mt-3 flex flex-wrap justify-center gap-2" },
+                React.createElement(Btn, { onClick: () => go('learn.lesson.minna.N5.1') }, "\u041D\u0430\u0447\u0430\u0442\u044C \u0423\u0440\u043E\u043A 1"),
+                React.createElement(Btn, { kind: "ghost", onClick: () => go('learn') }, "\u0412\u0441\u0435 \u043A\u0443\u0440\u0441\u044B"))),
+        React.createElement("div", { className: "grid gap-6 border-t pt-6 text-sm md:grid-cols-3" },
+            React.createElement("div", null,
+                React.createElement("b", null, "\u042D\u043A\u0437\u0430\u043C\u0435\u043D\u044B"),
+                React.createElement("div", { className: "mt-2 flex flex-col items-start gap-1" },
+                    LEVELS.map(l => React.createElement("button", { key: l.id, className: "text-slate-600 hover:underline", onClick: () => test(l.id) },
+                        "JLPT ",
+                        l.id,
+                        " \u2014 \u0442\u0435\u0441\u0442")),
+                    React.createElement("button", { className: "text-slate-600 hover:underline", onClick: () => go('stub.archive') }, "\u0410\u0440\u0445\u0438\u0432 \u043F\u043E\u043B\u043D\u044B\u0445 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u043E\u0432"))),
+            React.createElement("div", null,
+                React.createElement("b", null, "\u0423\u0447\u0435\u0431\u043D\u0438\u043A\u0438"),
+                React.createElement("div", { className: "mt-2 flex flex-col items-start gap-1" }, books.slice(0, 6).map(c => React.createElement("button", { key: c.id, className: "text-slate-600 hover:underline", onClick: () => go(`learn.course.${c.id}`) }, c.title)))),
+            React.createElement("div", null,
+                React.createElement("b", null, "\u041D\u0430\u0432\u044B\u043A\u0438"),
+                React.createElement("div", { className: "mt-2 flex flex-col items-start gap-1" }, SKILLS.map(k => React.createElement("button", { key: k.id, className: "text-slate-600 hover:underline", onClick: () => go(`learn.skill.${k.id}`) }, k.ru))))));
+}
+const total = (c) => c.levels.reduce((a, l) => { var _a; return a + ((_a = l.lessons) !== null && _a !== void 0 ? _a : 0); }, 0);
+function Learn() {
+    const { go } = useApp();
+    const [lv, setLv] = useState(null);
+    const show = (c) => !lv || c.levels.some(l => l.level === lv);
+    const card = (c, big = false) => React.createElement("button", { key: c.id, onClick: () => go(`learn.course.${c.id}`), className: "rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-rose-400" },
+        React.createElement("div", { className: "font-semibold" }, c.title),
+        React.createElement("div", { className: "text-xs text-slate-500" }, c.jp),
+        big && FLAGSHIP[c.id] && React.createElement("p", { className: "mt-2 text-sm text-slate-600" }, FLAGSHIP[c.id]),
+        React.createElement("div", { className: "mt-2 flex flex-wrap gap-1" }, c.levels.map(l => { var _a, _b; return React.createElement("span", { key: l.level, className: "rounded bg-slate-100 px-2 py-0.5 text-xs" }, (_a = l.label) !== null && _a !== void 0 ? _a : l.level,
+            " \u00B7 ", (_b = l.lessons) !== null && _b !== void 0 ? _b : '—'); })),
+        React.createElement("div", { className: "mt-2 text-xs text-rose-600" },
+            total(c) || '—',
+            " \u0443\u0440\u043E\u043A\u043E\u0432 \u2192"));
+    const grid = (g) => { const l = COURSES.filter(c => c.group === g && show(c)); return l.length ? React.createElement("div", { className: "grid gap-3 md:grid-cols-3" }, l.map(c => card(c))) : React.createElement(EmptyState, { title: "\u0414\u043B\u044F \u044D\u0442\u043E\u0433\u043E \u0443\u0440\u043E\u0432\u043D\u044F \u043A\u0443\u0440\u0441\u043E\u0432 \u043D\u0435\u0442", action: React.createElement(Btn, { onClick: () => setLv(null) }, "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0432\u0441\u0435") }); };
+    const tile = (id, a, b, to) => React.createElement("button", { key: id, onClick: () => go(to), className: "rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-rose-400" },
+        React.createElement("div", { className: "font-semibold" }, a),
+        React.createElement("div", { className: "text-xs text-slate-500" }, b));
+    return React.createElement("div", { className: "space-y-8" },
+        React.createElement(Card, null,
+            React.createElement(H, { sub: "\u0412\u0441\u0435 \u0443\u0447\u0435\u0431\u043D\u0438\u043A\u0438 \u0438 \u043C\u0430\u0440\u0448\u0440\u0443\u0442\u044B \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0438 \u043A JLPT \u0432 \u043E\u0434\u043D\u043E\u043C \u043C\u0435\u0441\u0442\u0435" }, "\u041E\u043D\u043B\u0430\u0439\u043D-\u043A\u0443\u0440\u0441\u044B \u044F\u043F\u043E\u043D\u0441\u043A\u043E\u0433\u043E"),
+            React.createElement("p", { className: "text-sm text-slate-600" }, "\u0423\u0447\u0438\u0442\u0435\u0441\u044C \u043F\u043E \u0437\u043D\u0430\u043A\u043E\u043C\u043E\u043C\u0443 \u0443\u0447\u0435\u0431\u043D\u0438\u043A\u0443 (Minna no Nihongo, Sou Matome, Shin Kanzen Master) \u0438\u043B\u0438 \u0438\u0434\u0438\u0442\u0435 \u043F\u043E \u043C\u0430\u0440\u0448\u0440\u0443\u0442\u0443 \u043E\u0442 N5 \u0434\u043E N1."),
+            React.createElement("p", { className: "mt-3 text-xs text-slate-500" }, "\u0418\u043B\u0438 \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0443\u0440\u043E\u0432\u0435\u043D\u044C JLPT:"),
+            React.createElement("div", { className: "mt-1 flex flex-wrap gap-2" },
+                React.createElement(Chip, { on: lv === null, onClick: () => setLv(null) }, "\u0412\u0441\u0435"),
+                LEVELS.map(l => React.createElement(Chip, { key: l.id, on: lv === l.id, onClick: () => setLv(l.id) },
+                    "JLPT ",
+                    l.id)))),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043D\u0430\u0432\u044B\u043A" }, "\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u043A JLPT"),
+            React.createElement("div", { className: "grid grid-cols-2 gap-3 md:grid-cols-3" }, SKILLS.map(k => tile(k.id, k.ru, k.jp, `learn.skill.${k.id}`)))),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u041F\u043E\u043B\u043D\u044B\u0435 \u0443\u0440\u043E\u043A\u0438 \u0441 \u0442\u0435\u0441\u0442\u0430\u043C\u0438 \u2014 \u0438\u0445 \u0447\u0430\u0449\u0435 \u0432\u0441\u0435\u0433\u043E \u0432\u044B\u0431\u0438\u0440\u0430\u044E\u0442 \u043F\u0435\u0440\u0432\u044B\u043C\u0438" }, "\u0424\u043B\u0430\u0433\u043C\u0430\u043D\u0441\u043A\u0438\u0435 \u043A\u0443\u0440\u0441\u044B"),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-3" }, COURSES.filter(c => FLAGSHIP[c.id] && show(c)).map(c => card(c, true)))),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u041A\u0430\u0442\u0430\u043B\u043E\u0433 \u043F\u043E \u0443\u0447\u0435\u0431\u043D\u0438\u043A\u0430\u043C \u0438 \u0441\u0435\u0440\u0438\u044F\u043C" }, "\u041A\u0443\u0440\u0441\u044B \u0438 \u0443\u0447\u0435\u0431\u043D\u0438\u043A\u0438"),
+            grid('book')),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u041F\u043E\u0448\u0430\u0433\u043E\u0432\u044B\u0435 \u0434\u043D\u0435\u0432\u043D\u044B\u0435 \u0442\u0440\u0435\u043A\u0438: \u043E\u0434\u043D\u0430 \u0446\u0435\u043B\u044C \u0432 \u0434\u0435\u043D\u044C" }, "\u041A\u0443\u0440\u0441\u044B \u0432 \u0441\u0442\u0438\u043B\u0435 PassJapanese"),
+            grid('pj')),
+        React.createElement("section", null,
+            React.createElement(H, { sub: "\u0422\u0435\u0441\u0442 \u043F\u043E \u0441\u0444\u0435\u0440\u0435 + \u044F\u043F\u043E\u043D\u0441\u043A\u0438\u0439 (JFT-Basic \u0438\u043B\u0438 JLPT N4+)" }, "Tokutei Ginou \u2014 \u043E\u0442\u0440\u0430\u0441\u043B\u0435\u0432\u044B\u0435 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u044B SSW 1\u20132"),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-3" }, SSW_FIELDS.map(f => tile(f.id, f.ru, f.jp, `learn.ssw.${f.id}`)))),
+        React.createElement("section", null,
+            React.createElement(H, null, "\u0414\u0440\u0443\u0433\u0438\u0435 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u044B"),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-2" }, EXAMS.map(e => tile(e.id, e.ru, e.jp, `learn.exam.${e.id}`)))));
+}
+function Skill({ id }) {
+    var _a;
+    const { s, go } = useApp();
+    const k = SKILLS.find(x => x.id === id);
+    return React.createElement("div", null,
+        React.createElement(Btn, { kind: "ghost", onClick: () => go('learn') }, "\u2190 \u041A \u043A\u0443\u0440\u0441\u0430\u043C"),
+        React.createElement(Card, { className: "mt-4" },
+            React.createElement(H, { sub: k === null || k === void 0 ? void 0 : k.jp }, `${(_a = k === null || k === void 0 ? void 0 : k.ru) !== null && _a !== void 0 ? _a : 'Раздел'} · JLPT ${s.level}`),
+            React.createElement(EmptyState, { icon: "\uD83D\uDCDA", title: "\u041C\u0430\u0442\u0435\u0440\u0438\u0430\u043B\u044B \u0440\u0430\u0437\u0434\u0435\u043B\u0430 \u043F\u043E\u043A\u0430 \u043D\u0435 \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u044B", text: "\u0417\u0434\u0435\u0441\u044C \u043F\u043E\u044F\u0432\u044F\u0442\u0441\u044F \u0443\u0440\u043E\u043A\u0438 \u0438 \u0443\u043F\u0440\u0430\u0436\u043D\u0435\u043D\u0438\u044F \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0433\u043E \u0443\u0440\u043E\u0432\u043D\u044F.", action: React.createElement(Btn, { onClick: () => go('practice') }, "\u041A \u043F\u0440\u0430\u043A\u0442\u0438\u043A\u0435") })),
+        React.createElement(RefNote, { k: "skill" }));
+}
+function Course({ id }) {
+    var _a;
+    const { s, go, patch } = useApp();
+    const c = COURSES.find(x => x.id === id);
+    const [lv, setLv] = useState((_a = c === null || c === void 0 ? void 0 : c.levels[0].level) !== null && _a !== void 0 ? _a : null);
+    if (!c)
+        return React.createElement(EmptyState, { title: "\u041A\u0443\u0440\u0441 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D", action: React.createElement(Btn, { onClick: () => go('learn') }, "\u041A \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0443") });
+    const first = (l) => (c.id === 'minna' && l === 'N4' ? 26 : 1);
+    const open = (l, n) => go(`learn.lesson.${c.id}.${l}.${n}`);
+    const cur = c.levels.find(l => l.level === lv);
+    const done = LESSONS.filter(l => l.courseId === c.id).length;
+    const stat = (v, l) => React.createElement("div", { className: "rounded-xl bg-white/70 p-2" },
+        React.createElement("div", { className: "text-lg font-bold" }, v),
+        React.createElement("div", { className: "text-[11px] text-slate-500" }, l));
+    return React.createElement("div", { className: "space-y-4" },
+        React.createElement(Btn, { kind: "ghost", onClick: () => go('learn') }, "\u2190 \u0412\u0441\u0435 \u043A\u0443\u0440\u0441\u044B"),
+        React.createElement(Card, { className: "bg-gradient-to-br from-rose-50 to-white" },
+            React.createElement("p", { className: "text-xs font-semibold text-rose-600" }, "\u041A\u0423\u0420\u0421"),
+            React.createElement("h1", { className: "text-2xl font-bold" }, c.title),
+            React.createElement("p", { className: "text-sm text-slate-500" }, c.jp),
+            FLAGSHIP[c.id] && React.createElement("p", { className: "mt-2 text-sm" }, FLAGSHIP[c.id]),
+            React.createElement("div", { className: "mt-3 grid grid-cols-3 gap-2 text-center" },
+                stat(total(c) || '—', 'уроков'),
+                stat(done, 'готово'),
+                stat(`🔥 ${streakOf(s.days)}`, 'дн. подряд')),
+            c.levels[0].lessons ? React.createElement("div", { className: "mt-4" },
+                React.createElement(Btn, { onClick: () => open(c.levels[0].level, first(c.levels[0].level)) },
+                    "\u041D\u0430\u0447\u0430\u0442\u044C \u0423\u0440\u043E\u043A ",
+                    first(c.levels[0].level),
+                    " \u2192")) : null),
+        React.createElement(Card, null,
+            React.createElement(H, { sub: "\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u0438 \u043D\u0430\u0447\u043D\u0438\u0442\u0435 \u0441 \u043D\u0443\u0436\u043D\u043E\u0433\u043E \u0443\u0440\u043E\u043A\u0430" }, "\u0413\u0434\u0435 \u043D\u0430\u0447\u0430\u0442\u044C"),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-2" }, c.levels.map(l => React.createElement("div", { key: l.level, className: `rounded-xl border p-4 ${lv === l.level ? 'border-rose-400 bg-rose-50' : ''}` },
+                React.createElement("div", { className: "font-bold" },
+                    c.id === 'minna' ? (l.level === 'N5' ? 'Том I · ' : 'Том II · ') : '',
+                    "JLPT ",
+                    l.level),
+                React.createElement("div", { className: "text-xs text-slate-500" }, l.lessons ? `Уроки ${first(l.level)}–${first(l.level) + l.lessons - 1}` : 'Число уроков уточняется'),
+                React.createElement("div", { className: "mt-3 flex flex-wrap gap-2" },
+                    l.lessons ? React.createElement(Btn, { onClick: () => { setLv(l.level); open(l.level, first(l.level)); } },
+                        "\u0423\u0440\u043E\u043A ",
+                        first(l.level),
+                        " \u2192") : null,
+                    React.createElement(Btn, { kind: "ghost", onClick: () => { patch({ level: l.level }); go('practice'); } },
+                        "\u0422\u0435\u0441\u0442\u044B JLPT ",
+                        l.level),
+                    React.createElement(Btn, { kind: "ghost", onClick: () => setLv(l.level) }, "\u041E\u0433\u043B\u0430\u0432\u043B\u0435\u043D\u0438\u0435")))))),
+        React.createElement(Card, null,
+            React.createElement(H, { sub: `Нажмите на урок, чтобы открыть · готово ${done}` }, "\u041E\u0433\u043B\u0430\u0432\u043B\u0435\u043D\u0438\u0435"),
+            React.createElement("div", { className: "mb-4 flex flex-wrap gap-2" }, c.levels.map(l => { var _a; return React.createElement(Chip, { key: l.level, on: lv === l.level, onClick: () => setLv(l.level) },
+                l.level,
+                " \u00B7 ", (_a = l.lessons) !== null && _a !== void 0 ? _a : '—',
+                " \u0443\u0440."); })),
+            (cur === null || cur === void 0 ? void 0 : cur.lessons) ? React.createElement("div", { className: "grid gap-2 sm:grid-cols-2" }, Array.from({ length: cur.lessons }, (_, i) => i + first(cur.level)).map(num => {
+                const les = LESSONS.find(l => l.courseId === c.id && l.level === lv && l.number === num);
+                return React.createElement("button", { key: num, onClick: () => open(cur.level, num), className: `rounded-xl border p-3 text-left hover:border-rose-400 ${les ? 'bg-emerald-50' : 'bg-white'}` },
+                    React.createElement("div", { className: "text-xs text-slate-500" }, String(num).padStart(2, '0')),
+                    React.createElement("div", { className: "font-medium" }, les ? les.jp.replace(/^第\d+課\s*/, '') : `Урок ${num}`),
+                    React.createElement("div", { className: "text-xs text-slate-500" }, les ? les.title : 'Скоро'));
+            }))
+                : React.createElement(EmptyState, { title: "\u0427\u0438\u0441\u043B\u043E \u0443\u0440\u043E\u043A\u043E\u0432 \u0443\u0442\u043E\u0447\u043D\u044F\u0435\u0442\u0441\u044F", text: "\u0414\u043B\u044F \u044D\u0442\u043E\u0433\u043E \u0443\u0440\u043E\u0432\u043D\u044F \u043D\u0443\u0436\u0435\u043D \u0441\u043A\u0440\u0438\u043D\u0448\u043E\u0442 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0430." })),
+        React.createElement(RefNote, { k: "course" }));
+}
+const SECS = [['note', 'Заметка'], ['vocab', 'Слова'], ['kanji', 'Кандзи'], ['grammar', 'Грамматика'], ['dialogue', 'Диалоги'], ['reading', 'Чтение'], ['listening', 'Аудирование'], ['practice', 'Практика']];
+const Sec = ({ id, t, sub, children }) => React.createElement("section", { id: `sec-${id}`, className: "scroll-mt-32 space-y-3" },
+    React.createElement(H, { sub: sub }, t),
+    children);
+const Drop = ({ t, children }) => React.createElement("details", { className: "group rounded-xl border bg-white shadow-sm" },
+    React.createElement("summary", { className: "flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 font-medium [&::-webkit-details-marker]:hidden" },
+        React.createElement("span", null, t),
+        React.createElement("span", { className: "text-slate-400 transition group-open:rotate-180" }, "\u25BE")),
+    React.createElement("div", { className: "border-t px-4 py-3" }, children));
+function LessonView({ course, level, n }) {
+    var _a;
+    const { s, go, touch, patch, toggleBookmark } = useApp();
+    const c = COURSES.find(x => x.id === course);
+    const lesson = LESSONS.find(l => l.courseId === course && l.level === level && l.number === n);
+    const [act, setAct] = useState('note');
+    const [pick, setPick] = useState({});
+    const [sub, setSub] = useState({});
+    const view = `learn.lesson.${course}.${level}.${n}`;
+    const marked = s.bookmarks.includes(view);
+    const title = `${(_a = c === null || c === void 0 ? void 0 : c.title) !== null && _a !== void 0 ? _a : course} · ${level} · Урок ${n}`;
+    const due = iso(new Date());
+    const key = `${course}-${level}-${n}`;
+    const addReview = (items) => { const have = new Set(s.review.map(r => r.id)); patch({ review: [...s.review, ...items.filter(i => !have.has(i.id))] }); touch(); };
+    const star = React.createElement("button", { onClick: () => toggleBookmark(view), title: "\u0417\u0430\u043A\u043B\u0430\u0434\u043A\u0430" }, marked ? '★' : '☆');
+    const back = React.createElement(Btn, { kind: "ghost", onClick: () => go(`learn.course.${course}`) }, "\u2190 \u041A \u0443\u0440\u043E\u043A\u0430\u043C \u043A\u0443\u0440\u0441\u0430");
+    useEffect(() => {
+        if (!lesson)
+            return;
+        const els = SECS.map(([id]) => document.getElementById(`sec-${id}`)).filter(Boolean);
+        const io = new IntersectionObserver(es => { const v = es.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]; if (v)
+            setAct(v.target.id.slice(4)); }, { rootMargin: '-130px 0px -65% 0px' });
+        els.forEach(e => io.observe(e));
+        return () => io.disconnect();
+    }, [lesson]);
+    if (!lesson)
+        return React.createElement("div", { className: "space-y-4" },
+            back,
+            React.createElement(Card, null,
+                React.createElement("div", { className: "flex items-start justify-between" },
+                    React.createElement(H, { sub: "\u041A\u0430\u0440\u043A\u0430\u0441: \u043A\u043E\u043D\u0442\u0435\u043D\u0442 \u0443\u0440\u043E\u043A\u0430 \u0435\u0449\u0451 \u043D\u0435 \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D" }, title),
+                    star),
+                React.createElement("div", { className: "space-y-3" },
+                    React.createElement("div", { className: "rounded-xl border border-dashed bg-slate-50 p-4 text-sm text-slate-500" },
+                        React.createElement("b", { className: "text-slate-700" }, "\u0421\u043B\u043E\u0432\u0430, \u043A\u0430\u043D\u0434\u0437\u0438, \u0433\u0440\u0430\u043C\u043C\u0430\u0442\u0438\u043A\u0430, \u0434\u0438\u0430\u043B\u043E\u0433\u0438, \u0447\u0442\u0435\u043D\u0438\u0435, \u0430\u0443\u0434\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435, \u043F\u0440\u0430\u043A\u0442\u0438\u043A\u0430"),
+                        React.createElement("br", null),
+                        "\u0412\u0441\u0435 \u0431\u043B\u043E\u043A\u0438 \u0443\u0440\u043E\u043A\u0430 \u043F\u043E\u044F\u0432\u044F\u0442\u0441\u044F \u043D\u0430 \u044D\u0442\u043E\u0439 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0435 \u043E\u0434\u043D\u0438\u043C \u0441\u043F\u0438\u0441\u043A\u043E\u043C."),
+                    React.createElement(EmptyState, { title: "\u0423\u0440\u043E\u043A \u043D\u0430\u043F\u043E\u043B\u043D\u044F\u0435\u0442\u0441\u044F \u043F\u043E \u043E\u0434\u043D\u043E\u043C\u0443 \u0437\u0430 \u0437\u0430\u043F\u0440\u043E\u0441" })),
+                React.createElement("div", { className: "mt-5 flex flex-wrap gap-2" },
+                    React.createElement(Btn, { onClick: () => { addReview([{ id: `${key}-tpl`, kind: 'grammar', title, due }]); go('review'); } }, "\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u0432 \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435"),
+                    React.createElement(Btn, { kind: "ghost", onClick: () => go('practice.run.quick') },
+                        "\u041C\u0438\u043D\u0438-\u0442\u0435\u0441\u0442 ",
+                        level))),
+            React.createElement(RefNote, { k: "lesson" }));
+    const jump = (id) => { var _a; setAct(id); (_a = document.getElementById(`sec-${id}`)) === null || _a === void 0 ? void 0 : _a.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const lq = QUESTIONS.filter(q => q.id.startsWith(`mnn1-l${String(n).padStart(2, '0')}-`));
+    const sent = lq.filter((_, i) => sub[i]).length;
+    const ok = lq.filter((q, i) => sub[i] && pick[i] === q.correct).length;
+    const comps = lesson.words.filter(w => /^[\u4e00-\u9fff]{2,}$/.test(w.jp));
+    const rd = (jp, kana) => React.createElement(React.Fragment, null,
+        jp,
+        s.furigana && jp !== kana && React.createElement("div", { className: "text-xs text-slate-500" }, kana));
+    return React.createElement("div", { className: "space-y-6" },
+        back,
+        React.createElement(Card, null,
+            React.createElement("div", { className: "flex items-start justify-between" },
+                React.createElement("div", null,
+                    React.createElement("p", { className: "text-xs font-semibold text-rose-600" },
+                        title,
+                        " \u0438\u0437 50"),
+                    React.createElement("h2", { className: "text-2xl font-bold" }, lesson.jp),
+                    React.createElement("p", { className: "text-lg" }, lesson.title),
+                    React.createElement("p", { className: "text-sm text-slate-500" }, lesson.subtitle)),
+                React.createElement("span", { className: "text-xl" }, star)),
+            React.createElement("div", { className: "mt-3 flex flex-wrap gap-1" }, lesson.tags.map(t => React.createElement("span", { key: t, className: "rounded bg-rose-50 px-2 py-0.5 text-xs text-rose-700" }, t)))),
+        React.createElement("div", { className: "sticky z-10 -mx-4 overflow-x-auto border-b bg-white px-4 py-2", style: { top: 'calc(env(safe-area-inset-top, 0px) + 3.9rem)' } },
+            React.createElement("div", { className: "flex gap-2 whitespace-nowrap" }, SECS.map(([id, ru]) => React.createElement(Chip, { key: id, on: act === id, onClick: () => jump(id) }, ru)))),
+        React.createElement(Sec, { id: "note", t: "\u0417\u0430\u043C\u0435\u0442\u043A\u0430 \u043F\u0440\u0435\u043F\u043E\u0434\u0430\u0432\u0430\u0442\u0435\u043B\u044F", sub: "\u041D\u044E\u0430\u043D\u0441\u044B \u0438 \u0447\u0430\u0441\u0442\u044B\u0435 \u043E\u0448\u0438\u0431\u043A\u0438" },
+            React.createElement("div", { className: "rounded-xl bg-amber-50 p-4 text-sm" }, lesson.teacherNote)),
+        React.createElement(Sec, { id: "vocab", t: "\u0421\u043B\u043E\u0432\u0430", sub: `Слов: ${lesson.words.length}` },
+            React.createElement(Btn, { onClick: () => addReview(lesson.words.map((w, i) => ({ id: `w-${key}-${i}`, kind: 'word', title: `${w.jp || w.kana} (${w.kana}) — ${w.ru}`, due }))) }, "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u0432\u0441\u0435 \u0441\u043B\u043E\u0432\u0430 \u0432 \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435"),
+            React.createElement(Card, null,
+                React.createElement("div", { className: "overflow-x-auto" },
+                    React.createElement("table", { className: "w-full text-left text-sm" },
+                        React.createElement("thead", null,
+                            React.createElement("tr", { className: "border-b text-xs text-slate-500" },
+                                React.createElement("th", { className: "py-2 pr-3" }, "\u0421\u043B\u043E\u0432\u043E"),
+                                React.createElement("th", { className: "pr-3" }, "\u0420\u043E\u043C\u0430\u0434\u0437\u0438"),
+                                React.createElement("th", null, "\u041F\u0435\u0440\u0435\u0432\u043E\u0434"))),
+                        React.createElement("tbody", null, lesson.words.map((w, i) => React.createElement("tr", { key: i, className: "border-b align-top" },
+                            React.createElement("td", { className: "py-2 pr-3 text-base" }, rd(w.jp || w.kana, w.kana)),
+                            React.createElement("td", { className: "pr-3 text-slate-500" }, w.romaji),
+                            React.createElement("td", null, w.ru))))))),
+            React.createElement(Drop, { t: `Справочный глоссарий: страны (${lesson.glossary.length})` },
+                React.createElement("div", { className: "grid grid-cols-2 gap-x-3 gap-y-1 text-sm md:grid-cols-3" }, lesson.glossary.map(([jp, ru]) => React.createElement("div", { key: jp },
+                    React.createElement("span", { className: "text-base" }, jp),
+                    " \u2014 ",
+                    React.createElement("span", { className: "text-slate-600" }, ru)))))),
+        React.createElement(Sec, { id: "kanji", t: "\u041A\u0430\u043D\u0434\u0437\u0438", sub: `Иероглифов в уроке: ${lesson.kanji.length}` },
+            React.createElement(Btn, { onClick: () => addReview(lesson.kanji.map((k, i) => ({ id: `k-${key}-${i}`, kind: 'kanji', title: `${k.k} (${k.read}) — ${k.ru}`, due }))) }, "\u0414\u043E\u0431\u0430\u0432\u0438\u0442\u044C \u043A\u0430\u043D\u0434\u0437\u0438 \u0432 \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435"),
+            React.createElement(Drop, { t: `Составные слова с кандзи (${comps.length})` },
+                React.createElement("ul", { className: "divide-y" }, comps.map((w, i) => React.createElement("li", { key: i, className: "flex items-start gap-3 py-2" },
+                    React.createElement("span", { className: "w-24 shrink-0 text-xl" }, w.jp),
+                    React.createElement("div", { className: "text-sm" },
+                        React.createElement("div", null,
+                            w.kana,
+                            " ",
+                            React.createElement("span", { className: "text-slate-400" },
+                                "\u00B7 ",
+                                w.romaji)),
+                        React.createElement("div", { className: "text-slate-600" }, w.ru),
+                        React.createElement("div", { className: "text-xs text-slate-400" }, [...w.jp].join(' + '))))))),
+            React.createElement(Drop, { t: `Отдельные иероглифы (${lesson.kanji.length})` },
+                React.createElement("div", { className: "overflow-x-auto" },
+                    React.createElement("table", { className: "w-full text-left text-sm" },
+                        React.createElement("thead", null,
+                            React.createElement("tr", { className: "border-b text-xs text-slate-500" },
+                                React.createElement("th", { className: "py-2 pr-3" }, "\u041A\u0430\u043D\u0434\u0437\u0438"),
+                                React.createElement("th", { className: "pr-3" }, "\u0427\u0442\u0435\u043D\u0438\u044F"),
+                                React.createElement("th", { className: "pr-3" }, "\u0417\u043D\u0430\u0447\u0435\u043D\u0438\u0435"),
+                                React.createElement("th", null, "\u0412 \u0441\u043B\u043E\u0432\u0430\u0445"))),
+                        React.createElement("tbody", null, lesson.kanji.map((k, i) => React.createElement("tr", { key: i, className: "border-b align-top" },
+                            React.createElement("td", { className: "py-2 pr-3 text-2xl" }, k.k),
+                            React.createElement("td", { className: "pr-3" }, k.read),
+                            React.createElement("td", { className: "pr-3" }, k.ru),
+                            React.createElement("td", null, k.ex)))))))),
+        React.createElement(Sec, { id: "grammar", t: "\u0413\u0440\u0430\u043C\u043C\u0430\u0442\u0438\u043A\u0430", sub: `Тем: ${lesson.grammar.length}` }, lesson.grammar.map((g, gi) => React.createElement(Card, { key: gi },
+            React.createElement("div", { className: "flex items-start justify-between gap-2" },
+                React.createElement("div", null,
+                    React.createElement("h3", { className: "text-lg font-bold" },
+                        gi + 1,
+                        ". ",
+                        g.title),
+                    React.createElement("p", { className: "mt-1 inline-block rounded bg-slate-100 px-2 py-0.5 font-mono text-sm" }, g.form)),
+                React.createElement(Btn, { kind: "ghost", onClick: () => addReview([{ id: `g-${key}-${gi}`, kind: 'grammar', title: g.title, due }]) }, "\u0412 \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435")),
+            React.createElement("p", { className: "mt-3 text-sm" }, g.meaning),
+            React.createElement("ul", { className: "mt-2 list-disc pl-5 text-sm" }, g.usage.map((u, i) => React.createElement("li", { key: i }, u))),
+            React.createElement("div", { className: "mt-3 rounded-lg bg-amber-50 p-3 text-sm" },
+                React.createElement("b", null, "\u0427\u0430\u0441\u0442\u044B\u0435 \u043E\u0448\u0438\u0431\u043A\u0438"),
+                React.createElement("ul", { className: "mt-1 list-disc pl-5" }, g.mistakes.map((m, i) => React.createElement("li", { key: i }, m)))),
+            React.createElement("ul", { className: "mt-3 space-y-2" }, g.examples.map((e, i) => React.createElement("li", { key: i, className: "rounded-xl border p-3" },
+                React.createElement("div", { className: "text-lg" }, e.jp),
+                s.furigana && React.createElement("div", { className: "text-xs text-slate-500" }, e.reading),
+                React.createElement("div", { className: "text-sm" }, e.ru))))))),
+        React.createElement(Sec, { id: "dialogue", t: "\u0414\u0438\u0430\u043B\u043E\u0433\u0438" }, lesson.dialogues.map((d, di) => React.createElement(Card, { key: di },
+            React.createElement("b", null, d.title),
+            React.createElement("ul", { className: "mt-3 space-y-3" }, d.lines.map((l, i) => React.createElement("li", { key: i, className: "flex gap-3" },
+                React.createElement("span", { className: "w-16 shrink-0 text-xs font-semibold text-rose-600" }, l.who),
+                React.createElement("div", null,
+                    React.createElement("div", { className: "text-lg" }, l.jp),
+                    s.furigana && React.createElement("div", { className: "text-xs text-slate-500" }, l.reading),
+                    React.createElement("div", { className: "text-sm" }, l.ru)))))))),
+        React.createElement(Sec, { id: "reading", t: "\u0427\u0442\u0435\u043D\u0438\u0435" }, lesson.passages.map((p, i) => React.createElement(Card, { key: i },
+            React.createElement("b", null, p.title),
+            React.createElement("p", { className: "mt-2 text-lg leading-relaxed" }, p.jp),
+            s.furigana && React.createElement("p", { className: "mt-2 text-sm text-slate-500" }, p.reading),
+            React.createElement("p", { className: "mt-2 text-sm" }, p.ru)))),
+        React.createElement(Sec, { id: "listening", t: "\u0410\u0443\u0434\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435" },
+            React.createElement(EmptyState, { icon: "\uD83C\uDFA7", title: "\u0410\u0443\u0434\u0438\u043E\u0437\u0430\u043F\u0438\u0441\u0438 \u0443\u0440\u043E\u043A\u0430 \u0435\u0449\u0451 \u043D\u0435 \u0434\u043E\u0431\u0430\u0432\u043B\u0435\u043D\u044B", text: "\u041F\u043E\u043A\u0430 \u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u0434\u0438\u0430\u043B\u043E\u0433\u0438 \u0432\u0441\u043B\u0443\u0445 \u043F\u043E \u0442\u0440\u0430\u043D\u0441\u043A\u0440\u0438\u043F\u0442\u0443.", action: React.createElement(Btn, { kind: "ghost", onClick: () => jump('dialogue') }, "\u041A \u0434\u0438\u0430\u043B\u043E\u0433\u0430\u043C") })),
+        React.createElement(Sec, { id: "practice", t: "\u041F\u0440\u0430\u043A\u0442\u0438\u043A\u0430", sub: sent ? `Отвечено: ${sent} из ${lq.length} · верно: ${ok}` : `Вопросов: ${lq.length}` },
+            lq.map((q, i) => { var _a; return React.createElement(QuestionCard, { key: q.id, q: q, n: i + 1, total: lq.length, picked: (_a = pick[i]) !== null && _a !== void 0 ? _a : null, submitted: !!sub[i], marked: marked, onPick: k => setPick(p => ({ ...p, [i]: k })), onSubmit: () => { setSub(p => ({ ...p, [i]: true })); touch(); }, onMark: () => toggleBookmark(view) }); }),
+            React.createElement("div", { className: "flex flex-wrap gap-2" },
+                React.createElement(Btn, { kind: "ghost", onClick: () => { setPick({}); setSub({}); } }, "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u043E\u0442\u0432\u0435\u0442\u044B"),
+                React.createElement(Btn, { kind: "ghost", onClick: () => { patch({ level: level }); go('practice.run.quick'); } },
+                    "\u041C\u0438\u043D\u0438-\u0442\u0435\u0441\u0442 ",
+                    level,
+                    " \u0432 \u0440\u0435\u0436\u0438\u043C\u0435 \u043F\u0440\u0430\u043A\u0442\u0438\u043A\u0438"))),
+        React.createElement("div", { className: "flex flex-wrap gap-2" },
+            React.createElement(Btn, { onClick: () => go(`learn.lesson.${course}.${level}.${n + 1}`) }, "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0443\u0440\u043E\u043A \u2192"),
+            React.createElement(Btn, { kind: "ghost", onClick: () => go('review') }, "\u041A \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u044E"),
+            React.createElement(Btn, { kind: "ghost", onClick: () => jump('note') }, "\u2191 \u041A \u043D\u0430\u0447\u0430\u043B\u0443 \u0443\u0440\u043E\u043A\u0430")));
+}
+function ExamInfo({ kind, id }) {
+    const { go } = useApp();
+    const f = kind === 'ssw' ? SSW_FIELDS.find(x => x.id === id) : EXAMS.find(x => x.id === id);
+    const k = kind === 'ssw' ? 'ssw' : id;
+    if (!f)
+        return React.createElement(EmptyState, { title: "\u042D\u043A\u0437\u0430\u043C\u0435\u043D \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D", action: React.createElement(Btn, { onClick: () => go('learn') }, "\u041A \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0443") });
+    const rows = ['Секции', 'Число вопросов', 'Время', 'Проходной балл'];
+    return React.createElement("div", null,
+        React.createElement(Btn, { kind: "ghost", onClick: () => go('learn') }, "\u2190 \u041D\u0430\u0437\u0430\u0434"),
+        React.createElement(Card, { className: "mt-4" },
+            React.createElement(H, { sub: f.jp }, f.ru),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-2" }, (kind === 'ssw' ? ['SSW 1', 'SSW 2'] : ['Формат']).map(t => React.createElement("div", { key: t, className: "rounded-xl border p-4" },
+                React.createElement("b", null, t),
+                rows.map(r => React.createElement("div", { key: r, className: "mt-2 flex justify-between border-b pb-1 text-sm" },
+                    React.createElement("span", { className: "text-slate-500" }, r),
+                    React.createElement("span", null, "\u2014")))))),
+            React.createElement("div", { className: "mt-4 flex gap-2" },
+                React.createElement(Btn, { onClick: () => go('stub.' + k) }, "\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u0435\u0435 \u043E \u0444\u043E\u0440\u043C\u0430\u0442\u0435"),
+                React.createElement(Btn, { kind: "ghost", onClick: () => go('practice') }, "\u041A \u043F\u0440\u0430\u043A\u0442\u0438\u043A\u0435")),
+            React.createElement("p", { className: "mt-3 text-xs text-slate-500" },
+                "\u0417\u043D\u0430\u0447\u0435\u043D\u0438\u044F \u043F\u043E\u0434\u0441\u0442\u0430\u0432\u044F\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u043D\u0430\u043F\u043E\u043B\u043D\u0435\u043D\u0438\u044F: ",
+                STUBS[k].shows,
+                ".")),
+        React.createElement(RefNote, { k: k }));
+}
+function Practice() {
+    const { s, patch, go } = useApp();
+    const lv = LEVELS.find(l => l.id === s.level);
+    return React.createElement("div", { className: "space-y-6" },
+        React.createElement(Card, null,
+            React.createElement(H, { sub: `${lv.ru} · ${lv.minutes} мин · проходной балл ${lv.pass}/180` },
+                "\u041F\u0440\u0430\u043A\u0442\u0438\u043A\u0430 JLPT ",
+                s.level),
+            React.createElement("div", { className: "flex flex-wrap gap-2" }, LEVELS.map(l => React.createElement(Chip, { key: l.id, on: l.id === s.level, onClick: () => patch({ level: l.id }) }, l.id))),
+            React.createElement("div", { className: "mt-4 flex flex-wrap gap-2" }, lv.sections.map(x => React.createElement("span", { key: x, className: "rounded-lg bg-slate-100 px-3 py-1 text-xs" },
+                x,
+                " (",
+                SECTIONS[x].read,
+                ") \u2014 ",
+                SECTIONS[x].ru)))),
+        React.createElement("div", { className: "grid gap-4 md:grid-cols-3" }, MODES.map(m => React.createElement(Card, { key: m.id, className: m.id === 'real' ? 'border-rose-400 bg-rose-50' : m.id === 'study' ? 'border-sky-300 bg-sky-50' : '' },
+            React.createElement("span", { className: "text-xs font-semibold text-slate-500" }, m.tag),
+            React.createElement("h3", { className: "text-lg font-bold" }, m.ru),
+            React.createElement("div", { className: "text-xs text-slate-500" }, m.jp),
+            React.createElement("p", { className: "mt-2 text-sm" }, m.desc),
+            React.createElement("div", { className: "mt-3 flex flex-wrap gap-1" }, m.conds.map(c => React.createElement("span", { key: c, className: "rounded bg-white px-2 py-0.5 text-xs shadow-sm" }, c))),
+            React.createElement(Btn, { className: "mt-4 w-full", onClick: () => go(`practice.run.${m.id}`) },
+                "\u041D\u0430\u0447\u0430\u0442\u044C \u00B7 ",
+                m.ru)))),
+        React.createElement("div", { className: "flex flex-wrap gap-2" },
+            React.createElement(Btn, { kind: "ghost", onClick: () => go('stub.compare') }, "\u0421\u0440\u0430\u0432\u043D\u0438\u0442\u044C \u0440\u0435\u0436\u0438\u043C\u044B"),
+            React.createElement(Btn, { kind: "ghost", onClick: () => go('stub.archive') }, "\u0410\u0440\u0445\u0438\u0432 \u043F\u043E\u043B\u043D\u044B\u0445 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u043E\u0432"),
+            React.createElement(Btn, { kind: "ghost", onClick: () => go('stub.sprint') }, "\u041F\u043B\u0430\u043D \u0441\u043F\u0440\u0438\u043D\u0442\u0430"),
+            React.createElement(Btn, { kind: "ghost", onClick: () => go('learn.exam.nat') }, "NAT-TEST")));
+}
+const mmss = (n) => `${String(Math.floor(Math.max(n, 0) / 60)).padStart(2, '0')}:${String(Math.max(n, 0) % 60).padStart(2, '0')}`;
+function Runner({ mode }) {
+    var _a, _b, _c, _d;
+    const { s, go, touch, patch, toggleBookmark } = useApp();
+    const lv = LEVELS.find(l => l.id === s.level);
+    const m = MODES.find(x => x.id === mode);
+    const bank = QUESTIONS.filter(q => q.level === s.level);
+    const ph = bank.length === 0;
+    const qs = ph ? Array.from({ length: 5 }, (_, i) => ({
+        id: `ph${i}`, level: s.level, section: lv.sections[i % lv.sections.length], prompt: 'Здесь появится текст вопроса после наполнения банка.',
+        options: ['Вариант 1', 'Вариант 2', 'Вариант 3', 'Вариант 4'], correct: 0, why: 'Здесь будет объяснение, почему этот вариант верен.',
+        whyNot: ['', 'Здесь будет причина, почему вариант 2 не подходит.', 'Здесь будет причина, почему вариант 3 не подходит.', 'Здесь будет причина, почему вариант 4 не подходит.'], tip: 'Здесь будет совет преподавателя.',
+    })) : bank;
+    const [i, setI] = useState(0);
+    const [pick, setPick] = useState({});
+    const [sub, setSub] = useState({});
+    const [plays, setPlays] = useState({});
+    const [done, setDone] = useState(false);
+    const [paused, setPaused] = useState(false);
+    const [left, setLeft] = useState(lv.minutes * 60);
+    const q = qs[i];
+    function finish() {
+        if (done)
+            return;
+        setDone(true);
+        touch();
+        if (ph)
+            return;
+        const at = new Date().toISOString();
+        patch({
+            attempts: [{ id: String(Date.now()), mode, level: s.level, score: qs.filter((x, k) => pick[k] === x.correct).length, total: qs.length, at }, ...s.attempts],
+            mistakes: [...qs.flatMap((x, k) => { var _a; return (pick[k] === x.correct ? [] : [{ id: `${Date.now()}-${k}`, questionId: x.id, picked: (_a = pick[k]) !== null && _a !== void 0 ? _a : null, at }]); }), ...s.mistakes],
+        });
+    }
+    useEffect(() => { if (mode === 'quick' || done || paused)
+        return; const t = setInterval(() => setLeft(l => l - 1), 1000); return () => clearInterval(t); }, [mode, done, paused]);
+    useEffect(() => { if (mode !== 'quick' && left <= 0 && !done)
+        finish(); }, [left]);
+    if (done) {
+        const by = lv.sections.map(sec => { const ix = qs.map((x, k) => k).filter(k => qs[k].section === sec); return { sec, ok: ix.filter(k => pick[k] === qs[k].correct).length, n: ix.length }; });
+        const ok = qs.filter((x, k) => pick[k] === x.correct).length;
+        return React.createElement(Card, null,
+            React.createElement("h2", { className: "text-xl font-bold" },
+                "\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u00B7 ",
+                m.ru,
+                " \u00B7 ",
+                s.level),
+            React.createElement("div", { className: "my-4 text-4xl font-bold text-rose-600" },
+                ok,
+                " / ",
+                qs.length),
+            React.createElement("div", { className: "space-y-2" }, by.map(b => React.createElement("div", { key: b.sec, className: "flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm" },
+                React.createElement("span", null,
+                    b.sec,
+                    " \u2014 ",
+                    SECTIONS[b.sec].ru),
+                React.createElement("b", null,
+                    b.ok,
+                    " / ",
+                    b.n)))),
+            ph && React.createElement("p", { className: "mt-3 text-sm text-slate-500" }, "\u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043E\u0447\u043D\u044B\u0439 \u043A\u0430\u0440\u043A\u0430\u0441: \u0431\u0430\u043D\u043A \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432 \u043F\u0443\u0441\u0442, \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F."),
+            React.createElement("div", { className: "mt-5 flex flex-wrap gap-2" },
+                React.createElement(Btn, { onClick: () => go('review.mistakes') }, "\u0420\u0430\u0431\u043E\u0442\u0430 \u043D\u0430\u0434 \u043E\u0448\u0438\u0431\u043A\u0430\u043C\u0438"),
+                React.createElement(Btn, { kind: "ghost", onClick: () => go('stub.results') }, "\u041F\u043E\u0434\u0440\u043E\u0431\u043D\u044B\u0439 \u0438\u0442\u043E\u0433"),
+                React.createElement(Btn, { kind: "ghost", onClick: () => go('practice') }, "\u041A \u0440\u0435\u0436\u0438\u043C\u0430\u043C")),
+            React.createElement(RefNote, { k: "results" }));
+    }
+    const view = `practice.run.${mode}`;
+    const sec = q.section;
+    return React.createElement("div", { className: "space-y-4" },
+        React.createElement(Card, { className: mode === 'real' ? 'border-rose-400' : mode === 'study' ? 'border-sky-300' : '' },
+            React.createElement("div", { className: "flex flex-wrap items-center gap-2" },
+                React.createElement("b", null, m.ru),
+                React.createElement("span", { className: "text-sm text-slate-500" },
+                    "JLPT ",
+                    s.level),
+                mode !== 'quick' && React.createElement("span", { className: `ml-auto rounded-lg px-3 py-1 font-mono ${left < 300 ? 'bg-rose-100 text-rose-700' : 'bg-slate-100'}` },
+                    "\u23F1 ",
+                    mmss(left)),
+                mode === 'study' && React.createElement(Btn, { kind: "ghost", onClick: () => setPaused(p => !p) }, paused ? '▶ Продолжить' : '⏸ Пауза')),
+            React.createElement("div", { className: "mt-3 flex flex-wrap gap-1" }, m.conds.map(c => React.createElement("span", { key: c, className: "rounded bg-slate-100 px-2 py-0.5 text-xs" }, c))),
+            mode === 'real' && React.createElement("div", { className: "mt-4 border-t pt-3" },
+                React.createElement("div", { className: "flex flex-wrap gap-2" }, lv.sections.map(x => React.createElement("span", { key: x, className: `rounded-lg px-3 py-1 text-sm ${x === sec ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-400'}` },
+                    x,
+                    " \uD83D\uDD12"))),
+                React.createElement("div", { className: "mt-3 rounded-lg border-2 border-slate-800 p-3 text-sm" },
+                    React.createElement("b", null, "\u4F8B (\u308C\u3044) \u2014 \u043F\u0440\u0438\u043C\u0435\u0440"),
+                    React.createElement("br", null),
+                    "\u0417\u0434\u0435\u0441\u044C \u0431\u0443\u0434\u0435\u0442 \u043E\u0431\u0440\u0430\u0437\u0435\u0446 \u0437\u0430\u0434\u0430\u043D\u0438\u044F, \u043A\u0430\u043A \u0432 \u0431\u043B\u0430\u043D\u043A\u0435 \u0440\u0435\u0430\u043B\u044C\u043D\u043E\u0433\u043E \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u0430."))),
+        mode === 'study' && React.createElement("div", { className: "flex flex-wrap gap-2" }, qs.map((x, k) => React.createElement("button", { key: k, onClick: () => setI(k), className: `h-9 w-9 rounded-lg border text-sm ${k === i ? 'border-rose-600 bg-rose-600 text-white' : sub[k] ? 'bg-emerald-50' : 'bg-white'}` }, k + 1))),
+        mode === 'quick' && React.createElement("div", { className: "flex flex-wrap gap-2" }, lv.sections.map(x => React.createElement(Chip, { key: x, on: x === sec, onClick: () => setI(Math.max(0, qs.findIndex(y => y.section === x))) }, x))),
+        sec === '聴解' && React.createElement(Card, { className: "flex items-center gap-3" },
+            React.createElement(Btn, { disabled: mode === 'real' && ((_a = plays[i]) !== null && _a !== void 0 ? _a : 0) >= 1 || paused, onClick: () => setPlays(p => { var _a; return ({ ...p, [i]: ((_a = p[i]) !== null && _a !== void 0 ? _a : 0) + 1 }); }) }, "\u25B6 \u0410\u0443\u0434\u0438\u043E (\u8074\u89E3)"),
+            React.createElement("span", { className: "text-sm text-slate-500" }, mode === 'real' ? `Прослушано: ${(_b = plays[i]) !== null && _b !== void 0 ? _b : 0} из 1` : `Прослушано раз: ${(_c = plays[i]) !== null && _c !== void 0 ? _c : 0} · повтор без ограничений`)),
+        React.createElement(QuestionCard, { q: q, n: i + 1, total: qs.length, picked: (_d = pick[i]) !== null && _d !== void 0 ? _d : null, submitted: !!sub[i], hideAnalysis: mode === 'real', marked: s.bookmarks.includes(`${view}#${q.id}`), onPick: k => setPick(p => ({ ...p, [i]: k })), onSubmit: () => { setSub(p => ({ ...p, [i]: true })); touch(); }, onMark: () => toggleBookmark(`${view}`) }),
+        React.createElement("div", { className: "flex flex-wrap gap-2" },
+            mode !== 'real' && React.createElement(Btn, { kind: "ghost", disabled: i === 0, onClick: () => setI(i - 1) }, "\u2190 \u041D\u0430\u0437\u0430\u0434"),
+            React.createElement(Btn, { kind: "ghost", disabled: i === qs.length - 1, onClick: () => setI(i + 1) }, "\u0414\u0430\u043B\u0435\u0435 \u2192"),
+            React.createElement(Btn, { className: "ml-auto", onClick: finish }, mode === 'real' ? 'Завершить экзамен' : 'Завершить и показать итог')),
+        React.createElement(RefNote, { k: mode }),
+        mode !== 'real' && React.createElement(RefNote, { k: "analysis" }));
+}
+const KINDS = [{ id: 'word', ru: 'Слова' }, { id: 'kanji', ru: 'Кандзи' }, { id: 'grammar', ru: 'Грамматика' }];
+function Review({ sub }) {
+    const { s, patch, go } = useApp();
+    const [k, setK] = useState('word');
+    const mist = sub === 'mistakes';
+    const today = iso(new Date());
+    const items = s.review.filter(r => r.kind === k);
+    const next = items.find(r => r.due <= today);
+    const rate = (ok) => { var _a; const d = new Date(); d.setDate(d.getDate() + (ok ? 3 : 1)); patch({ review: s.review.map(r => r.id === next.id ? { ...r, due: iso(d) } : r), reviewed: { ...s.reviewed, [today]: ((_a = s.reviewed[today]) !== null && _a !== void 0 ? _a : 0) + 1 } }); };
+    return React.createElement("div", { className: "space-y-6" },
+        React.createElement(Card, null,
+            React.createElement(H, { sub: "\u041A\u0430\u0436\u0434\u044B\u0439 \u0432\u043E\u043F\u0440\u043E\u0441 \u043F\u0438\u0442\u0430\u0435\u0442 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0435 \u0437\u0430\u043D\u044F\u0442\u0438\u0435" }, "\u0426\u0438\u043A\u043B \u043E\u0431\u0443\u0447\u0435\u043D\u0438\u044F"),
+            React.createElement("div", { className: "flex flex-wrap items-center gap-2" }, LOOP.map((x, i) => React.createElement("span", { key: x, className: "flex items-center gap-2" },
+                React.createElement("span", { className: "rounded-lg bg-rose-50 px-3 py-1 text-sm font-medium text-rose-700" },
+                    i + 1,
+                    ". ",
+                    x),
+                i < LOOP.length - 1 && React.createElement("span", null, "\u2192"))))),
+        React.createElement("div", { className: "flex gap-2" },
+            React.createElement(Chip, { on: !mist, onClick: () => go('review') }, "Smart Review"),
+            React.createElement(Chip, { on: mist, onClick: () => go('review.mistakes') }, "\u0420\u0430\u0431\u043E\u0442\u0430 \u043D\u0430\u0434 \u043E\u0448\u0438\u0431\u043A\u0430\u043C\u0438")),
+        !mist ? React.createElement(Card, null,
+            React.createElement(H, { sub: `Сегодня к повторению: ${s.review.filter(r => r.due <= today).length}` }, "\u0423\u043C\u043D\u043E\u0435 \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435"),
+            React.createElement("div", { className: "mb-4 flex gap-2" }, KINDS.map(x => React.createElement(Chip, { key: x.id, on: k === x.id, onClick: () => setK(x.id) },
+                x.ru,
+                " \u00B7 ",
+                s.review.filter(r => r.kind === x.id).length))),
+            items.length === 0 ? React.createElement(EmptyState, { icon: "\uD83D\uDDC2\uFE0F", title: "\u041E\u0447\u0435\u0440\u0435\u0434\u044C \u043F\u0443\u0441\u0442\u0430", text: "\u0421\u043B\u043E\u0432\u0430, \u043A\u0430\u043D\u0434\u0437\u0438 \u0438 \u0433\u0440\u0430\u043C\u043C\u0430\u0442\u0438\u043A\u0430 \u043F\u043E\u043F\u0430\u0434\u0443\u0442 \u0441\u044E\u0434\u0430 \u0438\u0437 \u0443\u0440\u043E\u043A\u043E\u0432 \u0438 \u043E\u0448\u0438\u0431\u043E\u043A \u0432 \u0442\u0435\u0441\u0442\u0430\u0445.", action: React.createElement(Btn, { onClick: () => go('learn') }, "\u041F\u0435\u0440\u0435\u0439\u0442\u0438 \u043A \u0443\u0440\u043E\u043A\u0430\u043C") })
+                : next ? React.createElement("div", { className: "rounded-xl border p-6 text-center" },
+                    React.createElement("div", { className: "text-lg font-semibold" }, next.title),
+                    React.createElement("div", { className: "mt-4 flex justify-center gap-2" },
+                        React.createElement(Btn, { onClick: () => rate(true) }, "\u041F\u043E\u043C\u043D\u044E"),
+                        React.createElement(Btn, { kind: "ghost", onClick: () => rate(false) }, "\u0417\u0430\u0431\u044B\u043B")))
+                    : React.createElement(EmptyState, { icon: "\u2705", title: "\u041D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F \u0432\u0441\u0451", text: "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0435 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \u0432\u0435\u0440\u043D\u0443\u0442\u0441\u044F \u043F\u0435\u0440\u0435\u0434 \u0442\u0435\u043C, \u043A\u0430\u043A \u0432\u044B \u0438\u0445 \u0437\u0430\u0431\u0443\u0434\u0435\u0442\u0435." }),
+            React.createElement(RefNote, { k: "review" }))
+            : React.createElement(Card, null,
+                React.createElement(H, { sub: "\u041D\u0435\u0432\u0435\u0440\u043D\u044B\u0435 \u0438 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043D\u044B\u0435 \u0432\u043E\u043F\u0440\u043E\u0441\u044B" }, "\u0420\u0430\u0431\u043E\u0442\u0430 \u043D\u0430\u0434 \u043E\u0448\u0438\u0431\u043A\u0430\u043C\u0438"),
+                s.mistakes.length === 0 ? React.createElement(EmptyState, { icon: "\uD83C\uDFAF", title: "\u041E\u0448\u0438\u0431\u043E\u043A \u043F\u043E\u043A\u0430 \u043D\u0435\u0442", text: "\u041F\u0440\u043E\u0439\u0434\u0438\u0442\u0435 \u0442\u0435\u0441\u0442 \u2014 \u043D\u0435\u0432\u0435\u0440\u043D\u044B\u0435 \u043E\u0442\u0432\u0435\u0442\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F \u0437\u0434\u0435\u0441\u044C.", action: React.createElement(Btn, { onClick: () => go('practice') }, "\u041A \u043F\u0440\u0430\u043A\u0442\u0438\u043A\u0435") })
+                    : React.createElement("ul", { className: "space-y-2" }, s.mistakes.map(m => React.createElement("li", { key: m.id, className: "flex justify-between rounded-lg border p-3 text-sm" },
+                        React.createElement("span", null,
+                            "\u0412\u043E\u043F\u0440\u043E\u0441 ",
+                            m.questionId,
+                            " \u00B7 \u0432\u0430\u0448 \u043E\u0442\u0432\u0435\u0442: ",
+                            m.picked == null ? 'пропущен' : m.picked + 1),
+                        React.createElement("span", { className: "text-slate-400" }, m.at.slice(0, 10))))),
+                s.mistakes.length > 0 && React.createElement("div", { className: "mt-4 flex gap-2" },
+                    React.createElement(Btn, { onClick: () => go('practice.run.study') }, "\u0420\u0435\u0448\u0438\u0442\u044C \u0441\u043D\u043E\u0432\u0430"),
+                    React.createElement(Btn, { kind: "ghost", onClick: () => patch({ mistakes: [] }) }, "\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0441\u043F\u0438\u0441\u043E\u043A")),
+                React.createElement(RefNote, { k: "mistakes" })));
+}
+const label = (v) => { const p = v.split('.'); return p[1] === 'lesson' ? `Урок ${p[4]} · ${p[2]} · ${p[3]}` : p[1] === 'run' ? `Практика · режим ${p[2]}` : v; };
+const bestStreak = (days) => { let best = 0, run = 0, prev = ''; for (const d of [...days].sort()) {
+    run = prev && Math.round((new Date(d).getTime() - new Date(prev).getTime()) / 864e5) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = d;
+} return best; };
+function Profile() {
+    var _a;
+    const { s, patch, go, toggleBookmark, reset } = useApp();
+    const [ask, setAsk] = useState(false);
+    const today = iso(new Date());
+    const due = s.review.filter(r => r.due <= today).length;
+    const done = (_a = s.reviewed[today]) !== null && _a !== void 0 ? _a : 0;
+    const mine = s.attempts.filter(a => a.level === s.level);
+    const avg = mine.length ? Math.round(mine.reduce((a, t) => a + t.score / t.total, 0) / mine.length * 100) : null;
+    const xp = s.attempts.reduce((a, t) => a + t.score * 10, 0) + Object.values(s.reviewed).reduce((a, n) => a + n, 0) * 2;
+    const left = s.examDate ? Math.ceil((new Date(s.examDate).getTime() - Date.now()) / 864e5) : null;
+    const lv = LEVELS.find(l => l.id === s.level);
+    const next = s.attempts.length === 0 ? { t: `Пройдите пробный тест ${s.level}`, d: 'Начните с малого, чтобы понять, где вы сейчас.', b: 'К практике', to: 'practice' } : s.mistakes.length ? { t: 'Разберите ошибки', d: `В работе ошибок: ${s.mistakes.length}.`, b: 'Работа над ошибками', to: 'review.mistakes' } : { t: 'Повторите карточки', d: 'Повторение перед забыванием закрепляет слова надолго.', b: 'К повторению', to: 'review' };
+    const box = (t, v, d) => React.createElement("div", { className: "rounded-xl bg-slate-50 p-3" },
+        React.createElement("div", { className: "text-xs text-slate-500" }, t),
+        React.createElement("div", { className: "text-xl font-bold" }, v),
+        React.createElement("div", { className: "text-xs text-slate-500" }, d));
+    const scroll = (id) => { var _a; return (_a = document.getElementById(id)) === null || _a === void 0 ? void 0 : _a.scrollIntoView({ behavior: 'smooth' }); };
+    return React.createElement("div", { className: "space-y-6" },
+        React.createElement(Card, { className: "bg-gradient-to-br from-rose-50 to-white" },
+            React.createElement("p", { className: "text-xs font-semibold text-rose-600" }, "\u0412\u0430\u0448 \u043F\u0430\u0440\u0442\u043D\u0451\u0440 \u043F\u043E JLPT"),
+            React.createElement("h1", { className: "text-2xl font-bold" }, "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u043C!"),
+            React.createElement("p", { className: "text-sm text-slate-600" }, "\u041C\u0430\u043B\u0435\u043D\u044C\u043A\u0438\u0435 \u0448\u0430\u0433\u0438 \u043A\u0430\u0436\u0434\u044B\u0439 \u0434\u0435\u043D\u044C \u0434\u0430\u044E\u0442 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442."),
+            React.createElement("div", { className: "mt-4 rounded-xl border bg-white p-4" },
+                React.createElement("p", { className: "text-xs text-slate-500" }, "\u0414\u0410\u041B\u042C\u0428\u0415 \u041F\u041E \u041F\u041B\u0410\u041D\u0423"),
+                React.createElement("p", { className: "font-semibold" }, next.t),
+                React.createElement("p", { className: "text-sm text-slate-500" }, next.d),
+                React.createElement(Btn, { className: "mt-3", onClick: () => go(next.to) },
+                    next.b,
+                    " \u2192"))),
+        React.createElement("div", { className: "grid gap-4 md:grid-cols-2" },
+            React.createElement(Card, null,
+                React.createElement(H, { sub: "\u041F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435 \u0434\u043E \u0442\u043E\u0433\u043E, \u043A\u0430\u043A \u0437\u0430\u0431\u0443\u0434\u0435\u0442\u0435" }, "\u041F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435 \u0441\u0435\u0433\u043E\u0434\u043D\u044F"),
+                React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+                    box('К повторению', due, 'карточек'),
+                    box('Серия', `🔥 ${streakOf(s.days)}`, 'дн. подряд')),
+                React.createElement(Btn, { className: "mt-3", onClick: () => go('review') }, "\u041D\u0430\u0447\u0430\u0442\u044C \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435 \u2192")),
+            React.createElement(Card, null,
+                React.createElement(H, { sub: "\u0412\u0430\u0448\u0430 \u0446\u0435\u043B\u044C" }, "\u0426\u0435\u043B\u044C \u0438 \u044D\u043A\u0437\u0430\u043C\u0435\u043D"),
+                React.createElement("div", { className: "grid grid-cols-2 gap-3" },
+                    box('Уровень', s.level, lv.ru),
+                    box('До экзамена', left === null ? '—' : Math.max(left, 0), left === null ? 'дата не выбрана' : 'дн.')),
+                React.createElement("p", { className: "mt-2 text-xs text-slate-500" },
+                    "\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0442\u0435\u0441\u0442\u043E\u0432 ",
+                    s.level,
+                    ": ",
+                    avg === null ? 'тестов пока нет' : `${avg}%`),
+                React.createElement(Btn, { kind: "ghost", className: "mt-2", onClick: () => scroll('settings') }, "\u0418\u0437\u043C\u0435\u043D\u0438\u0442\u044C")),
+            React.createElement(Card, null,
+                React.createElement(H, { sub: "Smart Review" }, "\u0423\u043C\u043D\u043E\u0435 \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435"),
+                React.createElement("p", { className: "text-sm" },
+                    "\u041F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u043E \u0441\u0435\u0433\u043E\u0434\u043D\u044F: ",
+                    done,
+                    " / 20"),
+                React.createElement("div", { className: "mt-2 h-2 overflow-hidden rounded bg-slate-100" },
+                    React.createElement("div", { className: "h-2 bg-rose-500", style: { width: `${Math.min(done / 20, 1) * 100}%` } })),
+                React.createElement(Btn, { className: "mt-3", onClick: () => go('review') }, "\u041D\u0430\u0447\u0430\u0442\u044C \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u0435 \u2192")),
+            React.createElement(Card, null,
+                React.createElement(H, { sub: "\u041F\u0440\u043E\u0445\u043E\u0434\u043D\u0430\u044F \u0433\u0440\u0430\u043D\u0438\u0446\u0430 \u2014 60%" }, "\u0420\u0430\u0441\u0441\u0442\u043E\u044F\u043D\u0438\u0435 \u0434\u043E 60%"),
+                avg === null ? React.createElement("p", { className: "text-sm text-slate-500" }, "\u041F\u0440\u043E\u0439\u0434\u0438\u0442\u0435 \u043E\u0434\u0438\u043D \u0442\u0435\u0441\u0442, \u0447\u0442\u043E\u0431\u044B \u0443\u0432\u0438\u0434\u0435\u0442\u044C, \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043E\u0441\u0442\u0430\u043B\u043E\u0441\u044C \u0434\u043E 60%.") : React.createElement("p", { className: "text-sm" },
+                    "\u0412\u0430\u0448 \u0441\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442: ",
+                    React.createElement("b", null,
+                        avg,
+                        "%"),
+                    ". ",
+                    avg >= 60 ? 'Вы выше границы.' : `До границы не хватает ${60 - avg}%.`),
+                React.createElement(Btn, { className: "mt-3", onClick: () => go('practice') }, "\u041F\u0440\u043E\u0439\u0442\u0438 \u0442\u0435\u0441\u0442"))),
+        React.createElement(Card, null,
+            React.createElement(H, { sub: "\u0418\u043C\u043F\u0443\u043B\u044C\u0441 \u043E\u0431\u0443\u0447\u0435\u043D\u0438\u044F" }, "\u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430"),
+            React.createElement("div", { className: "grid grid-cols-2 gap-3 md:grid-cols-4" },
+                box('Серия', streakOf(s.days), 'дн.'),
+                box('Лучшая серия', bestStreak(s.days), 'дн.'),
+                box('Дней занятий', s.days.length, 'всего'),
+                box('Опыт (XP)', xp, 'с начала занятий')),
+            React.createElement("div", { className: "mt-4 grid grid-cols-2 gap-2 md:grid-cols-4" },
+                React.createElement(Btn, { kind: "ghost", onClick: () => go('review.mistakes') },
+                    "\u041E\u0448\u0438\u0431\u043A\u0438 \u00B7 ",
+                    s.mistakes.length),
+                React.createElement(Btn, { kind: "ghost", onClick: () => go('review.mistakes') }, "\u0421\u043B\u0430\u0431\u044B\u0435 \u043C\u0435\u0441\u0442\u0430"),
+                React.createElement(Btn, { kind: "ghost", onClick: () => go('practice.run.study') }, "\u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430 \u0441\u043B\u0430\u0431\u044B\u0445 \u043C\u0435\u0441\u0442"),
+                React.createElement(Btn, { kind: "ghost", onClick: () => scroll('saved') },
+                    "\u0421\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u043E\u0435 \u00B7 ",
+                    s.bookmarks.length))),
+        React.createElement(Card, null,
+            React.createElement(H, { sub: "\u041C\u0430\u0442\u0435\u0440\u0438\u0430\u043B\u044B \u0434\u043B\u044F \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0438" }, "\u0423\u0447\u0435\u0431\u043D\u044B\u0439 \u043A\u043E\u043D\u0442\u0435\u043D\u0442"),
+            React.createElement("div", { className: "grid grid-cols-2 gap-2 md:grid-cols-4" }, SKILLS.filter(k => ['vocab', 'grammar', 'reading', 'listening'].includes(k.id)).map(k => React.createElement(Btn, { key: k.id, kind: "ghost", onClick: () => go(`learn.skill.${k.id}`) }, k.ru)))),
+        React.createElement(Card, { className: "scroll-mt-20" },
+            React.createElement("div", { id: "settings" },
+                React.createElement(H, { sub: "\u0421\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435" }, "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438 \u0446\u0435\u043B\u044C")),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-3" },
+                React.createElement("label", { className: "text-sm" },
+                    "\u0426\u0435\u043B\u0435\u0432\u043E\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C",
+                    React.createElement("select", { value: s.level, onChange: e => patch({ level: e.target.value }), className: "mt-1 block w-full rounded-lg border px-3 py-2" }, LEVELS.map(l => React.createElement("option", { key: l.id, value: l.id },
+                        l.id,
+                        " \u2014 ",
+                        l.ru)))),
+                React.createElement("label", { className: "text-sm" },
+                    "\u0414\u0430\u0442\u0430 \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u0430",
+                    React.createElement("input", { type: "date", value: s.examDate, onChange: e => patch({ examDate: e.target.value }), className: "mt-1 block w-full rounded-lg border px-3 py-2" })),
+                React.createElement("label", { className: "text-sm" },
+                    "\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u044D\u043A\u0437\u0430\u043C\u0435\u043D\u0430",
+                    React.createElement("select", { value: s.examLevel, onChange: e => patch({ examLevel: e.target.value }), className: "mt-1 block w-full rounded-lg border px-3 py-2" }, LEVELS.map(l => React.createElement("option", { key: l.id }, l.id))))),
+            React.createElement("div", { className: "mt-3 flex flex-wrap gap-4 text-sm" },
+                React.createElement("label", null,
+                    React.createElement("input", { type: "checkbox", checked: s.furigana, onChange: e => patch({ furigana: e.target.checked }) }),
+                    " \u041F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0442\u044C \u0447\u0442\u0435\u043D\u0438\u0435 (\u0444\u0443\u0440\u0438\u0433\u0430\u043D\u0430)"),
+                React.createElement("label", null,
+                    React.createElement("input", { type: "checkbox", checked: s.compact, onChange: e => patch({ compact: e.target.checked }) }),
+                    " \u041A\u043E\u043C\u043F\u0430\u043A\u0442\u043D\u044B\u0439 \u0432\u0438\u0434"))),
+        React.createElement(Card, null,
+            React.createElement(H, null, "\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u043F\u043E\u043F\u044B\u0442\u043E\u043A"),
+            s.attempts.length === 0 ? React.createElement(EmptyState, { title: "\u041F\u043E\u043F\u044B\u0442\u043E\u043A \u043F\u043E\u043A\u0430 \u043D\u0435\u0442", action: React.createElement(Btn, { onClick: () => go('practice') }, "\u041F\u0440\u043E\u0439\u0442\u0438 \u0442\u0435\u0441\u0442") })
+                : React.createElement("ul", { className: "space-y-2 text-sm" }, s.attempts.map(a => React.createElement("li", { key: a.id, className: "flex justify-between rounded-lg border p-3" },
+                    React.createElement("span", null,
+                        "JLPT ",
+                        a.level,
+                        " \u00B7 ",
+                        a.mode),
+                    React.createElement("b", null,
+                        a.score,
+                        "/",
+                        a.total))))),
+        React.createElement(Card, { className: "scroll-mt-20" },
+            React.createElement("div", { id: "saved" },
+                React.createElement(H, null, "\u0417\u0430\u043A\u043B\u0430\u0434\u043A\u0438")),
+            s.bookmarks.length === 0 ? React.createElement(EmptyState, { icon: "\u2606", title: "\u0417\u0430\u043A\u043B\u0430\u0434\u043E\u043A \u043D\u0435\u0442", text: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \u2606 \u0432 \u0448\u0430\u043F\u043A\u0435 \u0438\u043B\u0438 \u0432 \u0443\u0440\u043E\u043A\u0435." })
+                : React.createElement("ul", { className: "space-y-2" }, s.bookmarks.map(b => React.createElement("li", { key: b, className: "flex items-center justify-between rounded-lg border p-3 text-sm" },
+                    React.createElement("button", { className: "text-left text-rose-600 underline", onClick: () => go(b.split('#')[0]) }, label(b)),
+                    React.createElement("button", { onClick: () => toggleBookmark(b) }, "\u2715"))))),
+        React.createElement(Card, null,
+            React.createElement(H, { sub: "\u0420\u0430\u0441\u0448\u0438\u0440\u0435\u043D\u043D\u044B\u0439 \u0440\u0435\u0436\u0438\u043C" }, "VIP-\u0432\u043E\u0437\u043C\u043E\u0436\u043D\u043E\u0441\u0442\u0438"),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-3" }, ['Полные экзамены 110+', 'Анализ слабых мест', 'Безлимитный Smart Review'].map(t => React.createElement("button", { key: t, onClick: () => go('stub.vip'), className: "rounded-xl border border-dashed p-4 text-left text-sm hover:bg-slate-50" },
+                "\uD83D\uDD12 ",
+                t)))),
+        React.createElement("div", { className: "flex flex-wrap gap-2" },
+            React.createElement(Btn, { onClick: () => go('stub.auth') }, "\u0412\u043E\u0439\u0442\u0438 / \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F"),
+            React.createElement(Btn, { kind: "ghost", onClick: () => go('tools') }, "\u0418\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u044B"),
+            ask ? React.createElement(React.Fragment, null,
+                React.createElement("span", { className: "self-center text-sm" }, "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0432\u0435\u0441\u044C \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441?"),
+                React.createElement(Btn, { onClick: () => { reset(); setAsk(false); go('home'); } }, "\u0414\u0430, \u0443\u0434\u0430\u043B\u0438\u0442\u044C"),
+                React.createElement(Btn, { kind: "ghost", onClick: () => setAsk(false) }, "\u041E\u0442\u043C\u0435\u043D\u0430")) : React.createElement(Btn, { kind: "ghost", onClick: () => setAsk(true) }, "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441")));
+}
+function Tools({ id }) {
+    const { go } = useApp();
+    const [text, setText] = useState('');
+    const [ran, setRan] = useState(false);
+    const t = TOOLS.find(x => x.id === id);
+    if (!t)
+        return React.createElement("div", null,
+            React.createElement(H, { sub: "\u0423\u0442\u0438\u043B\u0438\u0442\u044B \u0434\u043B\u044F \u0438\u0437\u0443\u0447\u0435\u043D\u0438\u044F \u0438 \u0436\u0438\u0437\u043D\u0438 \u0432 \u042F\u043F\u043E\u043D\u0438\u0438" }, "\u0418\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u044B"),
+            React.createElement("div", { className: "grid gap-3 md:grid-cols-3" }, TOOLS.map(x => React.createElement("button", { key: x.id, onClick: () => go(`tools.${x.id}`), className: "rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-rose-400" },
+                React.createElement("div", { className: "font-semibold" }, x.ru),
+                React.createElement("div", { className: "text-xs text-slate-500" }, x.jp)))),
+            React.createElement(RefNote, { k: "tools" }));
+    return React.createElement("div", null,
+        React.createElement(Btn, { kind: "ghost", onClick: () => go('tools') }, "\u2190 \u0412\u0441\u0435 \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u044B"),
+        React.createElement(Card, { className: "mt-4" },
+            React.createElement(H, { sub: t.jp }, t.ru),
+            React.createElement("textarea", { value: text, onChange: e => { setText(e.target.value); setRan(false); }, rows: 4, placeholder: "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u0442\u0435\u043A\u0441\u0442 \u043D\u0430 \u044F\u043F\u043E\u043D\u0441\u043A\u043E\u043C \u0438\u043B\u0438 \u0440\u0443\u0441\u0441\u043A\u043E\u043C\u2026", className: "w-full rounded-xl border p-3" }),
+            React.createElement("div", { className: "mt-3" },
+                React.createElement(Btn, { disabled: !text.trim(), onClick: () => setRan(true) }, "\u041E\u0431\u0440\u0430\u0431\u043E\u0442\u0430\u0442\u044C")),
+            React.createElement("div", { className: "mt-4" }, ran ? React.createElement(EmptyState, { icon: "\uD83D\uDEE0\uFE0F", title: "\u0414\u0432\u0438\u0436\u043E\u043A \u0438\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u0430 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0441\u044F \u043D\u0430 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u043C \u044D\u0442\u0430\u043F\u0435", text: "\u0418\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441 \u0438 \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u044B \u0433\u043E\u0442\u043E\u0432\u044B; \u043B\u043E\u0433\u0438\u043A\u0430 \u043E\u0431\u0440\u0430\u0431\u043E\u0442\u043A\u0438 \u043D\u0435 \u0432\u0445\u043E\u0434\u0438\u0442 \u0432 \u043F\u0435\u0440\u0432\u044B\u0439 \u043A\u0430\u0440\u043A\u0430\u0441." }) : React.createElement(EmptyState, { title: "\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u0437\u0434\u0435\u0441\u044C" }))),
+        React.createElement(RefNote, { k: "tools" }));
+}
+function Router() {
+    const { s } = useApp();
+    const [a, b, c, d, e] = s.view.split('.');
+    if (a === 'learn')
+        return b === 'course' ? React.createElement(Course, { id: c }) : b === 'lesson' ? React.createElement(LessonView, { course: c, level: d, n: Number(e) }) : b === 'skill' ? React.createElement(Skill, { id: c }) : b === 'ssw' ? React.createElement(ExamInfo, { kind: "ssw", id: c }) : b === 'exam' ? React.createElement(ExamInfo, { kind: "exam", id: c }) : React.createElement(Learn, null);
+    if (a === 'practice')
+        return b === 'run' ? React.createElement(Runner, { key: c + s.level, mode: c }) : React.createElement(Practice, null);
+    if (a === 'review')
+        return React.createElement(Review, { sub: b });
+    if (a === 'profile')
+        return React.createElement(Profile, null);
+    if (a === 'tools')
+        return React.createElement(Tools, { id: b });
+    if (a === 'stub')
+        return React.createElement(StubScreen, { k: b });
+    return React.createElement(Home, null);
+}
+function Menu() {
+    const { s, patch, go, toggleBookmark } = useApp();
+    const [open, setOpen] = useState(false);
+    const [lv, setLv] = useState(null);
+    const ref = useRef(null);
+    useEffect(() => {
+        if (!open)
+            return;
+        const h = (ev) => { if (ref.current && !ref.current.contains(ev.target))
+            setOpen(false); };
+        document.addEventListener('mousedown', h);
+        document.addEventListener('touchstart', h);
+        return () => { document.removeEventListener('mousedown', h); document.removeEventListener('touchstart', h); };
+    }, [open]);
+    const to = (v, level) => { if (level)
+        patch({ level }); setOpen(false); go(v); };
+    const row = (label, v, badge, level) => React.createElement("button", { key: label + v, onClick: () => to(v, level), className: "flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50" },
+        React.createElement("span", null, label),
+        badge && React.createElement("span", { className: "rounded bg-rose-100 px-1.5 text-[10px] font-bold text-rose-700" }, badge));
+    const list = (l, g) => COURSES.filter(c => { var _a; return c.group === g && (c.levels.some(x => x.level === l) || ((_a = c.also) === null || _a === void 0 ? void 0 : _a.includes(l))); });
+    const cnt = (c, l) => { var _a, _b; return (_b = ((_a = c.levels.find(x => x.level === l)) !== null && _a !== void 0 ? _a : c.levels[0]).lessons) !== null && _b !== void 0 ? _b : '—'; };
+    const bm = s.bookmarks.includes(s.view);
+    const head = (t) => React.createElement("p", { className: "px-3 pt-2 text-[11px] font-semibold tracking-wide text-slate-400" }, t);
+    return React.createElement("div", { ref: ref, className: "relative" },
+        React.createElement("button", { "aria-label": "\u041C\u0435\u043D\u044E", "aria-expanded": open, onClick: () => setOpen(o => !o), className: "rounded-lg border px-2.5 py-1 text-lg leading-none" }, open ? '✕' : '☰'),
+        open && React.createElement("div", { className: "absolute right-0 top-full z-30 mt-2 max-h-[75vh] w-[min(92vw,22rem)] overflow-y-auto rounded-2xl border bg-white p-2 shadow-xl" },
+            LEVELS.map(l => React.createElement("div", { key: l.id },
+                React.createElement("button", { onClick: () => setLv(lv === l.id ? null : l.id), className: "flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold hover:bg-slate-50" },
+                    React.createElement("span", null,
+                        "JLPT ",
+                        l.id,
+                        " \u00B7 ",
+                        l.ru),
+                    React.createElement("span", null, lv === l.id ? '▴' : '▾')),
+                lv === l.id && React.createElement("div", { className: "mb-1 ml-3 border-l pl-2" },
+                    row(`Подготовка к JLPT ${l.id}`, 'learn'),
+                    row('Прошлые экзамены и пробные тесты', 'practice', undefined, l.id),
+                    head('УЧЕБНИКИ'),
+                    list(l.id, 'book').map(c => row(`${c.title} · ${cnt(c, l.id)} ур.`, `learn.course.${c.id}`)),
+                    head('КУРСЫ KATOBA'),
+                    list(l.id, 'pj').map(c => row(`${c.title} · ${cnt(c, l.id)} ур.`, `learn.course.${c.id}`))))),
+            React.createElement("div", { className: "my-1 border-t" }),
+            row('Minna no Nihongo', 'learn.course.minna'),
+            row('Программа обучения', 'learn', 'HOT'),
+            row('Игры со словами', 'learn.skill.vocabgames', 'NEW'),
+            row('NAT-TEST', 'learn.exam.nat'),
+            row('BJT — деловой японский', 'learn.exam.bjt'),
+            row('Tokutei Ginou — рабочие навыки', 'learn.ssw.kensetsu'),
+            row('Японский для ухода (介護)', 'learn.ssw.kaigo'),
+            row('Блог', 'stub.blog'),
+            row('Инструменты', 'tools'),
+            React.createElement("div", { className: "my-1 border-t" }),
+            React.createElement("button", { onClick: () => { toggleBookmark(s.view); setOpen(false); }, className: "flex w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50" }, bm ? '★ Убрать экран из закладок' : '☆ Добавить экран в закладки'),
+            row('Мои закладки', 'profile'),
+            row('Перейти на VIP', 'stub.vip', 'VIP'),
+            row('Вход / Регистрация', 'stub.auth')));
+}
+function Shell() {
+    const { s, go } = useApp();
+    const link = (id, ru) => React.createElement("button", { key: id, onClick: () => go(id), className: `rounded-lg px-3 py-1.5 text-sm font-medium ${s.tab === id ? 'bg-rose-50 text-rose-700' : 'text-slate-600 hover:bg-slate-100'}` }, ru);
+    return React.createElement("div", { className: `min-h-screen bg-slate-50 text-slate-900 ${s.compact ? 'text-sm' : ''}` },
+        React.createElement("header", { className: "sticky top-0 z-10 border-b bg-white" },
+            React.createElement("div", { className: "mx-auto flex max-w-5xl items-center gap-2 px-4 py-3" },
+                React.createElement("button", { onClick: () => go('home'), className: "text-lg font-bold text-rose-600" },
+                    "Katoba ",
+                    React.createElement("span", { className: "hidden text-xs font-normal text-slate-400 sm:inline" }, "\u304B\u3068\u3070")),
+                React.createElement("nav", { className: "ml-4 hidden gap-1 md:flex" },
+                    TABS.map(t => link(t.id, t.ru)),
+                    link('tools', 'Инструменты')),
+                React.createElement("div", { className: "ml-auto flex items-center gap-2" },
+                    React.createElement("span", { title: "\u0421\u0435\u0440\u0438\u044F \u0434\u043D\u0435\u0439 \u0437\u0430\u043D\u044F\u0442\u0438\u0439", className: "rounded-full bg-orange-50 px-2 py-1 text-sm" },
+                        "\uD83D\uDD25 ",
+                        streakOf(s.days)),
+                    React.createElement("button", { onClick: () => go('stub.auth'), className: "rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white" },
+                        React.createElement("span", { className: "sm:hidden" }, "\u0412\u0445\u043E\u0434"),
+                        React.createElement("span", { className: "hidden sm:inline" }, "\u0412\u0445\u043E\u0434 / \u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F")),
+                    React.createElement(Menu, null)))),
+        React.createElement("main", { className: "mx-auto max-w-5xl px-4 pb-28 pt-6" },
+            React.createElement(Router, null)),
+        React.createElement("footer", { className: "pb-24 text-center text-xs text-slate-400 md:pb-8" },
+            "\u041F\u0440\u043E\u0442\u043E\u0442\u0438\u043F \u0432\u0434\u043E\u0445\u043D\u043E\u0432\u043B\u0451\u043D ",
+            React.createElement("a", { className: "underline", href: "https://passjapanese.com/en", target: "_blank", rel: "noreferrer" }, "passjapanese.com/en")),
+        React.createElement("nav", { className: "fixed inset-x-0 bottom-0 z-10 flex border-t bg-white md:hidden" }, TABS.map(t => React.createElement("button", { key: t.id, onClick: () => go(t.id), className: `flex-1 py-2 text-xs ${s.tab === t.id ? 'font-bold text-rose-600' : 'text-slate-500'}` },
+            React.createElement("div", { className: "text-lg" }, t.icon),
+            t.ru))));
+}
+function App() { return React.createElement(Provider, null,
+    React.createElement(Shell, null)); }
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+
+</script></body></html>
