@@ -1,0 +1,72 @@
+import { useEffect, useRef, useState } from 'react';
+import { COURSES, LEVELS, LevelId } from './data/catalog';
+import { Provider, TABS, streakOf, useApp } from './store';
+import { StubScreen } from './components/ui';
+import Footer from './components/Footer';
+import Home from './pages/Home';
+import { Learn, Course, LessonView } from './pages/Learn';
+import Practice from './pages/Practice';
+import Runner from './pages/Runner';
+import Review from './pages/Review';
+import Profile from './pages/Profile';
+import Tools from './pages/Tools';
+import Prep from './pages/Prep';
+import Auth from './pages/Auth';
+
+function Router() {
+  const { s } = useApp(); const [a, b, c, d, e] = s.view.split('.');
+  if (a === 'learn') return b === 'course' ? <Course id={c} /> : b === 'lesson' ? <LessonView course={c} level={d} n={Number(e)} /> : <Learn />;
+  if (a === 'practice') return b === 'run' ? <Runner key={c + s.level} mode={c as 'quick' | 'study' | 'real'} /> : <Practice />;
+  if (a === 'review') return <Review sub={b} />;
+  if (a === 'profile') return <Profile />;
+  if (a === 'tools') return <Tools id={b} />;
+  if (a === 'prep') return <Prep skill={b} />;
+  if (a === 'auth') return <Auth />;
+  if (a === 'stub') return <StubScreen k={b} />;
+  return <Home />;
+}
+
+function Menu() {
+  const { patch, go } = useApp(); const [open, setOpen] = useState(false); const [lv, setLv] = useState<LevelId | null>(null); const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (ev: Event) => { if (ref.current && !ref.current.contains(ev.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', h); document.addEventListener('touchstart', h);
+    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('touchstart', h); };
+  }, [open]);
+  const to = (v: string, level?: LevelId) => { if (level) patch({ level }); setOpen(false); go(v); };
+  const row = (label: string, v: string, badge?: string, level?: LevelId) => <button key={label + v} onClick={() => to(v, level)} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50"><span>{label}</span>{badge && <span className="rounded bg-rose-100 px-1.5 text-[10px] font-bold text-rose-700">{badge}</span>}</button>;
+  const list = (l: LevelId, g: 'book' | 'pj') => COURSES.filter(c => c.group === g && (c.levels.some(x => x.level === l) || c.also?.includes(l)));
+  const cnt = (c: typeof COURSES[number], l: LevelId) => (c.levels.find(x => x.level === l) ?? c.levels[0]).lessons ?? '—';
+  const head = (t: string) => <p className="px-3 pt-2 text-[11px] font-semibold tracking-wide text-slate-400">{t}</p>;
+  return <div ref={ref} className="relative">
+    <button aria-expanded={open} onClick={() => setOpen(o => !o)} className="rounded-lg border px-3 py-1.5 text-sm font-medium">{open ? 'Закрыть' : 'Меню'}</button>
+    {open && <div className="absolute right-0 top-full z-30 mt-2 max-h-[75vh] w-[min(92vw,22rem)] overflow-y-auto rounded-2xl border bg-white p-2 shadow-xl">
+      {LEVELS.map(l => <div key={l.id}><button onClick={() => setLv(lv === l.id ? null : l.id)} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold hover:bg-slate-50"><span>JLPT {l.id} · {l.ru}</span><span className="text-slate-400">{lv === l.id ? '−' : '+'}</span></button>
+        {lv === l.id && <div className="mb-1 ml-3 border-l pl-2">{row(`Что нужно знать для JLPT ${l.id}`, 'prep.grammar', undefined, l.id)}{row('Прошлые экзамены и пробные тесты', 'practice', undefined, l.id)}
+          {head('УЧЕБНИКИ')}{list(l.id, 'book').map(c => row(`${c.title} · ${cnt(c, l.id)} ур.`, `learn.course.${c.id}`))}
+          {head('КУРСЫ KATOBA')}{list(l.id, 'pj').map(c => row(`${c.title} · ${cnt(c, l.id)} ур.`, `learn.course.${c.id}`))}</div>}</div>)}
+      <div className="my-1 border-t" />
+      {row('Minna no Nihongo', 'learn.course.minna')}{row('Программа обучения', 'learn', 'HOT')}{row('Игры со словами', 'stub.vocabgames', 'NEW')}{row('Инструменты', 'tools')}
+      <div className="my-1 border-t" />
+      {row('Перейти на VIP', 'stub.vip', 'VIP')}{row('Вход / Регистрация', 'auth')}</div>}
+  </div>;
+}
+
+function Shell() {
+  const { s, go } = useApp();
+  const link = (id: string, ru: string) => <button key={id} onClick={() => go(id)} className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${s.tab === id ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>{ru}</button>;
+  return <div className={`min-h-screen bg-slate-50 text-slate-900 ${s.compact ? 'text-sm' : ''}`}>
+    <header className="sticky top-0 z-10 border-b bg-white"><div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
+      <button onClick={() => go('home')} className="text-lg font-bold text-rose-600">Katoba <span className="hidden text-xs font-normal text-slate-400 sm:inline">かとば</span></button>
+      <nav aria-label="Основная навигация" className="ml-4 hidden gap-1 rounded-xl bg-slate-100 p-1 md:flex">{TABS.map(t => link(t.id, t.ru))}{link('tools', 'Инструменты')}</nav>
+      <div className="ml-auto flex items-center gap-2">
+        <span title="Серия дней занятий" className="rounded-full bg-orange-50 px-2.5 py-1 text-sm">Серия {streakOf(s.days)}</span>
+        <button onClick={() => go(s.account ? 'profile' : 'auth')} className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white">{s.account ? <span className="max-w-[6rem] truncate">{s.account.name}</span> : <><span className="sm:hidden">Вход</span><span className="hidden sm:inline">Вход / Регистрация</span></>}</button>
+        <Menu /></div></div></header>
+    <main className="mx-auto max-w-5xl px-4 pb-16 pt-6"><Router /></main>
+    <Footer />
+    <nav aria-label="Основная навигация" className="fixed inset-x-3 z-10 flex gap-1 rounded-2xl border bg-white p-1.5 shadow-lg md:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)' }}>{TABS.map(t => <button key={t.id} onClick={() => go(t.id)} className={`flex-1 rounded-xl py-2.5 text-[13px] font-semibold transition ${s.tab === t.id ? 'bg-rose-600 text-white shadow' : 'text-slate-600 active:bg-slate-100'}`}>{t.ru}</button>)}</nav>
+  </div>;
+}
+export default function App() { return <Provider><Shell /></Provider>; }
