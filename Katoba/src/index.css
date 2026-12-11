@@ -1,0 +1,8 @@
+@tailwind base;@tailwind components;@tailwind utilities;
+body{font-family:system-ui,-apple-system,"Noto Sans JP","Segoe UI",sans-serif}
+*{-webkit-tap-highlight-color:transparent}
+input[type=date],select{-webkit-appearance:none;appearance:none;background-color:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:.5rem;padding:.5rem .75rem;min-height:2.5rem;font:inherit}
+select{padding-right:2rem;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .75rem center}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+input:focus,select:focus{outline:2px solid #fb7185;outline-offset:1px}
+rt{font-size:.5em;color:#64748b;font-weight:400}
