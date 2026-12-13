@@ -1,0 +1,206 @@
+import { useState } from 'react';
+import type { Course, Lesson, LevelId, Question } from '../data/catalog';
+import { SECTIONS } from '../data/catalog';
+import { useApp, nextExam } from '../store';
+import { useContentApi } from '../contentStore';
+import { KEYS, envelope, kv, migrateUser, parseEnvelope } from '../storage';
+import { ADMIN_PIN_HASH } from '../config';
+import { Btn, Card, Chip, H } from '../components/ui';
+import { Confirm, Field, Fields, blank } from '../admin/Form';
+import JsonBox from '../admin/JsonBox';
+
+/* ---------- Схемы форм ---------- */
+const fd = (k: string, t: string, type: Field['type'] = 'text', extra: Partial<Field> = {}): Field => ({ k, t, type, ...extra });
+const A_LV: [string, string][] = ['N5', 'N4', 'N3', 'N2', 'N1'].map(x => [x, x]);
+const A_SEC: [string, string][] = Object.keys(SECTIONS).map(k => [k, `${k} — ${SECTIONS[k].ru}`]);
+const A_EXAMPLE = [fd('jp', 'Японский'), fd('reading', 'Чтение (кана)'), fd('ru', 'Перевод')];
+const A_WORD = [fd('jp', 'Слово (кандзи; пусто, если слово только на кане)'), fd('kana', 'Чтение (кана)'), fd('romaji', 'Ромадзи'), fd('ru', 'Перевод')];
+const A_KANJI = [fd('k', 'Иероглиф'), fd('read', 'Чтения'), fd('ru', 'Значение'), fd('ex', 'В словах урока (через запятую)')];
+const A_GRAMMAR = [fd('title', 'Название темы'), fd('form', 'Формула'), fd('meaning', 'Смысл', 'area'), fd('usage', 'Как используется (одна мысль в строке)', 'lines'),
+  fd('mistakes', 'Частые ошибки (одна мысль в строке)', 'lines'), fd('examples', 'Примеры', 'list', { of: A_EXAMPLE })];
+const A_LINE = [fd('who', 'Говорящий'), fd('jp', 'Японский'), fd('reading', 'Чтение (кана)'), fd('ru', 'Перевод')];
+const A_PASSAGE = [fd('title', 'Название'), fd('jp', 'Японский текст', 'area'), fd('reading', 'Чтение (кана)', 'area'), fd('ru', 'Перевод', 'area')];
+const lessonFields = (courses: Course[]): Field[] => [
+  fd('courseId', 'Курс', 'select', { opts: courses.map(c => [c.id, c.title] as [string, string]) }), fd('level', 'Уровень', 'select', { opts: A_LV }), fd('number', 'Номер урока', 'number'),
+  fd('title', 'Название по-русски'), fd('jp', 'Название по-японски'), fd('jpRead', 'Чтение названия (кана)'), fd('subtitle', 'Описание', 'area'), fd('tags', 'Теги (через точку с запятой)', 'tags'),
+  fd('teacherNote', 'Заметка преподавателя', 'area'), fd('words', 'Слова', 'list', { of: A_WORD }), fd('kanji', 'Кандзи', 'list', { of: A_KANJI }), fd('glossary', 'Справочник (слово — перевод)', 'pairs'),
+  fd('grammar', 'Грамматические темы', 'list', { of: A_GRAMMAR }), fd('dialogues', 'Диалоги', 'list', { of: [fd('title', 'Название диалога'), fd('lines', 'Реплики', 'list', { of: A_LINE })] }),
+  fd('passages', 'Тексты для чтения', 'list', { of: A_PASSAGE }), fd('listening', 'Аудирование', 'obj', { of: [fd('file', 'Адрес аудиофайла (пусто, если записи нет)'), fd('transcript', 'Транскрипт', 'area')] }),
+];
+const questionFields = (lessons: Lesson[]): Field[] => [
+  fd('lesson', 'Урок', 'select', { opts: [['', 'Без урока (общий банк)'], ...lessons.map(l => [l.id, `${l.courseId} ${l.level} · урок ${l.number}`] as [string, string])] }),
+  fd('level', 'Уровень', 'select', { opts: A_LV }), fd('section', 'Раздел', 'select', { opts: A_SEC }), fd('prompt', 'Текст вопроса', 'area'), fd('options', 'Варианты ответа', 'fixed4'),
+  fd('correct', 'Номер верного ответа', 'select', { opts: [['0', '1'], ['1', '2'], ['2', '3'], ['3', '4']], num: true }), fd('why', 'Почему верно', 'area'),
+  fd('whyNot', 'Почему не подходят остальные варианты', 'fixed4', { wrong4: true }), fd('tip', 'Совет преподавателя', 'area'),
+];
+const A_COURSE = [fd('id', 'Идентификатор (после создания не меняется)', 'text', { ro: true }), fd('title', 'Название'), fd('jp', 'Название по-японски'),
+  fd('group', 'Группа', 'select', { opts: [['book', 'Учебник'], ['pj', 'Курс Katoba']] }), fd('also', 'Дополнительные уровни (через точку с запятой)', 'tags'),
+  fd('levels', 'Уровни курса', 'list', { of: [fd('level', 'Уровень', 'select', { opts: A_LV }), fd('lessons', 'Число уроков', 'number'), fd('label', 'Подпись (например, N4–N5)')] })];
+const A_GROUP = [fd('id', 'Идентификатор группы'), fd('ru', 'Название группы'), fd('count', 'Число элементов по плану', 'number'), fd('items', 'Элементы', 'list', { of: [fd('p', 'Паттерн, слово или иероглиф'), fd('ru', 'Пояснение')] })];
+const A_LEVEL = [fd('ru', 'Название уровня'), fd('minutes', 'Время экзамена, минут', 'number'), fd('pass', 'Проходной балл', 'number'), fd('sections', 'Секции экзамена', 'multi', { opts: A_SEC })];
+const A_EXAM = [fd('auto', 'Определять дату автоматически', 'bool', { hint: 'первое воскресенье июля и декабря' }), fd('dates', 'Даты экзамена (ГГГГ-ММ-ДД, по одной в строке)', 'lines', { hint: 'используются, когда автоматический режим выключен' })];
+const A_SKILLS: [string, string][] = [['grammar', 'Грамматика'], ['kanji', 'Кандзи'], ['vocab', 'Лексика'], ['reading', 'Чтение'], ['listening', 'Аудирование']];
+
+/* ---------- Защита входа ---------- */
+const OPEN_KEY = 'katoba:admin:open'; let openMem = false;
+const isOpen = () => { try { return sessionStorage.getItem(OPEN_KEY) === '1'; } catch { return openMem; } };
+const setOpen = (v: boolean) => { openMem = v; try { if (v) sessionStorage.setItem(OPEN_KEY, '1'); else sessionStorage.removeItem(OPEN_KEY); } catch { /* только память */ } };
+type Guard = { mode: 'pin'; hash: string } | { mode: 'local' } | null;
+const isDev = () => ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || location.protocol === 'file:';
+/** PIN из настроек сайта главнее локального; режим без PIN доступен только при разработке (localhost или локальный файл). */
+const readGuard = (): Guard => {
+  if (ADMIN_PIN_HASH) return { mode: 'pin', hash: ADMIN_PIN_HASH };
+  try { const g = JSON.parse(kv.get(KEYS.admin) ?? 'null'); if (g?.mode === 'pin') return g; if (g?.mode === 'local' && isDev()) return g; return null; } catch { return null; }
+};
+const TRIES = 'katoba:v2:admin:tries';
+const lockLeft = (): number => { try { return Math.max(0, Math.ceil((JSON.parse(kv.get(TRIES) ?? '{}').until - Date.now()) / 1000) || 0); } catch { return 0; } };
+const noteFail = () => { let n = 0; try { n = JSON.parse(kv.get(TRIES) ?? '{}').n ?? 0; } catch { /* пусто */ } n += 1; kv.set(TRIES, JSON.stringify(n >= 5 ? { n: 0, until: Date.now() + 60000 } : { n, until: 0 })); };
+async function hashPin(pin: string): Promise<string> {
+  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`katoba:${pin}`)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+  catch { if (ADMIN_PIN_HASH) throw new Error('Этот браузер не поддерживает проверку PIN-кода в небезопасном режиме. Откройте сайт по адресу https.'); let h = 5381; for (const ch of `katoba:${pin}`) h = ((h << 5) + h + ch.charCodeAt(0)) | 0; return `x${(h >>> 0).toString(16)}`; }
+}
+
+function AdminGate({ onOk }: { onOk: () => void }) {
+  const [g, setG] = useState<Guard>(readGuard); const [pin, setPin] = useState(''); const [err, setErr] = useState('');
+  const field = 'mt-1 block w-full rounded-lg border px-3 py-2';
+  const enter = () => { kv.del(TRIES); setOpen(true); onOk(); };
+  const save = async () => { if (pin.length < 4 || pin.length > 12) return setErr('PIN-код должен содержать от 4 до 12 символов.'); const next: Guard = { mode: 'pin', hash: await hashPin(pin) }; kv.set(KEYS.admin, JSON.stringify(next)); setG(next); enter(); };
+  const check = async () => {
+    const left = lockLeft(); if (left > 0) return setErr(`Слишком много попыток. Повторите через ${left} с.`);
+    try { if (g?.mode === 'pin' && (await hashPin(pin)) === g.hash) return enter(); } catch (e: any) { return setErr(e.message); }
+    noteFail(); setPin(''); const after = lockLeft(); setErr(after > 0 ? `Слишком много попыток. Повторите через ${after} с.` : 'Неверный PIN-код.');
+  };
+  return <Card className="mx-auto max-w-md"><H sub="Закрытый раздел для владельца сайта.">Вход для администратора</H>
+    {g === null ? <div className="space-y-3"><p className="text-sm">Первый вход. Задайте PIN-код: без него панель не откроется.</p>
+      <label className="block text-sm">Новый PIN-код (4–12 символов)<input type="password" value={pin} onChange={e => { setPin(e.target.value); setErr(''); }} className={field} /></label>
+      {err && <p className="text-sm text-rose-600">{err}</p>}<Btn className="w-full" onClick={save}>Задать PIN-код и войти</Btn>
+      {isDev() && <Btn kind="ghost" className="w-full" onClick={() => { const next: Guard = { mode: 'local' }; kv.set(KEYS.admin, JSON.stringify(next)); setG(next); enter(); }}>Локальный режим для разработки (без PIN-кода)</Btn>}</div>
+    : g.mode === 'pin' ? <div className="space-y-3"><label className="block text-sm">PIN-код<input type="password" value={pin} onChange={e => { setPin(e.target.value); setErr(''); }} onKeyDown={e => e.key === 'Enter' && check()} className={field} /></label>
+      {err && <p className="text-sm text-rose-600">{err}</p>}<Btn className="w-full" onClick={check}>Войти</Btn></div>
+    : <div className="space-y-3"><p className="text-sm text-slate-600">Включён локальный режим для разработки: PIN-код не нужен. На рабочем сайте этот режим отключается, задайте PIN-код во вкладке «Данные и защита».</p><Btn className="w-full" onClick={enter}>Войти</Btn></div>}</Card>;
+}
+
+/* ---------- Редактор уроков ---------- */
+function AdminLessons() {
+  const { c, set } = useContentApi(); const { go } = useApp();
+  const [q, setQ] = useState(''); const [fc, setFc] = useState(''); const [fl, setFl] = useState(''); const [sel, setSel] = useState<string | null>(null); const [warn, setWarn] = useState('');
+  const list = c.lessons.filter(l => (!fc || l.courseId === fc) && (!fl || l.level === fl) && `${l.title} ${l.jp} ${l.id}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => a.courseId.localeCompare(b.courseId) || a.level.localeCompare(b.level) || a.number - b.number);
+  const cur = c.lessons.find(l => l.id === sel); const fields = lessonFields(c.courses);
+  const upd = (next: Lesson) => {
+    const id = `${next.courseId}-${next.level}-${next.number ?? 0}`; const old = sel;
+    if (id !== old && c.lessons.some(x => x.id === id)) { setWarn('Урок с таким курсом, уровнем и номером уже есть. Измените номер: пока он занят, идентификатор урока не меняется.'); set(cc => ({ ...cc, lessons: cc.lessons.map(x => (x.id === old ? { ...next, id: old as string } : x)) })); return; }
+    setWarn(''); set(cc => ({ ...cc, lessons: cc.lessons.map(x => (x.id === old ? { ...next, id } : x)), questions: id === old ? cc.questions : cc.questions.map(x => (x.lesson === old ? { ...x, lesson: id } : x)) })); setSel(id);
+  };
+  const add = () => {
+    const course = fc || c.courses[0]?.id || 'minna'; const level = (fl || 'N5') as LevelId;
+    const number = Math.max(0, ...c.lessons.filter(l => l.courseId === course && l.level === level).map(l => l.number)) + 1;
+    const l: Lesson = { ...blank(fields), id: `${course}-${level}-${number}`, courseId: course, level, number }; set(cc => ({ ...cc, lessons: [...cc.lessons, l] })); setSel(l.id); setWarn('');
+  };
+  return <div className="grid gap-4 md:grid-cols-[17rem_1fr]"><div className="space-y-2">
+    <input value={q} onChange={e => setQ(e.target.value)} placeholder="Поиск по названию" className="block w-full rounded-lg border px-3 py-2 text-sm" />
+    <select value={fc} onChange={e => setFc(e.target.value)} className="block w-full"><option value="">Все курсы</option>{c.courses.map(x => <option key={x.id} value={x.id}>{x.title}</option>)}</select>
+    <select value={fl} onChange={e => setFl(e.target.value)} className="block w-full"><option value="">Все уровни</option>{A_LV.map(([a]) => <option key={a}>{a}</option>)}</select>
+    <Btn className="w-full" onClick={add}>Новый урок</Btn><p className="text-xs text-slate-500">Найдено: {list.length}</p>
+    <div className="max-h-96 space-y-1 overflow-y-auto">{list.map(l => <button key={l.id} onClick={() => { setSel(l.id); setWarn(''); }} className={`block w-full rounded-lg border px-3 py-2 text-left text-sm ${l.id === sel ? 'border-rose-500 bg-rose-50' : 'bg-white hover:bg-slate-50'}`}><span className="text-xs text-slate-500">{l.courseId} · {l.level} · {l.number}</span><br />{l.title || 'Без названия'}</button>)}</div></div>
+    <div>{cur ? <Card><div className="mb-3 flex flex-wrap items-center gap-2"><b className="mr-auto">{cur.id}</b><Btn kind="ghost" onClick={() => go(`learn.lesson.${cur.courseId}.${cur.level}.${cur.number}`)}>Открыть на сайте</Btn>
+        <Confirm label="Удалить урок" onYes={() => { set(cc => ({ ...cc, lessons: cc.lessons.filter(x => x.id !== sel) })); setSel(null); }} /></div>
+      <p className="mb-3 text-xs text-slate-500">Слов: {cur.words.length} · иероглифов: {cur.kanji.length} · тем грамматики: {cur.grammar.length} · диалогов: {cur.dialogues.length} · текстов: {cur.passages.length}. Изменения сразу видны на сайте.</p>
+      {warn && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-800">{warn}</p>}<Fields fields={fields} value={cur} onChange={upd} /></Card>
+      : <Card><p className="text-sm text-slate-500">Выберите урок слева или создайте новый.</p></Card>}</div></div>;
+}
+
+/* ---------- Редактор курсов ---------- */
+function AdminCourses() {
+  const { c, set } = useContentApi(); const { go } = useApp(); const [q, setQ] = useState(''); const [sel, setSel] = useState<string | null>(null);
+  const list = c.courses.filter(x => `${x.title} ${x.jp} ${x.id}`.toLowerCase().includes(q.trim().toLowerCase())); const cur = c.courses.find(x => x.id === sel);
+  const add = () => { const x: Course = { ...blank(A_COURSE), id: `course-${Date.now().toString(36)}`, group: 'book', levels: [{ level: 'N5', lessons: null }] }; set(cc => ({ ...cc, courses: [...cc.courses, x] })); setSel(x.id); };
+  const del = () => { const id = sel; set(cc => { const gone = cc.lessons.filter(l => l.courseId === id).map(l => l.id); return { ...cc, courses: cc.courses.filter(x => x.id !== id), lessons: cc.lessons.filter(l => l.courseId !== id), questions: cc.questions.filter(x => !x.lesson || !gone.includes(x.lesson)) }; }); setSel(null); };
+  return <div className="grid gap-4 md:grid-cols-[17rem_1fr]"><div className="space-y-2">
+    <input value={q} onChange={e => setQ(e.target.value)} placeholder="Поиск по названию" className="block w-full rounded-lg border px-3 py-2 text-sm" /><Btn className="w-full" onClick={add}>Новый курс</Btn>
+    <div className="max-h-96 space-y-1 overflow-y-auto">{list.map(x => <button key={x.id} onClick={() => setSel(x.id)} className={`block w-full rounded-lg border px-3 py-2 text-left text-sm ${x.id === sel ? 'border-rose-500 bg-rose-50' : 'bg-white hover:bg-slate-50'}`}>{x.title || 'Без названия'}<br /><span className="text-xs text-slate-500">{x.levels.map(l => l.label ?? l.level).join(', ')}</span></button>)}</div></div>
+    <div>{cur ? <Card><div className="mb-3 flex flex-wrap items-center gap-2"><b className="mr-auto">{cur.id}</b><Btn kind="ghost" onClick={() => go(`learn.course.${cur.id}`)}>Открыть на сайте</Btn>
+        <Confirm label="Удалить курс" sure="Да, удалить курс и его уроки" onYes={del} /></div>
+      <Fields fields={A_COURSE} value={cur} onChange={(v: Course) => set(cc => ({ ...cc, courses: cc.courses.map(x => (x.id === sel ? { ...v, id: x.id } : x)) }))} /></Card>
+      : <Card><p className="text-sm text-slate-500">Выберите курс слева или создайте новый. При удалении курса удаляются и его уроки.</p></Card>}</div></div>;
+}
+
+/* ---------- Редактор вопросов банка ---------- */
+function AdminQuestions() {
+  const { c, set } = useContentApi(); const { go, patch } = useApp();
+  const [q, setQ] = useState(''); const [fl, setFl] = useState(''); const [fs, setFs] = useState(''); const [fk, setFk] = useState(''); const [sel, setSel] = useState<string | null>(null);
+  const list = c.questions.filter(x => (!fl || x.level === fl) && (!fs || x.section === fs) && (!fk || (fk === '__none' ? !x.lesson : x.lesson === fk)) && `${x.prompt} ${x.id}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const cur = c.questions.find(x => x.id === sel); const fields = questionFields(c.lessons);
+  const add = () => { const x: Question = { ...blank(fields), id: `custom-${Date.now().toString(36)}`, lesson: fk && fk !== '__none' ? fk : '', level: (fl || 'N5') as LevelId, section: fs || '文法・読解', correct: 0 }; set(cc => ({ ...cc, questions: [...cc.questions, x] })); setSel(x.id); };
+  return <div className="grid gap-4 md:grid-cols-[17rem_1fr]"><div className="space-y-2">
+    <input value={q} onChange={e => setQ(e.target.value)} placeholder="Поиск по тексту вопроса" className="block w-full rounded-lg border px-3 py-2 text-sm" />
+    <select value={fl} onChange={e => setFl(e.target.value)} className="block w-full"><option value="">Все уровни</option>{A_LV.map(([a]) => <option key={a}>{a}</option>)}</select>
+    <select value={fs} onChange={e => setFs(e.target.value)} className="block w-full"><option value="">Все разделы</option>{A_SEC.map(([a, b]) => <option key={a} value={a}>{b}</option>)}</select>
+    <select value={fk} onChange={e => setFk(e.target.value)} className="block w-full"><option value="">Все уроки</option><option value="__none">Без урока</option>{c.lessons.map(l => <option key={l.id} value={l.id}>{l.courseId} {l.level} · урок {l.number}</option>)}</select>
+    <Btn className="w-full" onClick={add}>Новый вопрос</Btn><p className="text-xs text-slate-500">Найдено: {list.length} из {c.questions.length}</p>
+    <div className="max-h-96 space-y-1 overflow-y-auto">{list.map(x => <button key={x.id} onClick={() => setSel(x.id)} className={`block w-full rounded-lg border px-3 py-2 text-left text-sm ${x.id === sel ? 'border-rose-500 bg-rose-50' : 'bg-white hover:bg-slate-50'}`}><span className="text-xs text-slate-500">{x.level} · {x.section}</span><br />{(x.prompt || 'Без текста').slice(0, 60)}</button>)}</div></div>
+    <div>{cur ? <Card><div className="mb-3 flex flex-wrap items-center gap-2"><b className="mr-auto text-xs">{cur.id}</b><Btn kind="ghost" onClick={() => { patch({ level: cur.level }); go('practice.run.study'); }}>Проверить в практике</Btn>
+        <Confirm label="Удалить вопрос" onYes={() => { set(cc => ({ ...cc, questions: cc.questions.filter(x => x.id !== sel) })); setSel(null); }} /></div>
+      {cur.options.some(o => !o.trim()) && <p className="mb-3 rounded-lg bg-amber-50 p-2 text-sm text-amber-800">Заполните все четыре варианта ответа.</p>}
+      <Fields fields={fields} value={cur} onChange={(v: Question) => set(cc => ({ ...cc, questions: cc.questions.map(x => (x.id === sel ? { ...v, id: x.id } : x)) }))} /></Card>
+      : <Card><p className="text-sm text-slate-500">Выберите вопрос слева или создайте новый.</p></Card>}</div></div>;
+}
+
+/* ---------- Подготовка к JLPT, уровни и экзамен ---------- */
+function AdminPrep() {
+  const { c, set } = useContentApi(); const { s, go, patch } = useApp(); const [skill, setSkill] = useState('grammar'); const [level, setLevel] = useState<LevelId>(s.level);
+  const groups = c.prep[skill]?.[level] ?? [];
+  const save = (g: any[]) => set(cc => ({ ...cc, prep: { ...cc.prep, [skill]: { ...(cc.prep[skill] ?? {}), [level]: g } } }));
+  return <Card><H sub="Базовый минимум: что нужно знать для выбранного уровня">Подготовка к JLPT</H>
+    <div className="mb-2 flex flex-wrap gap-2">{A_SKILLS.map(([id, ru]) => <Chip key={id} on={id === skill} onClick={() => setSkill(id)}>{ru}</Chip>)}</div>
+    <div className="mb-4 flex flex-wrap gap-2">{A_LV.map(([id]) => <Chip key={id} on={id === level} onClick={() => setLevel(id as LevelId)}>{id}</Chip>)}</div>
+    <Fields fields={[fd('groups', 'Группы', 'list', { of: A_GROUP })]} value={{ groups }} onChange={v => save(v.groups)} />
+    <Btn kind="ghost" className="mt-4" onClick={() => { patch({ level }); go(`prep.${skill}`); }}>Открыть на сайте</Btn></Card>;
+}
+function AdminLevels() {
+  const { c, set } = useContentApi();
+  return <div className="space-y-3"><p className="text-sm text-slate-500">Название, время, проходной балл и секции каждого уровня используются в практике, на главной и в меню.</p>
+    {c.levels.map(l => <details key={l.id} className="rounded-xl border bg-white"><summary className="cursor-pointer px-4 py-3 font-semibold">JLPT {l.id} · {l.ru}</summary>
+      <div className="border-t p-4"><Fields fields={A_LEVEL} value={l} onChange={v => set(cc => ({ ...cc, levels: cc.levels.map(x => (x.id === l.id ? { ...v, id: l.id } : x)) }))} /></div></details>)}</div>;
+}
+function AdminExam() {
+  const { c, set } = useContentApi(); const next = nextExam(new Date(), c.exam); const bad = c.exam.dates.filter(d => d.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(d.trim()));
+  return <Card><H sub="Обратный отсчёт на главной показывает дни до ближайшей даты">Расписание экзамена JLPT</H>
+    <Fields fields={A_EXAM} value={c.exam} onChange={v => set(cc => ({ ...cc, exam: { auto: !!v.auto, dates: v.dates } }))} />
+    {bad.length > 0 && <p className="mt-3 text-sm text-rose-600">Неверный формат даты: {bad.join(', ')}. Нужно ГГГГ-ММ-ДД.</p>}
+    <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm">Ближайший экзамен: <b>{next.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}</b>{!c.exam.auto && c.exam.dates.length === 0 ? ' (список дат пуст, поэтому действует автоматическое правило)' : ''}</p></Card>;
+}
+
+/* ---------- Данные и защита ---------- */
+function AdminData({ onLock }: { onLock: () => void }) {
+  const { c, replace, reset } = useContentApi(); const { s, exportProfile, importProfile } = useApp();
+  const [msg, setMsg] = useState(''); const [pin, setPin] = useState(''); const [perr, setPerr] = useState(''); const [g, setG] = useState<Guard>(readGuard);
+  const savePin = async () => { if (pin.length < 4 || pin.length > 12) return setPerr('PIN-код должен содержать от 4 до 12 символов.'); const next: Guard = { mode: 'pin', hash: await hashPin(pin) }; kv.set(KEYS.admin, JSON.stringify(next)); setG(next); setPin(''); setPerr('Новый PIN-код сохранён.'); };
+  return <div className="space-y-4"><H sub="Резервные копии и защита панели">Данные и защита</H>
+    <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Правки хранятся только в этом браузере и видны только вам: у обычных пользователей сайт остаётся прежним. Чтобы изменения увидели все, выгрузите содержимое в JSON и добавьте его в исходные данные сайта (`src/data`) либо подключите сервер.</p>
+    <JsonBox title="Содержимое сайта (курсы, уроки, вопросы, подготовка, уровни, экзамен)" file="katoba-content.json" hint="Загрузка заменит всё текущее содержимое сайта."
+      getText={() => JSON.stringify(envelope('content', c), null, 1)} onImport={t => { const d = parseEnvelope(t, 'content'); replace(d); return 'Содержимое сайта загружено.'; }} />
+    <JsonBox title="Полная копия (содержимое сайта и профиль пользователя)" file="katoba-backup.json" hint="Загрузка заменит содержимое сайта и ваш профиль на этом устройстве."
+      getText={() => JSON.stringify(envelope('backup', { profile: migrateUser(JSON.parse(exportProfile()).data), content: c }), null, 1)}
+      onImport={t => { const d = parseEnvelope(t, 'backup'); if (!d || !d.content || !d.profile) throw new Error('В копии нет содержимого или профиля.'); replace(d.content); importProfile(JSON.stringify(envelope('profile', migrateUser(d.profile))), 'replace'); return 'Полная копия загружена.'; }} />
+    <Card><b>Сброс к исходным данным</b><p className="mb-3 mt-1 text-sm text-slate-500">Все правки содержимого будут удалены, вернутся уроки, курсы и вопросы из исходной версии. Профиль пользователя не затрагивается.</p>
+      <Confirm label="Сбросить содержимое к исходному" sure="Да, сбросить" onYes={() => { reset(); setMsg('Содержимое сброшено к исходным данным.'); }} />{msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}</Card>
+    <Card><b>Защита админ-панели</b>
+      {ADMIN_PIN_HASH ? <p className="mt-1 text-sm text-slate-500">PIN-код задан в настройках сайта (`src/config.ts`), здесь его изменить нельзя.</p> : <>
+        <p className="mb-3 mt-1 text-sm text-slate-500">Сейчас: {g?.mode === 'pin' ? 'защита PIN-кодом' : g?.mode === 'local' ? 'локальный режим для разработки' : 'не настроена'}. Чтобы PIN-код нельзя было задать на чужом устройстве, впишите его хеш в `src/config.ts` (инструкция в README).</p>
+        <label className="block text-sm">Новый PIN-код (4–12 символов)<input type="password" value={pin} onChange={e => { setPin(e.target.value); setPerr(''); }} className="mt-1 block w-full rounded-lg border px-3 py-2" /></label>
+        {perr && <p className={`mt-2 text-sm ${perr.startsWith('Новый') ? 'text-emerald-700' : 'text-rose-600'}`}>{perr}</p>}
+        <div className="mt-3 flex flex-wrap gap-2"><Btn onClick={savePin}>Сохранить PIN-код</Btn>{isDev() && <Btn kind="ghost" onClick={() => { const next: Guard = { mode: 'local' }; kv.set(KEYS.admin, JSON.stringify(next)); setG(next); }}>Локальный режим без PIN-кода</Btn>}</div></>}
+      <div className="mt-3"><Btn kind="ghost" onClick={onLock}>Заблокировать панель</Btn></div></Card></div>;
+}
+
+/* ---------- Экран админ-панели ---------- */
+const A_TABS: [string, string][] = [['lessons', 'Уроки'], ['courses', 'Курсы'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни'], ['exam', 'Экзамен'], ['data', 'Данные и защита']];
+export default function Admin() {
+  const { go } = useApp(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('lessons');
+  if (!ok) return <AdminGate onOk={() => setOk(true)} />;
+  return <div className="space-y-4"><Card><div className="flex flex-wrap items-center gap-2"><h1 className="mr-auto text-2xl font-bold">Админ-панель</h1><Btn kind="ghost" onClick={() => go('home')}>Открыть сайт</Btn><Btn kind="ghost" onClick={() => { setOpen(false); setOk(false); }}>Заблокировать</Btn></div>
+    <div className="mt-3 flex flex-wrap gap-2">{A_TABS.map(([id, ru]) => <Chip key={id} on={id === tab} onClick={() => setTab(id)}>{ru}</Chip>)}</div></Card>
+    {tab === 'lessons' && <AdminLessons />}{tab === 'courses' && <AdminCourses />}{tab === 'questions' && <AdminQuestions />}{tab === 'prep' && <AdminPrep />}{tab === 'levels' && <AdminLevels />}{tab === 'exam' && <AdminExam />}
+    {tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}</div>;
+}

@@ -1,0 +1,76 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
+import type { ExamSchedule } from './data/catalog';
+import { INIT, State, envelope, httpRemote, loadUser, mergeUser, migrateUser, parseEnvelope, saveUser, syncProfile } from './storage';
+import { REMOTE_TOKEN, REMOTE_URL } from './config';
+
+export const TABS = [
+  { id: 'home', ru: 'Главная' }, { id: 'learn', ru: 'Обучение' }, { id: 'practice', ru: 'Практика' },
+  { id: 'review', ru: 'Повторение' }, { id: 'profile', ru: 'Профиль' },
+];
+export const iso = (d: Date) => d.toLocaleDateString('sv');
+const nowIso = () => new Date().toISOString();
+
+export function streakOf(days: string[]) {
+  const set = new Set(days); const d = new Date(); let n = 0;
+  if (!set.has(iso(d))) d.setDate(d.getDate() - 1);
+  while (set.has(iso(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+export function bestStreakOf(days: string[]) {
+  let best = 0, run = 0, prev = '';
+  for (const d of [...days].sort()) { run = prev && Math.round((new Date(d).getTime() - new Date(prev).getTime()) / 864e5) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+  return best;
+}
+
+const firstSunday = (y: number, m: number) => { const d = new Date(y, m, 1); d.setDate(1 + ((7 - d.getDay()) % 7)); return d; };
+/** Ближайший экзамен: по расписанию из админ-панели, иначе по правилу «первое воскресенье июля и декабря». */
+export function nextExam(now = new Date(), exam?: ExamSchedule) {
+  if (exam && !exam.auto) {
+    const ok = exam.dates.filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s)).map(s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }).sort((a, b) => a.getTime() - b.getTime());
+    const hit = ok.find(d => { const end = new Date(d); end.setDate(d.getDate() + 1); return end > now; });
+    if (hit) return hit;
+  }
+  for (const y of [now.getFullYear(), now.getFullYear() + 1]) for (const m of [6, 11]) { const d = firstSunday(y, m); const end = new Date(d); end.setDate(d.getDate() + 1); if (end > now) return d; }
+  return firstSunday(now.getFullYear() + 1, 6);
+}
+
+export interface SyncInfo { status: 'off' | 'ok' | 'pending' | 'syncing' | 'error'; last: string; error: string }
+interface Api {
+  s: State; patch: (p: Partial<State>) => void; go: (v: string) => void; touch: () => void; reset: () => void; toggleDone: (id: string) => void;
+  exportProfile: () => string; importProfile: (text: string, mode: 'replace' | 'merge') => void; sync: SyncInfo; syncNow: () => void;
+}
+const Ctx = createContext<Api>(null as unknown as Api);
+export const useApp = () => useContext(Ctx);
+
+export function Provider({ children }: { children: ReactNode }) {
+  const [s, set] = useState<State>(loadUser);
+  const remote = useMemo(() => (REMOTE_URL ? httpRemote(REMOTE_URL, REMOTE_TOKEN) : null), []);
+  const [sync, setSync] = useState<SyncInfo>({ status: remote ? 'pending' : 'off', last: '', error: '' });
+  const latest = useRef(s); latest.current = s; const pushed = useRef(''); const timer = useRef<any>(null);
+
+  const run = async () => {
+    if (!remote) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) { setSync(x => ({ ...x, status: 'pending', error: 'Нет сети: данные сохранены на устройстве и отправятся позже.' })); return; }
+    setSync(x => ({ ...x, status: 'syncing', error: '' }));
+    try { const merged = await syncProfile(remote, latest.current); pushed.current = merged.updatedAt; set(merged); setSync({ status: 'ok', last: nowIso(), error: '' }); }
+    catch (e: any) { setSync(x => ({ ...x, status: 'error', error: e?.message ?? 'Не удалось синхронизировать.' })); }
+  };
+  useEffect(() => {
+    saveUser(s);
+    if (!remote || s.updatedAt === pushed.current) return;
+    setSync(x => (x.status === 'syncing' ? x : { ...x, status: 'pending' })); clearTimeout(timer.current); timer.current = setTimeout(run, 2000);
+  }, [s]);
+  useEffect(() => { if (!remote) return; window.addEventListener('online', run); run(); return () => window.removeEventListener('online', run); }, []);
+
+  const patch = (p: Partial<State>) => set(x => ({ ...x, ...p, updatedAt: nowIso() }));
+  const go = (view: string) => { set(x => ({ ...x, view, tab: TABS.some(t => t.id === view.split('.')[0]) ? view.split('.')[0] : x.tab })); window.scrollTo(0, 0); };
+  const touch = () => set(x => (x.days.includes(iso(new Date())) ? x : { ...x, days: [...x.days, iso(new Date())], updatedAt: nowIso() }));
+  const toggleDone = (id: string) => set(x => ({ ...x, done: x.done.includes(id) ? x.done.filter(d => d !== id) : [...x.done, id], updatedAt: nowIso() }));
+  const reset = () => set({ ...INIT, updatedAt: nowIso() });
+  const exportProfile = () => JSON.stringify(envelope('profile', latest.current), null, 1);
+  const importProfile = (text: string, mode: 'replace' | 'merge') => {
+    const data = migrateUser(parseEnvelope(text, 'profile'));
+    set(x => ({ ...(mode === 'merge' ? mergeUser(x, data) : data), view: x.view, tab: x.tab, updatedAt: nowIso() }));
+  };
+  return <Ctx.Provider value={{ s, patch, go, touch, reset, toggleDone, exportProfile, importProfile, sync, syncNow: run }}>{children}</Ctx.Provider>;
+}
