@@ -88,7 +88,8 @@ function getText(el: Element): string {
 export default function PageEditor({ pageKey }: { pageKey: string }) {
   const [admin, setAdmin] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [preview, setPreview] = useState(false);\n  const [themeDisabled, setThemeDisabled] = useState(() => { try { return localStorage.getItem('katoba:theme:disabled') === '1'; } catch { return false; } });
+  const [preview, setPreview] = useState(false);
+  const [themeDisabled, setThemeDisabled] = useState(() => { try { return localStorage.getItem('katoba:theme:disabled') === '1'; } catch { return false; } });
   const [device, setDevice] = useState<'phone'|'tablet'|'desktop'>('desktop');
   const [data, setData] = useState<EditorData>(readData);
   const [selected, setSelected] = useState<string | null>(null);
@@ -101,6 +102,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>(() => { try { return JSON.parse(localStorage.getItem(PROJECT_FILES_KEY) || '[]') as ProjectFile[]; } catch { return []; } });
   const [changeRecords, setChangeRecords] = useState<ChangeRecord[]>(() => { try { return JSON.parse(localStorage.getItem(CHANGE_LOG_KEY) || '[]') as ChangeRecord[]; } catch { return []; } });
   const rootRef = useRef<HTMLElement | null>(null);
+  const root = useCallback(() => document.querySelector('main') as HTMLElement | null, []);
   const applying = useRef(false);
 
   useEffect(() => {
@@ -129,7 +131,6 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
 
   const pageData = data.pages[pageKey] || {};
   const addedElements = Object.entries(pageData).filter(([key, value]) => key.startsWith('element::') && value.id && value.type).map(([, value]) => value as AddedElement);
-  const root = useCallback(() => document.querySelector('main') as HTMLElement | null, []);
   useEffect(() => {
     const main = root();
     if (!editing || !main) return;
