@@ -60,6 +60,8 @@ function Menu() {
 }
 
 function Shell() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => { try { return localStorage.getItem('katoba:theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
+  useEffect(() => { try { document.documentElement.setAttribute('data-theme', theme); localStorage.setItem('katoba:theme', theme); } catch { document.documentElement.setAttribute('data-theme', theme); } }, [theme]);
   const { s, go } = useApp(); const taps = useRef<number[]>([]);
   /** Скрытые входы в админ-панель: семь быстрых нажатий на название сайта или адрес со словом #admin. Нигде не отображаются. */
   const logo = () => { const now = Date.now(); taps.current = [...taps.current.filter(x => now - x < 4000), now]; if (taps.current.length >= 7) { taps.current = []; go('admin'); } else go('home'); };
@@ -68,13 +70,14 @@ function Shell() {
     h(); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h);
   }, []);
   const link = (id: string, ru: string) => <button key={id} onClick={() => go(id)} className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${s.tab === id ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>{ru}</button>;
-  return <div className={`min-h-screen bg-slate-50 text-slate-900 ${s.compact ? 'text-sm' : ''}`}>
-    <header className="sticky top-0 z-10 border-b bg-white"><div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
+  return <div className={`katoba-page min-h-screen bg-slate-50 text-slate-900 ${s.compact ? 'text-sm' : ''}`}>
+    <header className="sticky top-0 z-10 border-b bg-white katoba-card"><div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
       <button onClick={logo} className="text-lg font-bold text-rose-600">Katoba <span className="hidden text-xs font-normal text-slate-400 sm:inline">かとば</span></button>
       <nav aria-label="Основная навигация" className="ml-4 hidden gap-1 rounded-xl bg-slate-100 p-1 md:flex">{TABS.map(t => link(t.id, t.ru))}{link('tools', 'Инструменты')}</nav>
       <div className="ml-auto flex items-center gap-2">
-        <span title="Серия дней занятий" className="rounded-full bg-orange-50 px-2.5 py-1 text-sm">Серия {streakOf(s.days)}</span>
-        <button onClick={() => go(s.account ? 'profile' : 'auth')} className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white">{s.account ? <span className="max-w-[6rem] truncate">{s.account.name}</span> : <><span className="sm:hidden">Вход</span><span className="hidden sm:inline">Вход / Регистрация</span></>}</button>
+        <button type="button" aria-label="Переключить тему" title={theme === "light" ? "Включить тёмную тему" : "Включить светлую тему"} onClick={() => setTheme(value => value === "light" ? "dark" : "light")} className="katoba-btn-secondary px-2.5 py-1.5 text-xs">{theme === "light" ? "Тёмная тема" : "Светлая тема"}</button>
+        <span title="Серия дней занятий" className="katoba-tag-pine rounded-full px-2.5 py-1 text-sm">Серия {streakOf(s.days)}</span>
+        <button onClick={() => go(s.account ? 'profile' : 'auth')} className="katoba-btn-primary rounded-lg px-3 py-1.5 text-sm font-semibold">{s.account ? <span className="max-w-[6rem] truncate">{s.account.name}</span> : <><span className="sm:hidden">Вход</span><span className="hidden sm:inline">Вход / Регистрация</span></>}</button>
         <Menu /></div></div></header>
     <main className="mx-auto max-w-5xl px-4 pb-16 pt-6"><Router /></main>
     <Footer />

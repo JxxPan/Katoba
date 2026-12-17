@@ -155,7 +155,7 @@ export default function EditorElements({ items, editing, preview, selectedId, on
       <ElementView item={item} editing={editing} preview={preview} selected={selectedId === item.id}
         onSelect={() => onSelect(item.id)} onPatch={patch => onPatch(item.id, patch)} onDelete={() => onDelete(item.id)} />
     </div>)}
-    {editing && !preview ? <div data-visual-editor className="fixed bottom-4 left-4 z-[101] flex max-w-[min(90vw,540px)] flex-wrap gap-1.5 rounded-xl border bg-white p-2 text-slate-900 shadow-xl">
+    {editing && !preview ? <div data-visual-editor className="katoba-builder-only fixed bottom-4 left-4 z-[101] flex max-w-[min(90vw,540px)] flex-wrap gap-1.5 rounded-xl border bg-white p-2 text-slate-900 shadow-xl">
       <span className="w-full px-1 text-xs font-semibold">Добавить элемент</span>
       {([
         ['rectangle','Прямоугольник'],['ellipse','Круг / овал'],['divider','Разделитель'],['badge','Плашка / бейдж'],

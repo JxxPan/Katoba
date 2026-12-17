@@ -20,7 +20,7 @@ export default function EditorElementTools({ items, selectedId, onSelect, onPatc
   const nudge = (dx: number, dy: number) => update({ x: Math.max(0, selected!.x + dx), y: Math.max(0, selected!.y + dy) });
   const layer = (direction: -1 | 1) => update({ zIndex: Math.max(0, selected!.zIndex + direction) });
 
-  return <section data-visual-editor className="fixed left-4 top-4 z-[102] flex max-h-[78vh] w-[min(92vw,300px)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-xl">
+  return <section data-visual-editor className="katoba-builder-only fixed left-4 top-4 z-[102] flex max-h-[78vh] w-[min(92vw,300px)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-xl">
     <header className="border-b bg-slate-900 px-3 py-2 text-sm font-semibold text-white">Слои и свойства элементов</header>
     <div className="max-h-40 overflow-y-auto border-b p-2">
       {items.length === 0 ? <p className="p-2 text-xs text-slate-500">Добавьте элемент через панель «Добавить элемент».</p> :

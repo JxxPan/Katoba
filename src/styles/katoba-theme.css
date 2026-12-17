@@ -1,0 +1,44 @@
+/* Тема оформления Katoba: киноварь, песок и хвойный. */
+:root {
+  --katoba-vermilion: #B83A2D;
+  --katoba-sand: #DCC9A9;
+  --katoba-pine: #4E6851;
+  --katoba-paper: #F7F3EC;
+  --katoba-ink: #1C1917;
+  --katoba-card: #FFFCF7;
+  --katoba-muted: #746B60;
+  --katoba-border: #E5D9C7;
+  --builder-outline: rgba(184, 58, 45, .78);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --katoba-vermilion: #E16A5D;
+  --katoba-sand: #8C795D;
+  --katoba-pine: #78977B;
+  --katoba-paper: #1C1917;
+  --katoba-ink: #F7F3EC;
+  --katoba-card: #292521;
+  --katoba-muted: #B7AA99;
+  --katoba-border: #484037;
+  --builder-outline: rgba(225, 106, 93, .88);
+  color-scheme: dark;
+}
+.katoba-page { background: var(--katoba-paper); color: var(--katoba-ink); transition: background-color .2s, color .2s; }
+.katoba-card { background: var(--katoba-card); color: var(--katoba-ink); border: 1px solid var(--katoba-border); border-radius: 1rem; box-shadow: 0 2px 8px rgba(28,25,23,.045); }
+.katoba-sand-box { background: color-mix(in srgb, var(--katoba-sand) 26%, var(--katoba-paper)); color: var(--katoba-ink); border: 1px solid var(--katoba-border); border-radius: .9rem; }
+.katoba-btn-primary { background: var(--katoba-vermilion); color: #fffaf4; border: 1px solid transparent; border-radius: .7rem; font-weight: 650; transition: filter .15s, transform .15s; }
+.katoba-btn-primary:hover { filter: brightness(1.07); }
+.katoba-btn-primary:active { transform: translateY(1px); }
+.katoba-btn-secondary { background: transparent; color: var(--katoba-pine); border: 1px solid var(--katoba-border); border-radius: .7rem; font-weight: 600; }
+.katoba-btn-secondary:hover { background: color-mix(in srgb, var(--katoba-pine) 9%, transparent); }
+.katoba-tag-pine { display: inline-flex; align-items: center; border-radius: 999px; padding: .2rem .55rem; background: color-mix(in srgb, var(--katoba-pine) 15%, var(--katoba-paper)); color: var(--katoba-pine); font-size: .75rem; font-weight: 700; }
+.katoba-tag-vermilion { display: inline-flex; align-items: center; border-radius: 999px; padding: .2rem .55rem; background: color-mix(in srgb, var(--katoba-vermilion) 13%, var(--katoba-paper)); color: var(--katoba-vermilion); font-size: .75rem; font-weight: 700; }
+.katoba-admin-note { border-left: 3px solid var(--katoba-sand); background: color-mix(in srgb, var(--katoba-sand) 18%, var(--katoba-paper)); color: var(--katoba-muted); padding: .65rem .8rem; border-radius: .35rem; font-size: .8rem; }
+.katoba-builder-active .katoba-editable { outline: 1px dashed var(--builder-outline); outline-offset: 2px; }
+.katoba-builder-active .katoba-editable:hover { outline: 2px solid var(--builder-outline); }
+.katoba-student-view .katoba-editable { outline: none !important; cursor: auto !important; }
+.katoba-student-view .katoba-builder-only, .katoba-student-view .katoba-admin-note { display: none !important; }
+:root.katoba-theme-disabled .katoba-page { background: #f8fafc; color: #0f172a; }
+:root.katoba-theme-disabled .katoba-card, :root.katoba-theme-disabled .katoba-sand-box { background: white; color: #0f172a; border-color: #e2e8f0; box-shadow: none; }
+:root.katoba-theme-disabled .katoba-btn-primary { background: #e11d48; color: white; }
+:root.katoba-theme-disabled .katoba-btn-secondary { color: #334155; border-color: #cbd5e1; }
