@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "katoba",
+  "main": "workers/index.ts",
+  "compatibility_date": "2026-12-17",
+  "kv_namespaces": [
+    {
+      "binding": "ADMIN_KV",
+      "id": "efa14a49955f448484e07f0f3474a57a"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "USERS_DB",
+      "database_name": "katoba-users",
+      "database_id": "eeb7118c-618a-403b-8107-648b22cf512f",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "GOOGLE_CLIENT_ID": "REPLACE_WITH_GOOGLE_WEB_CLIENT_ID"
+  }
+}
