@@ -54,7 +54,7 @@ async function issue(user: UserRow, env: Env) {
   return { token: await sign({ sub: user.id, iat: now, exp: now + 60 * 60 * 24 * 14 }, env.AUTH_SECRET), user: publicUser(user), profile: user.profile_json ? JSON.parse(user.profile_json) : null };
 }
 async function handle(request: Request, env: Env): Promise<Response> {
-  if (!env.USERS_DB || !env.AUTH_SECRET || !env.GOOGLE_CLIENT_ID) return fail('Сервер авторизации ещё не настроен (D1, AUTH_SECRET, GOOGLE_CLIENT_ID).', 503);
+  if (!env.USERS_DB || !env.AUTH_SECRET) return fail('Сервер авторизации ещё не настроен (D1, AUTH_SECRET).', 503);
   if (request.method !== 'POST') return fail('Метод не поддерживается.', 405);
   let body: any; try { body = await request.json(); } catch { return fail('Некорректный JSON.'); }
   const action = body?.action;
@@ -82,6 +82,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     return json(await issue(user, env));
   }
   if (action === 'google') {
+    if (!env.GOOGLE_CLIENT_ID) return fail('Вход через Google ещё не настроен.', 503);
     const credential = typeof body.credential === 'string' ? body.credential : '';
     if (!credential || credential.length > 10000) return fail('Не получен токен Google.');
     const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
