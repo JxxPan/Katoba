@@ -160,13 +160,13 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         if (ov.color !== undefined) style.color = ov.color;
         if (ov.backgroundColor !== undefined) style.backgroundColor = ov.backgroundColor;
         if (ov.borderColor !== undefined) style.borderColor = ov.borderColor;
-        if (ov.borderRadius !== undefined) style.borderRadius = ov.borderRadius;
-        if (ov.fontSize !== undefined) style.fontSize = ov.fontSize;
-        if (ov.padding !== undefined) style.padding = ov.padding;
-        if (ov.margin !== undefined) style.margin = ov.margin;
-        if (ov.opacity !== undefined) style.opacity = ov.opacity;
-        if (ov.width !== undefined) style.width = ov.width;
-        if (ov.height !== undefined) style.height = ov.height;
+        if (ov.borderRadius !== undefined) style.borderRadius = String(ov.borderRadius);
+        if (ov.fontSize !== undefined) style.fontSize = String(ov.fontSize);
+        if (ov.padding !== undefined) style.padding = String(ov.padding);
+        if (ov.margin !== undefined) style.margin = String(ov.margin);
+        if (ov.opacity !== undefined) style.opacity = String(ov.opacity);
+        if (ov.width !== undefined) style.width = String(ov.width);
+        if (ov.height !== undefined) style.height = String(ov.height);
         if (ov.textDecoration !== undefined) style.textDecoration = ov.textDecoration;
       });
       applying.current = false;
@@ -322,7 +322,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
           <p className="text-xs text-slate-500">Нажмите на элемент страницы для выбора. Двойной щелчок по тексту — редактирование на месте.</p>
           {selected ? <div className="space-y-3">
             <div className="rounded-lg bg-rose-50 p-2 text-sm font-semibold text-rose-800">{selectedLabel}</div>
-            {(kind==='text'||kind==='button'||kind==='link'||kind==='checkbox') && <label className="block text-xs font-medium">Текст / подпись<textarea value={properties.text ?? ''} onChange={e=>change('text',e.target.value)} rows={3} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>}
+            {(kind==='text'||kind==='button'||kind==='link'||kind==='checkbox'||selected.startsWith('element::')) && <label className="block text-xs font-medium">Текст / подпись<textarea value={properties.text ?? ''} onChange={e=>change('text',e.target.value)} rows={3} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>}
             {kind==='button' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={properties.disabled ?? (selectedNode instanceof HTMLButtonElement ? selectedNode.disabled : false)} onChange={e=>change('disabled',e.target.checked)} /> Кнопка отключена</label>}
             {kind==='link' && <>
               <label className="block text-xs font-medium">Адрес / маршрут<input value={properties.href ?? (selectedNode instanceof HTMLAnchorElement ? selectedNode.getAttribute('href') || '' : '')} onChange={e=>change('href',e.target.value)} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>
@@ -336,7 +336,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
             </>}
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs font-medium">Цвет текста<input type="color" value={properties.color || '#334155'} onChange={e=>change('color',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
-              <label className="text-xs font-medium">Цвет фона<input type="color" value={properties.backgroundColor || '#ffffff'} onChange={e=>change('backgroundColor',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
+              <label className="text-xs font-medium">Цвет фона<input type="color" value={properties.backgroundColor || '#ffffff'} onChange={e=>change('backgroundColor',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>\n              {selected.startsWith('element::') && <label className=\"text-xs font-medium\">Заливка фигуры<input type=\"color\" value={typeof properties.fill==='string' ? properties.fill : '#ffffff'} onChange={e=>change('fill',e.target.value)} className=\"mt-1 h-9 w-full rounded border\" /></label>}
               <label className="text-xs font-medium">Цвет рамки<input type="color" value={properties.borderColor || '#e2e8f0'} onChange={e=>change('borderColor',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
               <label className="text-xs font-medium">Скругление (px)<input type="number" min="0" value={parseInt(properties.borderRadius || '0',10)} onChange={e=>change('borderRadius',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
               <label className="text-xs font-medium">Размер шрифта (px)<input type="number" min="8" value={parseInt(properties.fontSize || '16',10)} onChange={e=>change('fontSize',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
