@@ -25,5 +25,8 @@
   ],
   "vars": {
     "GOOGLE_CLIENT_ID": "REPLACE_WITH_GOOGLE_WEB_CLIENT_ID"
-  }
+  }, 
+"observability": {
+  "enabled": false
+}
 }
