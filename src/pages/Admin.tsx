@@ -8,6 +8,7 @@ import { ADMIN_PIN_HASH } from '../config';
 import { Btn, Card, Chip, H } from '../components/ui';
 import { Confirm, Field, Fields, blank } from '../admin/Form';
 import JsonBox from '../admin/JsonBox';
+import AdminWorkspace from '../admin/AdminWorkspace';
 
 /* ---------- Схемы форм ---------- */
 const fd = (k: string, t: string, type: Field['type'] = 'text', extra: Partial<Field> = {}): Field => ({ k, t, type, ...extra });
@@ -195,12 +196,12 @@ function AdminData({ onLock }: { onLock: () => void }) {
 }
 
 /* ---------- Экран админ-панели ---------- */
-const A_TABS: [string, string][] = [['lessons', 'Уроки'], ['courses', 'Курсы'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни'], ['exam', 'Экзамен'], ['data', 'Данные и защита']];
+const A_TABS: [string, string][] = [['lessons', 'Уроки'], ['courses', 'Курсы'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни'], ['exam', 'Экзамен'], ['workspace', 'Рабочая область'], ['data', 'Данные и защита']];
 export default function Admin() {
   const { go } = useApp(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('lessons');
   if (!ok) return <AdminGate onOk={() => setOk(true)} />;
   return <div className="space-y-4"><Card><div className="flex flex-wrap items-center gap-2"><h1 className="mr-auto text-2xl font-bold">Админ-панель</h1><Btn kind="ghost" onClick={() => go('home')}>Открыть сайт</Btn><Btn kind="ghost" onClick={() => { setOpen(false); setOk(false); }}>Заблокировать</Btn></div>
     <div className="mt-3 flex flex-wrap gap-2">{A_TABS.map(([id, ru]) => <Chip key={id} on={id === tab} onClick={() => setTab(id)}>{ru}</Chip>)}</div></Card>
     {tab === 'lessons' && <AdminLessons />}{tab === 'courses' && <AdminCourses />}{tab === 'questions' && <AdminQuestions />}{tab === 'prep' && <AdminPrep />}{tab === 'levels' && <AdminLevels />}{tab === 'exam' && <AdminExam />}
-    {tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}</div>;
+    {tab === 'workspace' && <AdminWorkspace pageKey="admin" />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}</div>;
 }
