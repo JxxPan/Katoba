@@ -1,0 +1,314 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+type ElementKind = 'text' | 'button' | 'checkbox' | 'link' | 'image' | 'other';
+type Override = {
+  text?: string;
+  href?: string;
+  targetBlank?: boolean;
+  src?: string;
+  alt?: string;
+  checked?: boolean;
+  disabled?: boolean;
+  color?: string;
+  backgroundColor?: string;
+  borderColor?: string;
+  borderRadius?: string;
+  fontSize?: string;
+  padding?: string;
+  margin?: string;
+  opacity?: string;
+  width?: string;
+  height?: string;
+  textDecoration?: string;
+};
+type PageData = Record<string, Override>;
+type EditorData = { schema: 1; pages: Record<string, PageData> };
+const STORAGE_KEY = 'katoba:visual-editor';
+const emptyData: EditorData = { schema: 1, pages: {} };
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+function readData(): EditorData {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return clone(emptyData);
+    const parsed = JSON.parse(raw);
+    if (parsed?.schema !== 1 || !parsed.pages || typeof parsed.pages !== 'object') return clone(emptyData);
+    return parsed as EditorData;
+  } catch { return clone(emptyData); }
+}
+function pathKey(el: Element, root: Element): string {
+  const parts: string[] = [];
+  let node: Element | null = el;
+  while (node && node !== root) {
+    const parent: Element | null = node.parentElement;
+    if (!parent) break;
+    const siblings = Array.from(parent.children).filter(x => x.tagName === node!.tagName);
+    const idx = siblings.indexOf(node);
+    parts.unshift(node.tagName.toLowerCase() + ':nth-of-type(' + (idx + 1) + ')');
+    node = parent;
+  }
+  return parts.join(' > ');
+}
+function kindOf(el: Element): ElementKind {
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'button') return 'button';
+  if (tag === 'a') return 'link';
+  if (tag === 'img') return 'image';
+  if (tag === 'input' && (el as HTMLInputElement).type === 'checkbox') return 'checkbox';
+  if (el.childElementCount === 0 || ['p','h1','h2','h3','h4','span','label','strong','em','small','li'].includes(tag)) return 'text';
+  return 'other';
+}
+function displayName(el: Element): string {
+  const kind = kindOf(el);
+  const names: Record<ElementKind,string> = { text:'Текст', button:'Кнопка', checkbox:'Галочка', link:'Ссылка', image:'Изображение', other:'Элемент' };
+  const txt = (el.textContent || (el as HTMLImageElement).alt || '').trim().replace(/\s+/g,' ');
+  return names[kind] + (txt ? ' · ' + txt.slice(0, 42) : ' · ' + el.tagName.toLowerCase());
+}
+function isEditorNode(el: Element | null): boolean {
+  return !!el?.closest('[data-visual-editor]');
+}
+function getText(el: Element): string {
+  if (el instanceof HTMLInputElement && el.type === 'checkbox') return el.getAttribute('aria-label') || el.parentElement?.textContent?.trim() || '';
+  if (el instanceof HTMLImageElement) return el.alt || '';
+  return el.textContent?.trim() || '';
+}
+
+export default function PageEditor({ pageKey }: { pageKey: string }) {
+  const [admin, setAdmin] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [device, setDevice] = useState<'phone'|'tablet'|'desktop'>('desktop');
+  const [data, setData] = useState<EditorData>(readData);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [selectedLabel, setSelectedLabel] = useState('');
+  const [kind, setKind] = useState<ElementKind>('other');
+  const [properties, setProperties] = useState<Override>({});
+  const [notice, setNotice] = useState('');
+  const [history, setHistory] = useState<EditorData[]>([]);
+  const [future, setFuture] = useState<EditorData[]>([]);
+  const rootRef = useRef<HTMLElement | null>(null);
+  const applying = useRef(false);
+
+  useEffect(() => {
+    const check = () => {
+      try { setAdmin(sessionStorage.getItem('katoba:admin:open') === '1'); } catch { setAdmin(false); }
+    };
+    check();
+    window.addEventListener('storage', check);
+    const interval = window.setInterval(check, 800);
+    return () => { window.removeEventListener('storage', check); window.clearInterval(interval); };
+  }, []);
+  useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { setNotice('Не удалось сохранить изменения в браузере.'); } }, [data]);
+
+  const pageData = data.pages[pageKey] || {};
+  const root = useCallback(() => document.querySelector('main') as HTMLElement | null, []);
+  const savePatch = useCallback((key: string, patch: Partial<Override>) => {
+    setData(prev => {
+      setHistory(h => [...h.slice(-49), clone(prev)]);
+      setFuture([]);
+      const page = { ...(prev.pages[pageKey] || {}) };
+      page[key] = { ...(page[key] || {}), ...patch };
+      return { ...prev, pages: { ...prev.pages, [pageKey]: page } };
+    });
+  }, [pageKey]);
+
+  useEffect(() => {
+    if (!editing || preview) return;
+    const scope = root();
+    if (!scope) return;
+    rootRef.current = scope;
+    const applyAll = () => {
+      applying.current = true;
+      const overrides = data.pages[pageKey] || {};
+      scope.querySelectorAll('*').forEach(el => {
+        if (isEditorNode(el)) return;
+        const key = pathKey(el, scope);
+        const ov = overrides[key];
+        if (!ov) return;
+        if (ov.text !== undefined && kindOf(el) === 'text') el.textContent = ov.text;
+        if (ov.href !== undefined && el instanceof HTMLAnchorElement) { el.href = ov.href; el.target = ov.targetBlank ? '_blank' : '_self'; }
+        if (ov.src !== undefined && el instanceof HTMLImageElement) el.src = ov.src;
+        if (ov.alt !== undefined && el instanceof HTMLImageElement) el.alt = ov.alt;
+        if (ov.checked !== undefined && el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = ov.checked;
+        if (ov.disabled !== undefined && (el instanceof HTMLButtonElement || el instanceof HTMLInputElement)) el.disabled = ov.disabled;
+        const style = (el as HTMLElement).style;
+        if (ov.color !== undefined) style.color = ov.color;
+        if (ov.backgroundColor !== undefined) style.backgroundColor = ov.backgroundColor;
+        if (ov.borderColor !== undefined) style.borderColor = ov.borderColor;
+        if (ov.borderRadius !== undefined) style.borderRadius = ov.borderRadius;
+        if (ov.fontSize !== undefined) style.fontSize = ov.fontSize;
+        if (ov.padding !== undefined) style.padding = ov.padding;
+        if (ov.margin !== undefined) style.margin = ov.margin;
+        if (ov.opacity !== undefined) style.opacity = ov.opacity;
+        if (ov.width !== undefined) style.width = ov.width;
+        if (ov.height !== undefined) style.height = ov.height;
+        if (ov.textDecoration !== undefined) style.textDecoration = ov.textDecoration;
+      });
+      applying.current = false;
+    };
+    applyAll();
+    const observer = new MutationObserver(() => { if (!applying.current) applyAll(); });
+    observer.observe(scope, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [editing, preview, data, pageKey, root]);
+
+  useEffect(() => {
+    if (!editing || preview) return;
+    const scope = root();
+    if (!scope) return;
+    const handleClick = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (!target || isEditorNode(target)) return;
+      const el = target.closest('button,a,input[type="checkbox"],img,p,h1,h2,h3,h4,h5,h6,span,label,strong,em,small,li,blockquote,div,section,article') as HTMLElement | null;
+      if (!el || !scope.contains(el)) return;
+      event.preventDefault(); event.stopPropagation();
+      const key = pathKey(el, scope);
+      setSelected(key); setSelectedLabel(displayName(el)); setKind(kindOf(el));
+      setProperties({ ...(data.pages[pageKey]?.[key] || {}) });
+    };
+    const handleDouble = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (!target || isEditorNode(target)) return;
+      const el = target.closest('p,h1,h2,h3,h4,h5,h6,span,label,strong,em,small,li,blockquote,a,button') as HTMLElement | null;
+      if (!el || !scope.contains(el) || kindOf(el) === 'other') return;
+      event.preventDefault(); event.stopPropagation();
+      const key = pathKey(el, scope);
+      setSelected(key); setSelectedLabel(displayName(el)); setKind(kindOf(el));
+      const current = data.pages[pageKey]?.[key] || {};
+      setProperties({ ...current, text: current.text ?? getText(el) });
+      el.contentEditable = 'true'; el.focus();
+      const finish = () => {
+        el.contentEditable = 'false';
+        const text = el.textContent || '';
+        savePatch(key, { text });
+        setProperties(p => ({ ...p, text }));
+        el.removeEventListener('blur', finish);
+      };
+      el.addEventListener('blur', finish);
+    };
+    scope.addEventListener('click', handleClick, true);
+    scope.addEventListener('dblclick', handleDouble, true);
+    return () => { scope.removeEventListener('click', handleClick, true); scope.removeEventListener('dblclick', handleDouble, true); };
+  }, [editing, preview, data, pageKey, root, savePatch]);
+
+  useEffect(() => {
+    if (!editing || preview || !selected) return;
+    const scope = root();
+    if (!scope) return;
+    const el = Array.from(scope.querySelectorAll('*')).find(x => pathKey(x, scope) === selected);
+    if (!el) return;
+    const style = (el as HTMLElement).style;
+    style.outline = '2px solid #e11d48';
+    style.outlineOffset = '2px';
+    style.cursor = 'pointer';
+    return () => { style.outline = ''; style.outlineOffset = ''; style.cursor = ''; };
+  }, [editing, preview, selected, data, root]);
+
+  const selectedNode = useMemo(() => {
+    const scope = root();
+    return selected && scope ? Array.from(scope.querySelectorAll('*')).find(x => pathKey(x, scope) === selected) || null : null;
+  }, [selected, pageKey, editing]);
+  const change = (key: keyof Override, value: string | boolean) => {
+    if (!selected) return;
+    const next = { ...properties, [key]: value };
+    setProperties(next);
+    savePatch(selected, { [key]: value });
+  };
+  const undo = () => {
+    if (!history.length) return;
+    const previous = history[history.length - 1];
+    setFuture(f => [clone(data), ...f]); setHistory(h => h.slice(0, -1)); setData(clone(previous));
+  };
+  const redo = () => {
+    if (!future.length) return;
+    const next = future[0];
+    setHistory(h => [...h, clone(data)]); setFuture(f => f.slice(1)); setData(clone(next));
+  };
+  const exportJson = () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = 'katoba-visual-editor.json'; a.click(); URL.revokeObjectURL(url);
+  };
+  const importJson = () => {
+    const input = document.createElement('input'); input.type = 'file'; input.accept = 'application/json';
+    input.onchange = () => {
+      const file = input.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { try {
+        const parsed = JSON.parse(String(reader.result));
+        if (parsed?.schema !== 1 || !parsed.pages) throw new Error('Формат файла не поддерживается.');
+        setHistory(h => [...h.slice(-49), clone(data)]); setFuture([]); setData(parsed); setNotice('Переопределения импортированы.');
+      } catch { setNotice('Не удалось прочитать JSON-файл конструктора.'); } };
+      reader.readAsText(file);
+    }; input.click();
+  };
+  const clearPage = () => {
+    if (!window.confirm('Удалить все визуальные переопределения текущей страницы?')) return;
+    setHistory(h => [...h.slice(-49), clone(data)]); setFuture([]);
+    setData(prev => { const pages = { ...prev.pages }; delete pages[pageKey]; return { ...prev, pages }; });
+    setSelected(null); setProperties({});
+  };
+
+  if (!admin) return null;
+  return <div data-visual-editor className="fixed bottom-4 right-4 z-[100] font-sans">
+    {!editing ? <button onClick={() => { setEditing(true); setPreview(false); }} className="rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-xl hover:bg-rose-700">Редактировать страницу</button> :
+    <div className="flex max-h-[85vh] w-[min(94vw,390px)] flex-col overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-2xl">
+      <div className="flex items-center gap-2 border-b bg-slate-900 px-3 py-3 text-white">
+        <b className="mr-auto text-sm">Конструктор · {pageKey}</b>
+        <button title="Отмена" onClick={undo} disabled={!history.length} className="rounded px-2 py-1 hover:bg-white/10 disabled:opacity-30">↶</button>
+        <button title="Повтор" onClick={redo} disabled={!future.length} className="rounded px-2 py-1 hover:bg-white/10 disabled:opacity-30">↷</button>
+        <button onClick={() => setPreview(v => !v)} className="rounded-lg bg-white/10 px-2 py-1 text-xs">{preview ? 'Редактор' : 'Глазами ученика'}</button>
+        <button onClick={() => { setEditing(false); setPreview(false); setSelected(null); }} className="rounded px-2 py-1 hover:bg-white/10">✕</button>
+      </div>
+      {!preview && <>
+        <div className="flex gap-1 border-b p-2">
+          {(['phone','tablet','desktop'] as const).map(d => <button key={d} onClick={() => setDevice(d)} className={'flex-1 rounded-lg px-2 py-1.5 text-xs ' + (device===d?'bg-rose-100 text-rose-700':'bg-slate-50')}>{d==='phone'?'Телефон 375px':d==='tablet'?'Планшет 768px':'Десктоп'}</button>)}
+        </div>
+        <div className="space-y-2 overflow-y-auto p-3">
+          <p className="text-xs text-slate-500">Нажмите на элемент страницы для выбора. Двойной щелчок по тексту — редактирование на месте.</p>
+          {selected ? <div className="space-y-3">
+            <div className="rounded-lg bg-rose-50 p-2 text-sm font-semibold text-rose-800">{selectedLabel}</div>
+            {(kind==='text'||kind==='button'||kind==='link'||kind==='checkbox') && <label className="block text-xs font-medium">Текст / подпись<textarea value={properties.text ?? ''} onChange={e=>change('text',e.target.value)} rows={3} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>}
+            {kind==='button' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={properties.disabled ?? (selectedNode instanceof HTMLButtonElement ? selectedNode.disabled : false)} onChange={e=>change('disabled',e.target.checked)} /> Кнопка отключена</label>}
+            {kind==='link' && <>
+              <label className="block text-xs font-medium">Адрес / маршрут<input value={properties.href ?? (selectedNode instanceof HTMLAnchorElement ? selectedNode.getAttribute('href') || '' : '')} onChange={e=>change('href',e.target.value)} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={properties.targetBlank ?? (selectedNode instanceof HTMLAnchorElement ? selectedNode.target==='_blank' : false)} onChange={e=>change('targetBlank',e.target.checked)} /> Открывать в новой вкладке</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={(properties.textDecoration ?? '')==='underline'} onChange={e=>change('textDecoration',e.target.checked?'underline':'none')} /> Подчёркивание</label>
+            </>}
+            {kind==='checkbox' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={properties.checked ?? (selectedNode instanceof HTMLInputElement ? selectedNode.checked : false)} onChange={e=>change('checked',e.target.checked)} /> Включён по умолчанию</label>}
+            {kind==='image' && <>
+              <label className="block text-xs font-medium">URL изображения<input value={properties.src ?? (selectedNode instanceof HTMLImageElement ? selectedNode.getAttribute('src') || '' : '')} onChange={e=>change('src',e.target.value)} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>
+              <label className="block text-xs font-medium">Alt-текст<input value={properties.alt ?? (selectedNode instanceof HTMLImageElement ? selectedNode.alt : '')} onChange={e=>change('alt',e.target.value)} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>
+            </>}
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs font-medium">Цвет текста<input type="color" value={properties.color || '#334155'} onChange={e=>change('color',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
+              <label className="text-xs font-medium">Цвет фона<input type="color" value={properties.backgroundColor || '#ffffff'} onChange={e=>change('backgroundColor',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
+              <label className="text-xs font-medium">Цвет рамки<input type="color" value={properties.borderColor || '#e2e8f0'} onChange={e=>change('borderColor',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
+              <label className="text-xs font-medium">Скругление (px)<input type="number" min="0" value={parseInt(properties.borderRadius || '0',10)} onChange={e=>change('borderRadius',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Размер шрифта (px)<input type="number" min="8" value={parseInt(properties.fontSize || '16',10)} onChange={e=>change('fontSize',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Прозрачность (0–1)<input type="number" min="0" max="1" step=".05" value={properties.opacity ?? '1'} onChange={e=>change('opacity',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Внутренний отступ (px)<input type="number" min="0" value={parseInt(properties.padding || '0',10)} onChange={e=>change('padding',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Внешний отступ (px)<input type="number" min="0" value={parseInt(properties.margin || '0',10)} onChange={e=>change('margin',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
+              {kind==='image' && <>
+                <label className="text-xs font-medium">Ширина<input value={properties.width || 'auto'} onChange={e=>change('width',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
+                <label className="text-xs font-medium">Высота<input value={properties.height || 'auto'} onChange={e=>change('height',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
+              </>}
+            </div>
+            <button onClick={()=>{setSelected(null);setProperties({});}} className="w-full rounded-lg border px-3 py-2 text-sm">Снять выделение</button>
+          </div> : <div className="rounded-lg border border-dashed p-5 text-center text-sm text-slate-500">Элемент не выбран</div>}
+          <div className="border-t pt-3">
+            <p className="mb-2 text-xs font-semibold">Данные страницы</p>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={exportJson} className="rounded-lg border px-3 py-2 text-xs">Экспорт JSON</button>
+              <button onClick={importJson} className="rounded-lg border px-3 py-2 text-xs">Импорт JSON</button>
+              <button onClick={()=>setNotice('Облачная синхронизация визуальных правок пока не подключена в конфигурации проекта.')} className="rounded-lg border px-3 py-2 text-xs">Сохранить в облако</button>
+              <button onClick={clearPage} className="rounded-lg border border-rose-200 px-3 py-2 text-xs text-rose-700">Очистить страницу</button>
+            </div>
+            {notice && <p className="mt-2 text-xs text-slate-600">{notice}</p>}
+          </div>
+        </div>
+      </>}
+      {preview && <div className="p-3 text-xs text-slate-500">Предпросмотр ученика включён: рамки и инструменты выбора скрыты. Нажмите «Редактор», чтобы вернуться.</div>}
+    </div>}
+  </div>;
+}
