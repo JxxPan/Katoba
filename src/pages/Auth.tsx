@@ -5,7 +5,7 @@ import { INIT } from '../storage';
 import { Btn, Card } from '../components/ui';
 
 const TOKEN_KEY = 'katoba:auth:token';
-type AuthResult = { token: string; user: { id: string; name: string; email: string }; profile?: any };
+type AuthResult = { token: string; user: { id: string; name: string; email: string }; profile?: any; created?: boolean };
 async function api(action: string, values: Record<string, unknown> = {}, token = ''): Promise<any> {
   const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ action, ...values }) });
   const result = await response.json().catch(() => ({}));
