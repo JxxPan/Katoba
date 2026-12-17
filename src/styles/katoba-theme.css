@@ -37,7 +37,7 @@
 .katoba-builder-active .katoba-editable { outline: 1px dashed var(--builder-outline); outline-offset: 2px; }
 .katoba-builder-active .katoba-editable:hover { outline: 2px solid var(--builder-outline); }
 .katoba-student-view .katoba-editable { outline: none !important; cursor: auto !important; }
-.katoba-student-view [data-visual-editor], .katoba-student-view .katoba-builder-only, .katoba-student-view .katoba-admin-note { display: none !important; }
+.katoba-student-view .katoba-builder-only, .katoba-student-view .katoba-admin-note { display: none !important; }
 :root.katoba-theme-disabled .katoba-page { background: #f8fafc; color: #0f172a; }
 :root.katoba-theme-disabled .katoba-card, :root.katoba-theme-disabled .katoba-sand-box { background: white; color: #0f172a; border-color: #e2e8f0; box-shadow: none; }
 :root.katoba-theme-disabled .katoba-btn-primary { background: #e11d48; color: white; }
