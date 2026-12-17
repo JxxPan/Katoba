@@ -2,7 +2,7 @@
  * Идентификатор OAuth-клиента Google (Google Cloud Console → APIs & Services → Credentials).
  * Пока пусто: кнопка «Войти через Google» сообщает, что вход скоро будет доступен.
  */
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
 
 /**
  * Удалённое хранилище профиля (необязательно). Если указать адрес API, профиль будет синхронизироваться:
