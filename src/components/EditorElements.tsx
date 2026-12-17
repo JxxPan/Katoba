@@ -138,9 +138,19 @@ function ElementView({ item, editing, preview, selected, onSelect, onPatch, onDe
 
 export default function EditorElements({ items, editing, preview, selectedId, onSelect, onAdd, onPatch, onDelete }: Props) {
   const target = document.querySelector('main');
-  if (!target || items.length === 0) return null;
-  return createPortal(<div data-katoba-elements-layer style={{ position: 'absolute', inset: 0, pointerEvents: editing && !preview ? 'none' : 'none', zIndex: 30 }}>
-    {items.map(item => <div key={item.id} style={{ pointerEvents: editing && !preview ? 'auto' : 'auto' }}>
+  if (!target) return null;
+  if (target instanceof HTMLElement && window.getComputedStyle(target).position === 'static') target.style.position = 'relative';
+  const responsiveRules = items.map(item => {
+    const className = 'katoba-editor-element-' + item.id.replace(/[^a-zA-Z0-9_-]/g, '');
+    const rules = [];
+    if (item.hiddenMobile) rules.push('@media (max-width: 639px){.' + className + '{display:none!important}}');
+    if (item.hiddenDesktop) rules.push('@media (min-width: 640px){.' + className + '{display:none!important}}');
+    return rules.join('');
+  }).join('');
+  if (items.length === 0 && !editing) return null;
+  return createPortal(<div data-katoba-elements-layer style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 30 }}>
+    <style>{responsiveRules}</style>
+    {items.map(item => <div key={item.id} className={'katoba-editor-element-' + item.id.replace(/[^a-zA-Z0-9_-]/g, '')} style={{ pointerEvents: 'auto' }}>
       <ElementView item={item} editing={editing} preview={preview} selected={selectedId === item.id}
         onSelect={() => onSelect(item.id)} onPatch={patch => onPatch(item.id, patch)} onDelete={() => onDelete(item.id)} />
     </div>)}
