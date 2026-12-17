@@ -13,12 +13,12 @@ const publicUser = (u: UserRow): UserPublic => ({ id: u.id, email: u.email, name
 async function passwordHash(password: string, salt?: Uint8Array) {
   const s = salt ?? crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: s, iterations: 210000, hash: 'SHA-256' }, key, 256);
-  return `pbkdf2$210000$${b64u(s)}$${b64u(new Uint8Array(bits))}`;
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: s, iterations: 100000, hash: 'SHA-256' }, key, 256);
+  return `pbkdf2$100000${b64u(s)}${b64u(new Uint8Array(bits))}`;
 }
 async function verifyPassword(password: string, stored: string) {
   const [scheme, iterations, salt, hash] = stored.split('$');
-  if (scheme !== 'pbkdf2' || iterations !== '210000' || !salt || !hash) return false;
+  if (scheme !== 'pbkdf2' || iterations !== '100000' || !salt || !hash) return false;
   const actual = await passwordHash(password, fromB64u(salt));
   const a = fromB64u(actual.split('$')[3]), b = fromB64u(hash);
   if (a.length !== b.length) return false;
