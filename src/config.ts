@@ -1,6 +1,6 @@
 /**
  * Идентификатор OAuth-клиента Google (Google Cloud Console → APIs & Services → Credentials).
- * Пока пусто: кнопка «Войти через Google» сообщает, что вход скоро будет доступен.
+ * Значение задаётся переменной сборки VITE_GOOGLE_CLIENT_ID.
  */
 export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
 
