@@ -78,6 +78,7 @@ function Shell() {
         <button type="button" aria-label="Переключить тему" title={theme === "light" ? "Включить тёмную тему" : "Включить светлую тему"} onClick={() => setTheme(value => value === "light" ? "dark" : "light")} className="katoba-btn-secondary px-2.5 py-1.5 text-xs">{theme === "light" ? "Тёмная тема" : "Светлая тема"}</button>
         <span title="Серия дней занятий" className="katoba-tag-pine rounded-full px-2.5 py-1 text-sm">Серия {streakOf(s.days)}</span>
         <button onClick={() => go(s.account ? 'profile' : 'auth')} className="katoba-btn-primary rounded-lg px-3 py-1.5 text-sm font-semibold">{s.account ? <span className="max-w-[6rem] truncate">{s.account.name}</span> : <><span className="sm:hidden">Вход</span><span className="hidden sm:inline">Вход / Регистрация</span></>}</button>
+        {s.account && <button type="button" onClick={() => { try { localStorage.removeItem('katoba:auth:token'); } catch { /* storage disabled */ } patch({ account: null }); go('auth'); }} className="katoba-btn-secondary rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="Выйти из аккаунта">Выйти</button>}
         <Menu /></div></div></header>
     <main className="mx-auto max-w-5xl px-4 pb-16 pt-6"><Router /></main>
     <Footer />
