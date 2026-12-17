@@ -7,6 +7,7 @@ interface Env {
   AUTH_SECRET: string;
   ADMIN_SECRET: string;
   GOOGLE_CLIENT_ID: string;
+  ASSETS: Fetcher;
 }
 
 export default {
@@ -17,6 +18,6 @@ export default {
       return authPost({ request, env });
     }
     if (path === '/api/admin-storage') return adminStoragePost({ request, env });
-    return new Response('Not Found', { status: 404 });
+    return env.ASSETS.fetch(request);
   },
 };
