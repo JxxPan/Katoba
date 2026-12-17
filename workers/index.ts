@@ -1,0 +1,22 @@
+import { onRequestPost as authPost } from '../functions/api/auth';
+import { onRequestPost as adminStoragePost } from '../functions/api/admin-storage';
+
+interface Env {
+  USERS_DB: D1Database;
+  ADMIN_KV: KVNamespace;
+  AUTH_SECRET: string;
+  ADMIN_SECRET: string;
+  GOOGLE_CLIENT_ID: string;
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const path = new URL(request.url).pathname;
+    if (path === '/api/auth') {
+      if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'Метод не поддерживается.' }), { status: 405, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+      return authPost({ request, env });
+    }
+    if (path === '/api/admin-storage') return adminStoragePost({ request, env });
+    return new Response('Not Found', { status: 404 });
+  },
+};
