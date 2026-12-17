@@ -46,7 +46,7 @@ export function Provider({ children }: { children: ReactNode }) {
   const [s, set] = useState<State>(loadUser);
   const remote = useMemo(() => (REMOTE_URL ? httpRemote(REMOTE_URL, REMOTE_TOKEN) : null), []);
   const [sync, setSync] = useState<SyncInfo>({ status: remote ? 'pending' : 'off', last: '', error: '' });
-  const latest = useRef(s); latest.current = s; const pushed = useRef(''); const timer = useRef<any>(null);
+  const latest = useRef(s); latest.current = s; const pushed = useRef(''); const timer = useRef<any>(null); const authProfileTimer = useRef<any>(null);
 
   const run = async () => {
     if (!remote) return;
@@ -57,6 +57,13 @@ export function Provider({ children }: { children: ReactNode }) {
   };
   useEffect(() => {
     saveUser(s);
+    if (s.account) {
+      let authToken = ''; try { authToken = localStorage.getItem('katoba:auth:token') || ''; } catch { /* storage disabled */ }
+      if (authToken) {
+        clearTimeout(authProfileTimer.current);
+        authProfileTimer.current = setTimeout(() => { fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}` }, body: JSON.stringify({ action: 'profile-save', profile: latest.current }) }).catch(() => { /* local copy remains available if offline */ }); }, 1800);
+      }
+    }
     if (!remote || s.updatedAt === pushed.current) return;
     setSync(x => (x.status === 'syncing' ? x : { ...x, status: 'pending' })); clearTimeout(timer.current); timer.current = setTimeout(run, 2000);
   }, [s]);

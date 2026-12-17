@@ -1,48 +1,83 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GOOGLE_CLIENT_ID } from '../config';
 import { useApp } from '../store';
+import { INIT } from '../storage';
 import { Btn, Card } from '../components/ui';
 
+const TOKEN_KEY = 'katoba:auth:token';
+type AuthResult = { token: string; user: { id: string; name: string; email: string }; profile?: any; created?: boolean };
+async function api(action: string, values: Record<string, unknown> = {}, token = ''): Promise<any> {
+  const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ action, ...values }) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Ошибка сервера (${response.status}).`);
+  return result;
+}
 function loadGoogle(): Promise<any> {
-  return new Promise((res, rej) => {
-    const w = window as any; if (w.google?.accounts?.id) return res(w.google);
-    const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
-    sc.onload = () => res(w.google); sc.onerror = () => rej(new Error('load')); document.head.appendChild(sc);
+  return new Promise((resolve, reject) => {
+    const w = window as any; if (w.google?.accounts?.id) return resolve(w.google);
+    const script = document.createElement('script'); script.src = 'https://accounts.google.com/gsi/client'; script.async = true;
+    script.onload = () => w.google ? resolve(w.google) : reject(new Error('Google SDK unavailable')); script.onerror = () => reject(new Error('Google SDK load failed')); document.head.appendChild(script);
   });
 }
-const decode = (jwt: string) => JSON.parse(decodeURIComponent(escape(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))));
-
+function applyAuth(result: AuthResult, patch: (p: any) => void, localProfile: any) {
+  try { localStorage.setItem(TOKEN_KEY, result.token); } catch { /* browser storage may be disabled */ }
+  const profile = result.profile && typeof result.profile === 'object' ? result.profile : result.created ? localProfile : { ...INIT, view: localProfile.view, tab: localProfile.tab };
+  patch({ ...profile, account: { name: result.user.name, email: result.user.email } });
+}
 export default function Auth() {
   const { s, patch, go } = useApp(); const [mode, setMode] = useState<'in' | 'up'>('in');
-  const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [pw, setPw] = useState(''); const [err, setErr] = useState('');
+  const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [checking, setChecking] = useState(true);
   const up = mode === 'up'; const field = 'mt-1 block w-full rounded-lg border px-3 py-2';
-  function submit() {
-    if (up && !name.trim()) return setErr('Введите ваше имя.');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setErr('Введите корректный адрес почты.');
-    if (pw.length < 6) return setErr('Пароль должен содержать не менее 6 символов.');
-    setErr(''); setPw(''); patch({ account: { name: up ? name.trim() : email.split('@')[0], email } }); go('profile');
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      let token = ''; try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch { /* storage disabled */ }
+      if (token) {
+        try { const result = await api('session', {}, token); if (alive) patch({ ...(result.profile && typeof result.profile === 'object' ? result.profile : { ...INIT, view: s.view, tab: s.tab }), account: result.user }); }
+        catch { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignored */ } if (alive) patch({ account: null }); }
+      } else if (s.account && alive) patch({ account: null });
+      if (alive) setChecking(false);
+    })();
+    return () => { alive = false; };
+  }, []);
+  async function submit() {
+    if (up && name.trim().length < 2) return setErr('Введите имя (не менее 2 символов).');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setErr('Введите корректный адрес почты.');
+    if (pw.length < 8) return setErr('Пароль должен содержать не менее 8 символов.');
+    setBusy(true); setErr('');
+    try { const { account: _account, ...localProfile } = s; const result = await api(up ? 'register' : 'login', up ? { name: name.trim(), email: email.trim(), password: pw, profile: localProfile } : { email: email.trim(), password: pw }); applyAuth(result, patch, localProfile); setPw(''); go('profile'); }
+    catch (e: any) { setErr(e?.message || 'Не удалось выполнить вход.'); }
+    finally { setBusy(false); }
   }
   async function google() {
-    if (!GOOGLE_CLIENT_ID) return setErr('Вход через Google скоро будет доступен.');
+    if (!GOOGLE_CLIENT_ID) return setErr('Google OAuth ещё не настроен. После настройки Client ID кнопка заработает.');
+    setBusy(true); setErr('');
     try {
       const g = await loadGoogle();
-      g.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r: any) => { const p = decode(r.credential); patch({ account: { name: p.name || p.email, email: p.email } }); go('profile'); } });
-      g.accounts.id.prompt();
-    } catch { setErr('Не удалось подключить вход через Google. Попробуйте позже.'); }
+      g.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: async (credentialResponse: any) => {
+        try { const { account: _account, ...localProfile } = s; const result = await api('google', { credential: credentialResponse.credential, profile: localProfile }); applyAuth(result, patch, localProfile); go('profile'); }
+        catch (e: any) { setErr(e?.message || 'Не удалось войти через Google.'); }
+        finally { setBusy(false); }
+      } });
+      g.accounts.id.prompt((notification: any) => { if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) { setErr('Google не показал окно входа. Попробуйте ещё раз.'); setBusy(false); } });
+    } catch { setErr('Не удалось подключить Google. Попробуйте позже.'); setBusy(false); }
   }
   const switchMode = (m: 'in' | 'up') => { setMode(m); setErr(''); };
+  function logout() { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignored */ } patch({ account: null }); setErr(''); }
+  if (checking) return <Card className="mx-auto max-w-md"><p className="text-sm text-slate-500">Проверяем сессию…</p></Card>;
   if (s.account) return <Card className="mx-auto max-w-md"><h1 className="text-xl font-bold">Вы вошли как {s.account.name}</h1><p className="mb-4 text-sm text-slate-500">{s.account.email}</p>
-    <div className="flex gap-2"><Btn onClick={() => go('profile')}>В профиль</Btn><Btn kind="ghost" onClick={() => patch({ account: null })}>Выйти</Btn></div></Card>;
+    <div className="flex gap-2"><Btn onClick={() => go('profile')}>В профиль</Btn><Btn kind="ghost" onClick={logout}>Выйти</Btn></div></Card>;
   return <div className="mx-auto max-w-md"><Card>
     <h1 className="text-2xl font-bold">{up ? 'Регистрация' : 'Вход'}</h1>
     <div className="mt-4 space-y-3">
-      {up && <label className="block text-sm">Ваше имя<input value={name} onChange={e => setName(e.target.value)} placeholder="Ямада Таро" className={field} /></label>}
-      <label className="block text-sm">Адрес почты<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className={field} /></label>
-      <label className="block text-sm">Пароль<input type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder="не менее 6 символов" className={field} /></label>
-      {err && <p className="text-sm text-rose-600">{err}</p>}
-      <Btn className="w-full" onClick={submit}>{up ? 'Создать аккаунт' : 'Войти'}</Btn>
+      {up && <label className="block text-sm">Ваше имя<input autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="Ямада Таро" className={field} /></label>}
+      <label className="block text-sm">Адрес почты<input autoComplete="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className={field} /></label>
+      <label className="block text-sm">Пароль<input autoComplete={up ? 'new-password' : 'current-password'} type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder="не менее 8 символов" className={field} /></label>
+      {err && <p role="alert" className="text-sm text-rose-600">{err}</p>}
+      <Btn className="w-full" onClick={submit} disabled={busy}>{busy ? 'Подождите…' : up ? 'Создать аккаунт' : 'Войти'}</Btn>
       <div className="flex items-center gap-3 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200" />или<span className="h-px flex-1 bg-slate-200" /></div>
-      <Btn kind="ghost" className="w-full" onClick={google}><span className="mr-2 font-bold text-rose-600">G</span>Войти через Google</Btn></div>
+      <Btn kind="ghost" className="w-full" onClick={google} disabled={busy}><span className="mr-2 font-bold text-rose-600">G</span>Войти через Google</Btn></div>
     {up && <p className="mt-4 text-xs text-slate-500">Регистрируясь, вы соглашаетесь с <button className="underline" onClick={() => go('stub.terms')}>Условиями использования</button> и <button className="underline" onClick={() => go('stub.privacy')}>Политикой конфиденциальности</button>.</p>}
     <div className="mt-6 border-t pt-4 text-center text-sm">{up ? <><p className="mb-2 text-slate-500">Уже есть аккаунт?</p><Btn kind="ghost" className="w-full" onClick={() => switchMode('in')}>Войти</Btn></>
       : <><p className="mb-2 text-slate-500">Ещё нет аккаунта?</p><Btn kind="ghost" className="w-full" onClick={() => switchMode('up')}>Зарегистрироваться</Btn></>}</div></Card></div>;
