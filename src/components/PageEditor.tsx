@@ -266,6 +266,45 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     const scope = root();
     return selected && scope ? Array.from(scope.querySelectorAll('*')).find(x => pathKey(x, scope) === selected) || null : null;
   }, [selected, pageKey, editing]);
+  useEffect(() => {
+    if (!editing || preview || !selected || selected.startsWith('element::') || !(selectedNode instanceof HTMLElement)) return;
+    const node = selectedNode;
+    const start = { x: 0, y: 0, left: Number(properties.x ?? 0), top: Number(properties.y ?? 0) };
+    let dragging = false;
+    const down = (event: PointerEvent) => {
+      if (event.button !== 0 || (event.target as Element | null)?.closest('[data-visual-editor],input,textarea,select')) return;
+      dragging = true; start.x = event.clientX; start.y = event.clientY;
+      start.left = Number(properties.x ?? 0); start.top = Number(properties.y ?? 0);
+      node.style.position = 'relative'; node.style.cursor = 'move';
+      event.preventDefault();
+    };
+    const move = (event: PointerEvent) => {
+      if (!dragging) return;
+      node.style.left = (start.left + event.clientX - start.x) + 'px';
+      node.style.top = (start.top + event.clientY - start.y) + 'px';
+    };
+    const up = () => {
+      if (!dragging) return;
+      dragging = false;
+      const x = parseFloat(node.style.left) || 0, y = parseFloat(node.style.top) || 0;
+      savePatch(selected, { x, y });
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLElement && event.target.isContentEditable) return;
+      if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 10 : 1;
+      const x = Number(properties.x ?? 0) + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0);
+      const y = Number(properties.y ?? 0) + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
+      node.style.position = 'relative'; node.style.left = x + 'px'; node.style.top = y + 'px';
+      setProperties(p => ({ ...p, x, y })); savePatch(selected, { x, y });
+    };
+    node.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('keydown', key);
+    return () => { node.removeEventListener('pointerdown', down, true); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('keydown', key); node.style.cursor = ''; };
+  }, [editing, preview, selected, selectedNode, properties.x, properties.y, savePatch]);
   const addElement = (type: AddedElementType) => {
     const id = 'el-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
     const labels: Record<AddedElementType, string> = {
