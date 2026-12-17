@@ -68,7 +68,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const exists = await env.USERS_DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
     if (exists) return fail('Аккаунт с таким email уже существует.', 409);
     const id = crypto.randomUUID(); const hashed = await passwordHash(password);
-    try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,password_hash) VALUES (?,?,?,?)').bind(id,email,name,hashed).run(); }
+    const profile = body.profile && typeof body.profile === 'object' && JSON.stringify(body.profile).length <= 500000 ? JSON.stringify(body.profile) : null;
+    try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,password_hash,profile_json) VALUES (?,?,?,?,?)').bind(id,email,name,hashed,profile).run(); }
     catch { return fail('Аккаунт с таким email уже существует.', 409); }
     const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(id).first<UserRow>();
     if (!user) return fail('Не удалось создать аккаунт.', 500);
@@ -91,20 +92,21 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (claims.aud !== env.GOOGLE_CLIENT_ID || !['accounts.google.com','https://accounts.google.com'].includes(claims.iss) || claims.email_verified !== 'true' || !claims.sub || !claims.email) return fail('Токен Google не прошёл проверку.', 401);
     const email = String(claims.email).toLowerCase(); const name = String(claims.name || claims.email).slice(0,80);
     let user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE google_sub = ?').bind(String(claims.sub)).first<UserRow>();
+    let created = false;
     if (!user) {
       const byEmail = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE email = ?').bind(email).first<UserRow>();
       if (byEmail) {
         await env.USERS_DB.prepare('UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL').bind(String(claims.sub),byEmail.id).run();
         user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(byEmail.id).first<UserRow>();
       } else {
-        const id = crypto.randomUUID();
-        try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,google_sub) VALUES (?,?,?,?)').bind(id,email,name,String(claims.sub)).run(); }
+        const id = crypto.randomUUID(); const profile = body.profile && typeof body.profile === 'object' && JSON.stringify(body.profile).length <= 500000 ? JSON.stringify(body.profile) : null;
+        try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,google_sub,profile_json) VALUES (?,?,?,?,?)').bind(id,email,name,String(claims.sub),profile).run(); created = true; }
         catch { return fail('Аккаунт с таким email уже существует. Войдите по email и паролю.',409); }
         user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(id).first<UserRow>();
       }
     }
     if (!user) return fail('Не удалось войти через Google.',500);
-    return json(await issue(user, env));
+    return json({ ...(await issue(user, env)), created });
   }
   if (action === 'session' || action === 'profile-get') {
     const user = await authUser(request, env); if (!user) return fail('Сессия истекла. Войдите снова.',401);
