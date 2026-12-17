@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { GOOGLE_CLIENT_ID } from '../config';
 import { useApp } from '../store';
+import { INIT } from '../storage';
 import { Btn, Card } from '../components/ui';
 
 const TOKEN_KEY = 'katoba:auth:token';
@@ -18,9 +19,10 @@ function loadGoogle(): Promise<any> {
     script.onload = () => w.google ? resolve(w.google) : reject(new Error('Google SDK unavailable')); script.onerror = () => reject(new Error('Google SDK load failed')); document.head.appendChild(script);
   });
 }
-function applyAuth(result: AuthResult, patch: (p: any) => void) {
+function applyAuth(result: AuthResult, patch: (p: any) => void, localProfile: any) {
   try { localStorage.setItem(TOKEN_KEY, result.token); } catch { /* browser storage may be disabled */ }
-  patch({ ...(result.profile && typeof result.profile === 'object' ? result.profile : {}), account: { name: result.user.name, email: result.user.email } });
+  const profile = result.profile && typeof result.profile === 'object' ? result.profile : result.created ? localProfile : { ...INIT, view: localProfile.view, tab: localProfile.tab };
+  patch({ ...profile, account: { name: result.user.name, email: result.user.email } });
 }
 export default function Auth() {
   const { s, patch, go } = useApp(); const [mode, setMode] = useState<'in' | 'up'>('in');
@@ -44,7 +46,7 @@ export default function Auth() {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return setErr('Введите корректный адрес почты.');
     if (pw.length < 8) return setErr('Пароль должен содержать не менее 8 символов.');
     setBusy(true); setErr('');
-    try { const result = await api(up ? 'register' : 'login', up ? { name: name.trim(), email: email.trim(), password: pw } : { email: email.trim(), password: pw }); applyAuth(result, patch); setPw(''); go('profile'); }
+    try { const { account: _account, ...localProfile } = s; const result = await api(up ? 'register' : 'login', up ? { name: name.trim(), email: email.trim(), password: pw, profile: localProfile } : { email: email.trim(), password: pw }); applyAuth(result, patch, localProfile); setPw(''); go('profile'); }
     catch (e: any) { setErr(e?.message || 'Не удалось выполнить вход.'); }
     finally { setBusy(false); }
   }
@@ -54,7 +56,7 @@ export default function Auth() {
     try {
       const g = await loadGoogle();
       g.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: async (credentialResponse: any) => {
-        try { const result = await api('google', { credential: credentialResponse.credential }); applyAuth(result, patch); go('profile'); }
+        try { const { account: _account, ...localProfile } = s; const result = await api('google', { credential: credentialResponse.credential, profile: localProfile }); applyAuth(result, patch, localProfile); go('profile'); }
         catch (e: any) { setErr(e?.message || 'Не удалось войти через Google.'); }
         finally { setBusy(false); }
       } });
