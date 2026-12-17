@@ -111,6 +111,22 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   const pageData = data.pages[pageKey] || {};
   const addedElements = Object.entries(pageData).filter(([key, value]) => key.startsWith('element::') && value.id && value.type).map(([, value]) => value as AddedElement);
   const root = useCallback(() => document.querySelector('main') as HTMLElement | null, []);
+  useEffect(() => {
+    const main = root();
+    if (!editing || !main) return;
+    const previous = { width: main.style.width, maxWidth: main.style.maxWidth, marginInline: main.style.marginInline, boxSizing: main.style.boxSizing };
+    const width = device === 'phone' ? '375px' : device === 'tablet' ? '768px' : '100%';
+    main.style.width = width;
+    main.style.maxWidth = device === 'desktop' ? '100%' : width;
+    main.style.marginInline = 'auto';
+    main.style.boxSizing = 'border-box';
+    return () => {
+      main.style.width = previous.width;
+      main.style.maxWidth = previous.maxWidth;
+      main.style.marginInline = previous.marginInline;
+      main.style.boxSizing = previous.boxSizing;
+    };
+  }, [editing, device, root]);
   const savePatch = useCallback((key: string, patch: Partial<Override>) => {
     setData(prev => {
       setHistory(h => [...h.slice(-49), clone(prev)]);
