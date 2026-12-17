@@ -88,7 +88,7 @@ function getText(el: Element): string {
 export default function PageEditor({ pageKey }: { pageKey: string }) {
   const [admin, setAdmin] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState(false);\n  const [themeDisabled, setThemeDisabled] = useState(() => { try { return localStorage.getItem('katoba:theme:disabled') === '1'; } catch { return false; } });
   const [device, setDevice] = useState<'phone'|'tablet'|'desktop'>('desktop');
   const [data, setData] = useState<EditorData>(readData);
   const [selected, setSelected] = useState<string | null>(null);
@@ -112,6 +112,17 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     const interval = window.setInterval(check, 800);
     return () => { window.removeEventListener('storage', check); window.clearInterval(interval); };
   }, []);
+  useEffect(() => { document.documentElement.classList.toggle('katoba-theme-disabled', themeDisabled); try { localStorage.setItem('katoba:theme:disabled', themeDisabled ? '1' : '0'); } catch { /* Выбор темы остаётся в текущем сеансе. */ } }, [themeDisabled]);
+  useEffect(() => {
+    const html = document.documentElement;
+    html.classList.toggle('katoba-builder-active', editing && !preview);
+    html.classList.toggle('katoba-student-view', editing && preview);
+    const scope = root();
+    const editable = scope ? Array.from(scope.querySelectorAll('button,a,input,textarea,select,img,p,h1,h2,h3,h4,h5,h6,span,label,strong,em,small,li,blockquote,section,article')) : [];
+    editable.forEach(el => el.classList.add('katoba-editable'));
+    return () => { html.classList.remove('katoba-builder-active', 'katoba-student-view'); editable.forEach(el => el.classList.remove('katoba-editable')); };
+  }, [editing, preview, root]);
+  useEffect(() => { try { setThemeDisabled(localStorage.getItem('katoba:theme:disabled') === '1'); } catch { /* Значение по умолчанию. */ } }, [admin]);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { setNotice('Не удалось сохранить изменения в браузере.'); } }, [data]);
   useEffect(() => { try { localStorage.setItem(PROJECT_FILES_KEY, JSON.stringify(projectFiles)); } catch { setNotice('Не удалось сохранить файлы проекта: возможно, превышен лимит хранилища браузера.'); } }, [projectFiles]);
   useEffect(() => { try { localStorage.setItem(CHANGE_LOG_KEY, JSON.stringify(changeRecords.slice(-500))); } catch { /* Журнал может не сохраниться при нехватке места. */ } }, [changeRecords]);
@@ -330,6 +341,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         <b className="mr-auto text-sm">Конструктор · {pageKey}</b>
         <button title="Отмена" onClick={undo} disabled={!history.length} className="rounded px-2 py-1 hover:bg-white/10 disabled:opacity-30">↶</button>
         <button title="Повтор" onClick={redo} disabled={!future.length} className="rounded px-2 py-1 hover:bg-white/10 disabled:opacity-30">↷</button>
+        <label className="flex items-center gap-1 text-[10px] text-white/80" title="Отключить оформление Katoba"><input type="checkbox" checked={themeDisabled} onChange={e => setThemeDisabled(e.target.checked)} /> Без темы</label>
         <button onClick={() => setPreview(v => !v)} className="rounded-lg bg-white/10 px-2 py-1 text-xs">{preview ? 'Редактор' : 'Глазами ученика'}</button>
         <button onClick={() => { setEditing(false); setPreview(false); setSelected(null); }} className="rounded px-2 py-1 hover:bg-white/10">✕</button>
       </div>
