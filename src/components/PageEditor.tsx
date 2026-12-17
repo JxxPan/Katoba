@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EditorElements, { type AddedElement, type AddedElementType } from './EditorElements';
+import EditorElementTools from './EditorElementTools';
 
 type ElementKind = 'text' | 'button' | 'checkbox' | 'link' | 'image' | 'other';
 type Override = {
@@ -254,6 +255,14 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     setSelected('element::'+id); setSelectedLabel(labels[type]); setKind('other'); setProperties(element);
   };
   const patchAddedElement = (id: string, patch: Partial<AddedElement>) => savePatch('element::'+id, patch);
+  const duplicateAddedElement = (id: string) => {
+    const source = addedElements.find(item => item.id === id);
+    if (!source) return;
+    const newId = 'el-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    const copy: AddedElement = { ...source, id: newId, label: source.label + ' (копия)', x: source.x + 16, y: source.y + 16, zIndex: source.zIndex + 1 };
+    savePatch('element::' + newId, copy);
+    setSelected('element::' + newId); setSelectedLabel(copy.label); setProperties(copy);
+  };
   const deleteAddedElement = (id: string) => {
     setData(prev => {
       setHistory(h => [...h.slice(-49), clone(prev)]); setFuture([]);
@@ -379,6 +388,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
       </>}
       {preview && <div className="p-3 text-xs text-slate-500">Предпросмотр ученика включён: рамки и инструменты выбора скрыты. Нажмите «Редактор», чтобы вернуться.</div>}
     </div>}
+    {editing && !preview && <EditorElementTools items={addedElements} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
     {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} />}
   </div>;
 }
