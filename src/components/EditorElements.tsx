@@ -13,6 +13,7 @@ export type AddedElement = {
   href?: string;
   src?: string;
   alt?: string;
+  objectFit?: 'cover' | 'contain';
   checked?: boolean;
   disabled?: boolean;
   x: number;
@@ -122,7 +123,7 @@ function ElementView({ item, editing, preview, selected, onSelect, onPatch, onDe
   }} onPointerDown={beginDrag} onClick={event => {
     if (editing && !preview) { event.preventDefault(); event.stopPropagation(); onSelect(); }
   }}>
-    {item.type === 'image' && item.src ? <img src={item.src} alt={item.alt} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: item.borderRadius }} /> : null}
+    {item.type === 'image' && item.src ? <img src={item.src} alt={item.alt} style={{ width: '100%', height: '100%', objectFit: item.objectFit || 'cover', borderRadius: item.borderRadius }} /> : null}
     {item.type === 'link' ? <a href={item.href || '#'} style={{ color: item.color, textDecoration: 'underline' }}>{item.text}</a> : null}
     {item.type === 'button' ? <button type="button" disabled={item.disabled} onClick={() => { if (!editing && !preview && item.href) window.location.assign(item.href); }} style={{ background: item.fill, color: item.color, border: item.borderWidth + 'px solid ' + item.borderColor, borderRadius: item.borderRadius, width: '100%', height: '100%', font: 'inherit' }}>{item.text}</button> : null}
     {item.type === 'checkbox' ? <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={!!item.checked} disabled={editing && !preview} onChange={event => onPatch({ checked: event.target.checked })} />{item.text}</label> : null}
