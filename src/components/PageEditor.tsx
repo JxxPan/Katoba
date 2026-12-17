@@ -190,6 +190,17 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         if (ov.width !== undefined) style.width = String(ov.width);
         if (ov.height !== undefined) style.height = String(ov.height);
         if (ov.textDecoration !== undefined) style.textDecoration = ov.textDecoration;
+        if (ov.x !== undefined || ov.y !== undefined) { style.position = 'relative'; if (ov.x !== undefined) style.left = ov.x + 'px'; if (ov.y !== undefined) style.top = ov.y + 'px'; }
+        if (ov.zIndex !== undefined) { style.position = style.position || 'relative'; style.zIndex = String(ov.zIndex); }
+        if (ov.rotation !== undefined) style.transform = 'rotate(' + ov.rotation + 'deg)';
+        if (ov.fill !== undefined) style.backgroundColor = ov.fill;
+        if (ov.borderWidth !== undefined) style.borderWidth = ov.borderWidth + 'px';
+        if (ov.fontWeight !== undefined) style.fontWeight = String(ov.fontWeight);
+        if (ov.lineHeight !== undefined) style.lineHeight = String(ov.lineHeight);
+        if (ov.textAlign !== undefined) style.textAlign = ov.textAlign;
+        if (ov.boxShadow !== undefined) style.boxShadow = ov.boxShadow;
+        if (ov.hiddenMobile) { el.classList.add('katoba-hidden-mobile'); } else el.classList.remove('katoba-hidden-mobile');
+        if (ov.hiddenDesktop) { el.classList.add('katoba-hidden-desktop'); } else el.classList.remove('katoba-hidden-desktop');
       });
       applying.current = false;
     };
@@ -337,7 +348,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   if (!admin) return null;
   return <div data-visual-editor className="fixed bottom-4 right-4 z-[100] font-sans">
     {!editing ? <button onClick={() => { setEditing(true); setPreview(false); }} className="rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-xl hover:bg-rose-700">Редактировать страницу</button> :
-    <div className="flex max-h-[85vh] w-[min(94vw,390px)] flex-col overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-2xl">
+    <div className="flex max-h-[88vh] w-[min(96vw,460px)] flex-col overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-2xl">
       <div className="flex items-center gap-2 border-b bg-slate-900 px-3 py-3 text-white">
         <b className="mr-auto text-sm">Конструктор · {pageKey}</b>
         <button title="Отмена" onClick={undo} disabled={!history.length} className="rounded px-2 py-1 hover:bg-white/10 disabled:opacity-30">↶</button>
@@ -354,6 +365,11 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
           <p className="text-xs text-slate-500">Нажмите на элемент страницы для выбора. Двойной щелчок по тексту — редактирование на месте.</p>
           {selected ? <div className="space-y-3">
             <div className="rounded-lg bg-rose-50 p-2 text-sm font-semibold text-rose-800">{selectedLabel}</div>
+            <div className="grid grid-cols-3 gap-1">
+              <button onClick={()=>selected && savePatch(selected,{zIndex:(properties.zIndex ?? 0)+1})} className="rounded border px-2 py-1 text-xs">Слой вверх</button>
+              <button onClick={()=>selected && savePatch(selected,{zIndex:Math.max(0,(properties.zIndex ?? 1)-1)})} className="rounded border px-2 py-1 text-xs">Слой вниз</button>
+              <button onClick={()=>selected && savePatch(selected,{rotation:0,x:0,y:0})} className="rounded border px-2 py-1 text-xs">Сброс</button>
+            </div>
             {(kind==='text'||kind==='button'||kind==='link'||kind==='checkbox'||selected.startsWith('element::')) && <label className="block text-xs font-medium">Текст / подпись<textarea value={properties.text ?? ''} onChange={e=>change('text',e.target.value)} rows={3} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>}
             {kind==='button' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={properties.disabled ?? (selectedNode instanceof HTMLButtonElement ? selectedNode.disabled : false)} onChange={e=>change('disabled',e.target.checked)} /> Кнопка отключена</label>}
             {kind==='link' && <>
@@ -367,6 +383,10 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
               <label className="block text-xs font-medium">Alt-текст<input value={properties.alt ?? (selectedNode instanceof HTMLImageElement ? selectedNode.alt : '')} onChange={e=>change('alt',e.target.value)} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>
             </>}
             <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs font-medium">Сдвиг X (px)<input type="number" value={properties.x ?? 0} onChange={e=>change('x',Number(e.target.value) as unknown as string)} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Сдвиг Y (px)<input type="number" value={properties.y ?? 0} onChange={e=>change('y',Number(e.target.value) as unknown as string)} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Ширина (px / % / auto)<input value={properties.width ?? (selectedNode instanceof HTMLElement ? selectedNode.style.width || 'auto' : 'auto')} onChange={e=>change('width',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Высота (px / % / auto)<input value={properties.height ?? (selectedNode instanceof HTMLElement ? selectedNode.style.height || 'auto' : 'auto')} onChange={e=>change('height',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
               <label className="text-xs font-medium">Цвет текста<input type="color" value={properties.color || '#334155'} onChange={e=>change('color',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
               <label className="text-xs font-medium">Цвет фона<input type="color" value={properties.backgroundColor || '#ffffff'} onChange={e=>change('backgroundColor',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
               {selected.startsWith('element::') && <label className="text-xs font-medium">Заливка фигуры<input type="color" value={typeof properties.fill==='string' ? properties.fill : '#ffffff'} onChange={e=>change('fill',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>}
@@ -380,6 +400,10 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
                 <label className="text-xs font-medium">Ширина<input value={properties.width || 'auto'} onChange={e=>change('width',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
                 <label className="text-xs font-medium">Высота<input value={properties.height || 'auto'} onChange={e=>change('height',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
               </>}
+            </div>
+            <div className="grid grid-cols-2 gap-2 border-t pt-3">
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={properties.hiddenMobile ?? false} onChange={e=>change('hiddenMobile',e.target.checked)} /> Скрыть на телефоне</label>
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={properties.hiddenDesktop ?? false} onChange={e=>change('hiddenDesktop',e.target.checked)} /> Скрыть на ПК</label>
             </div>
             {selected.startsWith('element::') && <>
               <div className="grid grid-cols-2 gap-2 border-t pt-3">
