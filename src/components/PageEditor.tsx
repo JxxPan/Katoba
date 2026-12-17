@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EditorElements, { type AddedElement, type AddedElementType } from './EditorElements';
 import EditorElementTools from './EditorElementTools';
+import EditorProjectManager, { type ProjectFile, type ChangeRecord } from './EditorProjectManager';
 
 type ElementKind = 'text' | 'button' | 'checkbox' | 'link' | 'image' | 'other';
 type Override = {
@@ -33,6 +34,8 @@ type Override = {
 type PageData = Record<string, Override>;
 type EditorData = { schema: 1; pages: Record<string, PageData> };
 const STORAGE_KEY = 'katoba:visual-editor';
+const PROJECT_FILES_KEY = 'katoba:visual-editor:files';
+const CHANGE_LOG_KEY = 'katoba:visual-editor:changes';
 const emptyData: EditorData = { schema: 1, pages: {} };
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -95,6 +98,8 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   const [notice, setNotice] = useState('');
   const [history, setHistory] = useState<EditorData[]>([]);
   const [future, setFuture] = useState<EditorData[]>([]);
+  const [projectFiles, setProjectFiles] = useState<ProjectFile[]>(() => { try { return JSON.parse(localStorage.getItem(PROJECT_FILES_KEY) || '[]') as ProjectFile[]; } catch { return []; } });
+  const [changeRecords, setChangeRecords] = useState<ChangeRecord[]>(() => { try { return JSON.parse(localStorage.getItem(CHANGE_LOG_KEY) || '[]') as ChangeRecord[]; } catch { return []; } });
   const rootRef = useRef<HTMLElement | null>(null);
   const applying = useRef(false);
 
@@ -108,6 +113,8 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     return () => { window.removeEventListener('storage', check); window.clearInterval(interval); };
   }, []);
   useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { setNotice('Не удалось сохранить изменения в браузере.'); } }, [data]);
+  useEffect(() => { try { localStorage.setItem(PROJECT_FILES_KEY, JSON.stringify(projectFiles)); } catch { setNotice('Не удалось сохранить файлы проекта: возможно, превышен лимит хранилища браузера.'); } }, [projectFiles]);
+  useEffect(() => { try { localStorage.setItem(CHANGE_LOG_KEY, JSON.stringify(changeRecords.slice(-500))); } catch { /* Журнал может не сохраниться при нехватке места. */ } }, [changeRecords]);
 
   const pageData = data.pages[pageKey] || {};
   const addedElements = Object.entries(pageData).filter(([key, value]) => key.startsWith('element::') && value.id && value.type).map(([, value]) => value as AddedElement);
@@ -129,6 +136,8 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     };
   }, [editing, device, root]);
   const savePatch = useCallback((key: string, patch: Partial<Override>) => {
+    const fields = Object.keys(patch).join(', ');
+    setChangeRecords(records => [...records.slice(-499), { id: 'change-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6), page: pageKey, action: key.startsWith('element::') ? 'Изменение элемента' : 'Изменение страницы', target: key, summary: 'Обновлены свойства: '+fields, at: Date.now() }]);
     setData(prev => {
       setHistory(h => [...h.slice(-49), clone(prev)]);
       setFuture([]);
@@ -264,6 +273,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     setSelected('element::' + newId); setSelectedLabel(copy.label); setProperties(copy);
   };
   const deleteAddedElement = (id: string) => {
+    setChangeRecords(records => [...records.slice(-499), { id: 'change-'+Date.now().toString(36), page: pageKey, action: 'Удаление элемента', target: id, summary: 'Элемент удалён из визуальной композиции.', at: Date.now() }]);
     setData(prev => {
       setHistory(h => [...h.slice(-49), clone(prev)]); setFuture([]);
       const page = { ...(prev.pages[pageKey] || {}) }; delete page['element::'+id];
@@ -390,5 +400,6 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     </div>}
     {editing && !preview && <EditorElementTools items={addedElements} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
     {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} />}
+    {editing && !preview && <EditorProjectManager files={projectFiles} changes={changeRecords} onAddFile={file=>setProjectFiles(current=>[...current,file])} onUpdateFile={(id,patch)=>setProjectFiles(current=>current.map(file=>file.id===id?{...file,...patch}:file))} onDeleteFile={id=>setProjectFiles(current=>current.filter(file=>file.id!==id))} onClearChanges={()=>setChangeRecords([])} />}
   </div>;
 }
