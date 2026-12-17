@@ -34,7 +34,7 @@ export default function Auth() {
     (async () => {
       let token = ''; try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch { /* storage disabled */ }
       if (token) {
-        try { const result = await api('session', {}, token); if (alive) patch({ ...(result.profile && typeof result.profile === 'object' ? result.profile : {}), account: result.user }); }
+        try { const result = await api('session', {}, token); if (alive) patch({ ...(result.profile && typeof result.profile === 'object' ? result.profile : { ...INIT, view: s.view, tab: s.tab }), account: result.user }); }
         catch { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignored */ } if (alive) patch({ account: null }); }
       } else if (s.account && alive) patch({ account: null });
       if (alive) setChecking(false);
