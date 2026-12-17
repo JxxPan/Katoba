@@ -42,3 +42,7 @@
 :root.katoba-theme-disabled .katoba-card, :root.katoba-theme-disabled .katoba-sand-box { background: white; color: #0f172a; border-color: #e2e8f0; box-shadow: none; }
 :root.katoba-theme-disabled .katoba-btn-primary { background: #e11d48; color: white; }
 :root.katoba-theme-disabled .katoba-btn-secondary { color: #334155; border-color: #cbd5e1; }
+
+/* Адаптивное скрытие элементов, настроенное в инспекторе. */
+@media (max-width: 639px) { .katoba-hidden-mobile { display: none !important; } }
+@media (min-width: 640px) { .katoba-hidden-desktop { display: none !important; } }
