@@ -15,6 +15,7 @@ import Tools from './pages/Tools';
 import Prep from './pages/Prep';
 import Auth from './pages/Auth';
 import Admin from './pages/Admin';
+import PageEditor from './components/PageEditor';
 
 function Router() {
   const { s } = useApp(); const [a, b, c, d, e] = s.view.split('.');
@@ -77,6 +78,7 @@ function Shell() {
         <Menu /></div></div></header>
     <main className="mx-auto max-w-5xl px-4 pb-16 pt-6"><Router /></main>
     <Footer />
+    <PageEditor pageKey={s.view || 'home'} />
     <nav aria-label="Основная навигация" className="fixed inset-x-3 z-10 flex gap-1 rounded-2xl border bg-white p-1.5 shadow-lg md:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)' }}>{TABS.map(t => <button key={t.id} onClick={() => go(t.id)} className={`flex-1 rounded-xl py-2.5 text-[13px] font-semibold transition ${s.tab === t.id ? 'bg-rose-600 text-white shadow' : 'text-slate-600 active:bg-slate-100'}`}>{t.ru}</button>)}</nav>
   </div>;
 }
