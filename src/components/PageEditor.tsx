@@ -387,7 +387,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   if (!admin) return null;
   return <div data-visual-editor className="fixed bottom-4 right-4 z-[100] font-sans">
     {!editing ? <button onClick={() => { setEditing(true); setPreview(false); }} className="rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-xl hover:bg-rose-700">Редактировать страницу</button> :
-    <div className="flex max-h-[88vh] w-[min(96vw,460px)] flex-col overflow-hidden rounded-2xl border bg-white text-slate-900 shadow-2xl">
+    <div className="fixed inset-y-0 right-0 flex h-screen max-h-screen w-[min(96vw,460px)] flex-col overflow-hidden border-l bg-[var(--katoba-card,#fff)] text-[var(--katoba-ink,#0f172a)] shadow-2xl">
       <div className="flex items-center gap-2 border-b bg-slate-900 px-3 py-3 text-white">
         <b className="mr-auto text-sm">Конструктор · {pageKey}</b>
         <button title="Отмена" onClick={undo} disabled={!history.length} className="rounded px-2 py-1 hover:bg-white/10 disabled:opacity-30">↶</button>
