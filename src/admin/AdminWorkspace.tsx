@@ -48,7 +48,10 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
   const draftCount = changes.filter(c => c.status === 'draft').length;
   const pendingNotes = notes.filter(n => !n.done).length;
   const exportBackup = () => {
-    const payload = { app: 'Katoba admin', version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: Object.fromEntries(backupKeys.map(key => [key, safeRead(key, [])])) };
+    const fileDrafts: Record<string, string> = {};
+    try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key?.startsWith('katoba:file-draft:')) { const value = localStorage.getItem(key); if (value !== null) fileDrafts[key] = value; } } } catch { /* экспортируем доступные локальные данные */ }
+    fileDrafts[`katoba:file-draft:${selected}`] = draft;
+    const payload = { app: 'Katoba admin', version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: Object.fromEntries(backupKeys.map(key => [key, safeRead(key, key === CACHE_KEY ? {} : [])])), fileDrafts };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'katoba-admin-backup.json'; anchor.click();
@@ -63,7 +66,12 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
         try {
           const parsed = JSON.parse(String(reader.result));
           if (parsed?.app !== 'Katoba admin' || parsed?.version !== BACKUP_VERSION || !parsed.data || typeof parsed.data !== 'object') throw new Error('Формат резервной копии не поддерживается.');
+          for (const key of [CHANGES_KEY, NOTES_KEY, USERS_KEY]) if (key in parsed.data && !Array.isArray(parsed.data[key])) throw new Error('В копии повреждён список данных: ' + key);
+          if (CACHE_KEY in parsed.data && (!parsed.data[CACHE_KEY] || typeof parsed.data[CACHE_KEY] !== 'object' || Array.isArray(parsed.data[CACHE_KEY]))) throw new Error('В копии повреждён кэш.');
           for (const key of backupKeys) if (key in parsed.data) saveLocal(key, parsed.data[key]);
+          if (parsed.fileDrafts && typeof parsed.fileDrafts === 'object' && !Array.isArray(parsed.fileDrafts)) {
+            for (const [key, value] of Object.entries(parsed.fileDrafts)) if (key.startsWith('katoba:file-draft:') && typeof value === 'string') saveLocal(key, value);
+          }
           setChanges(safeRead(CHANGES_KEY, [])); setNotes(safeRead(NOTES_KEY, [])); setUsers(safeRead(USERS_KEY, []));
           setStatus('Резервная копия восстановлена локально.');
         } catch (e) { setStatus(e instanceof Error ? e.message : 'Не удалось восстановить резервную копию.'); }
