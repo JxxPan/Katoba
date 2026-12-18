@@ -117,3 +117,43 @@
 .katoba-admin-note {margin-top:.75rem;color:var(--katoba-muted);font-size:.72rem;line-height:1.5;}
 @media(max-width:900px){.katoba-admin-frame{grid-template-columns:190px minmax(0,1fr)}.katoba-admin-dashboard-grid{grid-template-columns:1fr}.katoba-admin-hero-status{display:none;}}
 @media(max-width:640px){.katoba-admin-frame{grid-template-columns:1fr}.katoba-admin-sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;padding:.65rem}.katoba-admin-sidebar-caption,.katoba-admin-sidebar-bottom{grid-column:1/-1}.katoba-admin-nav-item{padding:.55rem;font-size:.75rem}.katoba-admin-nav-item span{width:1rem}.katoba-admin-main{padding:.85rem}.katoba-admin-topbar{flex-wrap:wrap}.katoba-admin-topbar-spacer{display:none}.katoba-admin-live{margin-left:auto;font-size:.7rem}.katoba-admin-topbar-action{font-size:.72rem}.katoba-admin-hero{min-height:130px}.katoba-admin-hero-copy p{font-size:.78rem}.katoba-admin-levels{grid-template-columns:repeat(3,minmax(0,1fr))}.katoba-admin-system-rows{grid-template-columns:1fr}.katoba-admin-page-date{display:none;}}
+
+
+/* Глобальная согласованность фирменной темы на учебных страницах. */
+html { background: var(--katoba-paper); }
+body { background: var(--katoba-paper); color: var(--katoba-ink); transition: background-color .2s ease, color .2s ease; }
+:root[data-theme="dark"] body { background: var(--katoba-paper); color: var(--katoba-ink); }
+.katoba-page input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.katoba-page select,
+.katoba-page textarea {
+  border-color: var(--katoba-border);
+  background-color: var(--katoba-card);
+  color: var(--katoba-ink);
+}
+.katoba-page input:focus, .katoba-page select:focus, .katoba-page textarea:focus {
+  outline: 2px solid color-mix(in srgb, var(--katoba-vermilion) 45%, transparent);
+  outline-offset: 1px;
+}
+:root[data-theme="dark"] .bg-white,
+:root[data-theme="dark"] .bg-slate-50,
+:root[data-theme="dark"] .bg-slate-100 {
+  background-color: var(--katoba-card) !important;
+}
+:root[data-theme="dark"] .text-slate-900,
+:root[data-theme="dark"] .text-slate-800,
+:root[data-theme="dark"] .text-slate-700,
+:root[data-theme="dark"] .text-slate-600 { color: var(--katoba-ink) !important; }
+:root[data-theme="dark"] .text-slate-500,
+:root[data-theme="dark"] .text-slate-400 { color: var(--katoba-muted) !important; }
+:root[data-theme="dark"] .border-slate-200,
+:root[data-theme="dark"] .border-slate-300,
+:root[data-theme="dark"] .border-slate-100 { border-color: var(--katoba-border) !important; }
+:root[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea { background-color: var(--katoba-card); color: var(--katoba-ink); border-color: var(--katoba-border); }
+:root[data-theme="dark"] option { background: var(--katoba-card); color: var(--katoba-ink); }
+.katoba-theme-switch { border-color: var(--katoba-border); background: var(--katoba-card); color: var(--katoba-ink); }
+.katoba-theme-switch:hover { border-color: color-mix(in srgb, var(--katoba-vermilion) 45%, var(--katoba-border)); }
+@media (prefers-reduced-motion: reduce) {
+  body, .katoba-page, .katoba-card, .katoba-btn-primary { transition: none !important; }
+}
