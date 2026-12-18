@@ -31,7 +31,7 @@ function Router() {
   return <Home />;
 }
 
-function Menu() {
+function Menu({ onLogout }: { onLogout: () => void }) {
   const { courses: COURSES, levels: LEVELS } = useContent();
   const { s, patch, go } = useApp(); const [open, setOpen] = useState(false); const [lv, setLv] = useState<LevelId | null>(null); const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -55,14 +55,19 @@ function Menu() {
       <div className="my-1 border-t" />
       {row('Minna no Nihongo', 'learn.course.minna')}{row('Программа обучения', 'learn', 'HOT')}{row('Игры со словами', 'stub.vocabgames', 'NEW')}{row('Инструменты', 'tools')}
       <div className="my-1 border-t" />
-      {row('Перейти на VIP', 'stub.vip', 'VIP')}{s.account ? <button key="logout" onClick={() => { try { localStorage.removeItem('katoba:auth:token'); } catch { /* storage disabled */ } patch({ account: null }); setOpen(false); go('auth'); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50"><span>Выход</span></button> : row('Вход / Регистрация', 'auth')}</div>}
+      {row('Перейти на VIP', 'stub.vip', 'VIP')}{s.account ? <button key="logout" onClick={() => { setOpen(false); onLogout(); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50"><span>Выход</span></button> : row('Вход / Регистрация', 'auth')}</div>}
   </div>;
 }
 
 function Shell() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => { try { return localStorage.getItem('katoba:theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   useEffect(() => { try { document.documentElement.setAttribute('data-theme', theme); localStorage.setItem('katoba:theme', theme); } catch { document.documentElement.setAttribute('data-theme', theme); } }, [theme]);
-  const { s, go } = useApp(); const taps = useRef<number[]>([]);
+  const { s, patch, go } = useApp(); const taps = useRef<number[]>([]);
+  const logout = () => {
+    try { localStorage.removeItem('katoba:auth:token'); } catch { /* браузерное хранилище недоступно */ }
+    patch({ account: null });
+    go('home');
+  };
   /** Скрытые входы в админ-панель: семь быстрых нажатий на название сайта или адрес со словом #admin. Нигде не отображаются. */
   const logo = () => { const now = Date.now(); taps.current = [...taps.current.filter(x => now - x < 4000), now]; if (taps.current.length >= 7) { taps.current = []; go('admin'); } else go('home'); };
   useEffect(() => {
@@ -71,15 +76,15 @@ function Shell() {
   }, []);
   const link = (id: string, ru: string) => <button key={id} onClick={() => go(id)} className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${s.tab === id ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>{ru}</button>;
   return <div className={`katoba-page min-h-screen bg-slate-50 text-slate-900 ${s.compact ? 'text-sm' : ''}`}>
-    <header className="sticky top-0 z-10 border-b bg-white katoba-card"><div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
+    <header className="sticky top-0 z-10 border-b bg-white katoba-card"><div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-3 py-2 sm:px-4 sm:py-3">
       <button onClick={logo} className="text-lg font-bold text-rose-600">Katoba <span className="hidden text-xs font-normal text-slate-400 sm:inline">かとば</span></button>
       <nav aria-label="Основная навигация" className="ml-4 hidden gap-1 rounded-xl bg-slate-100 p-1 md:flex">{TABS.map(t => link(t.id, t.ru))}{link('tools', 'Инструменты')}</nav>
       <div className="ml-auto flex items-center gap-2">
-        <button type="button" aria-label="Переключить тему" title={theme === "light" ? "Включить тёмную тему" : "Включить светлую тему"} onClick={() => setTheme(value => value === "light" ? "dark" : "light")} className="katoba-btn-secondary px-2.5 py-1.5 text-xs">{theme === "light" ? "Тёмная тема" : "Светлая тема"}</button>
-        {s.account && <span title="Серия дней занятий" className="katoba-tag-pine rounded-full px-2.5 py-1 text-sm">Серия {streakOf(s.days)}</span>}
+        <button type="button" aria-label="Переключить тему" title={theme === "light" ? "Включить тёмную тему" : "Включить светлую тему"} onClick={() => setTheme(value => value === "light" ? "dark" : "light")} className="katoba-btn-secondary px-2.5 py-1.5 text-xs">{theme === "light" ? <><span className="hidden sm:inline">Тёмная тема</span><span className="sm:hidden">Тема</span></> : <><span className="hidden sm:inline">Светлая тема</span><span className="sm:hidden">Тема</span></>}</button>
+        {s.account && <span title="Серия дней занятий" className="katoba-tag-pine hidden rounded-full px-2.5 py-1 text-sm sm:inline">Серия {streakOf(s.days)}</span>}
         <button onClick={() => go(s.account ? 'profile' : 'auth')} className="katoba-btn-primary rounded-lg px-3 py-1.5 text-sm font-semibold">{s.account ? <span className="max-w-[6rem] truncate">{s.account.name}</span> : <><span className="sm:hidden">Вход</span><span className="hidden sm:inline">Вход / Регистрация</span></>}</button>
-        {s.account && <button type="button" onClick={() => { try { localStorage.removeItem('katoba:auth:token'); } catch { /* storage disabled */ } patch({ account: null }); go('auth'); }} className="katoba-btn-secondary rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="Выйти из аккаунта">Выйти</button>}
-        <Menu /></div></div></header>
+        {s.account && <button type="button" onClick={logout} className="katoba-btn-secondary rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="Выйти из аккаунта">Выйти</button>}
+        <Menu onLogout={logout} /></div></div></header>
     <main className="mx-auto max-w-5xl px-4 pb-16 pt-6"><Router /></main>
     <Footer />
     <PageEditor pageKey={s.view || 'home'} />
