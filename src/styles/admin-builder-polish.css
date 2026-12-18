@@ -1,0 +1,189 @@
+/* Финальная визуальная полировка админ-панели и конструктора Katoba.
+   Только оформление: логика редактора, уроков и прогресса не меняется. */
+
+.katoba-admin-layout {
+  --admin-sidebar: #252b25;
+  --admin-sidebar-muted: #b7c0b4;
+  --admin-sidebar-hover: #343d33;
+  --admin-active: var(--katoba-vermilion);
+}
+.katoba-admin-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  min-height: 4.25rem;
+  box-shadow: 0 3px 14px rgba(28, 25, 23, .035);
+}
+.katoba-admin-brand-mark {
+  background: color-mix(in srgb, var(--katoba-vermilion) 12%, var(--katoba-card));
+  border: 1px solid color-mix(in srgb, var(--katoba-vermilion) 18%, var(--katoba-border));
+  font-size: 1.3rem;
+}
+.katoba-admin-frame { grid-template-columns: 248px minmax(0, 1fr); }
+.katoba-admin-sidebar {
+  background: var(--admin-sidebar);
+  border-right-color: #ffffff12;
+  padding: 1.1rem .75rem;
+}
+.katoba-admin-sidebar-caption { color: var(--admin-sidebar-muted); }
+.katoba-admin-nav-item {
+  min-height: 2.65rem;
+  color: #e4e9e1;
+  border: 1px solid transparent;
+}
+.katoba-admin-nav-item span { color: #c8d0c4; }
+.katoba-admin-nav-item:hover {
+  background: var(--admin-sidebar-hover);
+  color: #fff;
+}
+.katoba-admin-nav-item.active {
+  background: color-mix(in srgb, var(--katoba-vermilion) 82%, #343d33);
+  border-color: color-mix(in srgb, var(--katoba-vermilion) 55%, transparent);
+  box-shadow: 0 5px 15px #0002;
+}
+.katoba-admin-sidebar-bottom button {
+  border-radius: .65rem;
+  transition: background .15s, color .15s;
+}
+.katoba-admin-sidebar-bottom button:hover { background: #ffffff10; color: #fff; }
+.katoba-admin-main { max-width: 1680px; width: 100%; margin-inline: auto; }
+.katoba-admin-page-heading {
+  align-items: center;
+  padding-bottom: .85rem;
+  border-bottom: 1px solid var(--katoba-border);
+}
+.katoba-admin-page-heading h1 { line-height: 1.2; }
+.katoba-admin-panel, .katoba-admin-stat {
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.katoba-admin-panel:hover {
+  border-color: color-mix(in srgb, var(--katoba-vermilion) 22%, var(--katoba-border));
+}
+.katoba-admin-quick-action {
+  border: 1px solid var(--katoba-border);
+  text-align: center;
+}
+.katoba-admin-quick-action span {
+  background: var(--katoba-pine);
+}
+.katoba-admin-levels button { transition: transform .15s, border-color .15s; }
+.katoba-admin-levels button:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--katoba-pine) 38%, var(--katoba-border));
+}
+
+/* Конструктор: единая компактная панель управления */
+[data-visual-editor] > div.fixed.inset-y-0.right-0 {
+  border-color: var(--katoba-border);
+  border-radius: 1.1rem 0 0 1.1rem;
+  box-shadow: -16px 0 48px rgba(28, 25, 23, .14);
+  background: var(--katoba-card);
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 > div:first-child {
+  background: var(--katoba-ink);
+  color: var(--katoba-paper);
+  border-color: #ffffff18;
+  min-height: 3.5rem;
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 > div:first-child b {
+  letter-spacing: -.015em;
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 button {
+  transition: background-color .14s, color .14s, border-color .14s, transform .14s;
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 button:active { transform: translateY(1px); }
+[data-visual-editor] > div.fixed.inset-y-0.right-0 input:not([type=color]):not([type=checkbox]),
+[data-visual-editor] > div.fixed.inset-y-0.right-0 select,
+[data-visual-editor] > div.fixed.inset-y-0.right-0 textarea {
+  border-color: var(--katoba-border);
+  border-radius: .65rem;
+  background: var(--katoba-card);
+  color: var(--katoba-ink);
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 input:focus,
+[data-visual-editor] > div.fixed.inset-y-0.right-0 select:focus,
+[data-visual-editor] > div.fixed.inset-y-0.right-0 textarea:focus {
+  outline: none;
+  border-color: var(--katoba-vermilion);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--katoba-vermilion) 13%, transparent);
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 input[type=color] {
+  border: 1px solid var(--katoba-border);
+  border-radius: .65rem;
+  padding: .2rem;
+  background: var(--katoba-card);
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 > div:nth-child(2) {
+  background: color-mix(in srgb, var(--katoba-sand) 9%, var(--katoba-card));
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 .bg-rose-50 {
+  background: color-mix(in srgb, var(--katoba-vermilion) 11%, var(--katoba-card));
+  color: var(--katoba-vermilion);
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 .bg-rose-100 {
+  background: color-mix(in srgb, var(--katoba-vermilion) 15%, var(--katoba-card));
+  color: var(--katoba-vermilion);
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 .text-rose-700,
+[data-visual-editor] > div.fixed.inset-y-0.right-0 .text-rose-800 {
+  color: var(--katoba-vermilion);
+}
+[data-visual-editor] > div.fixed.inset-y-0.right-0 .border-t,
+[data-visual-editor] > div.fixed.inset-y-0.right-0 .border-b {
+  border-color: var(--katoba-border);
+}
+[data-visual-editor] > section.fixed.left-4.top-4 {
+  border-color: var(--katoba-border);
+  border-radius: 1rem;
+  box-shadow: 0 16px 42px rgba(28, 25, 23, .15);
+  background: var(--katoba-card);
+  color: var(--katoba-ink);
+}
+[data-visual-editor] > section.fixed.left-4.top-4 > header {
+  background: var(--katoba-ink);
+  color: var(--katoba-paper);
+  border-color: #ffffff18;
+}
+[data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+  border-color: var(--katoba-border);
+  border-radius: 1rem;
+  box-shadow: 0 12px 32px rgba(28, 25, 23, .13);
+  background: var(--katoba-card);
+  color: var(--katoba-ink);
+}
+[data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 button {
+  border-color: var(--katoba-border);
+  border-radius: .65rem;
+  background: color-mix(in srgb, var(--katoba-sand) 12%, var(--katoba-card));
+  color: var(--katoba-ink);
+}
+[data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 button:hover {
+  border-color: var(--katoba-vermilion);
+  background: color-mix(in srgb, var(--katoba-vermilion) 9%, var(--katoba-card));
+}
+@media (max-width: 640px) {
+  .katoba-admin-topbar { padding: .65rem .8rem; }
+  .katoba-admin-frame { grid-template-columns: minmax(0, 1fr); }
+  .katoba-admin-sidebar {
+    position: sticky;
+    top: 4.15rem;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 42vh;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--katoba-border);
+  }
+  .katoba-admin-nav-item { min-width: 0; }
+  .katoba-admin-main { padding: .85rem .75rem; }
+  [data-visual-editor] > div.fixed.inset-y-0.right-0 {
+    width: min(100vw, 460px);
+    border-radius: 0;
+  }
+  [data-visual-editor] > section.fixed.left-4.top-4 {
+    left: .5rem;
+    top: .5rem;
+    width: min(94vw, 300px);
+    max-height: 65vh;
+  }
+}
