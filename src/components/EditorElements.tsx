@@ -83,31 +83,48 @@ function ElementView({ item, editing, preview, selected, onSelect, onPatch, onDe
   item: AddedElement; editing: boolean; preview: boolean; selected: boolean;
   onSelect: () => void; onPatch: (patch: Partial<AddedElement>) => void; onDelete: () => void;
 }) {
-  const drag = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const drag = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
   const elRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const node = elRef.current;
-    if (!node || !editing || preview) return;
-    const move = (event: PointerEvent) => {
-      if (!drag.current) return;
-      onPatch({
-        x: Math.max(0, drag.current.originX + event.clientX - drag.current.startX),
-        y: Math.max(0, drag.current.originY + event.clientY - drag.current.startY),
-      });
-    };
-    const up = () => { drag.current = null; };
-    node.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    return () => { node.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-  }, [editing, preview, onPatch]);
-
   const beginDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!editing || preview) return;
-    if ((event.target as HTMLElement).closest('button,input,textarea,a')) return;
+    if (!editing || preview || event.button !== 0) return;
+    if ((event.target as HTMLElement).closest('button,input,textarea,a,[data-visual-editor]')) return;
     event.preventDefault();
+    event.stopPropagation();
     onSelect();
-    drag.current = { startX: event.clientX, startY: event.clientY, originX: item.x, originY: item.y };
+    drag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: item.x, originY: item.y };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Pointer capture can be unavailable in embedded contexts. */ }
+  };
+
+  const moveDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const active = drag.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    const node = elRef.current;
+    if (!node) return;
+    node.style.left = Math.max(0, active.originX + event.clientX - active.startX) + 'px';
+    node.style.top = Math.max(0, active.originY + event.clientY - active.startY) + 'px';
+  };
+
+  const finishDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const active = drag.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    const dx = event.clientX - active.startX;
+    const dy = event.clientY - active.startY;
+    drag.current = null;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    onPatch({
+      x: Math.max(0, Math.round(active.originX + dx)),
+      y: Math.max(0, Math.round(active.originY + dy)),
+    });
+  };
+
+  const cancelDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const active = drag.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    drag.current = null;
+    const node = elRef.current;
+    if (node) { node.style.left = item.x + 'px'; node.style.top = item.y + 'px'; }
   };
 
   const style = itemStyle(item);
@@ -120,7 +137,7 @@ function ElementView({ item, editing, preview, selected, onSelect, onPatch, onDe
     outline: editing && !preview && selected ? '2px solid #e11d48' : 'none',
     outlineOffset: 2,
     touchAction: editing && !preview ? 'none' : 'auto',
-  }} onPointerDown={beginDrag} onClick={event => {
+  }} onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={cancelDrag} onClick={event => {
     if (editing && !preview) { event.preventDefault(); event.stopPropagation(); onSelect(); }
   }}>
     {item.type === 'image' && item.src ? <img src={item.src} alt={item.alt} style={{ width: '100%', height: '100%', objectFit: item.objectFit || 'cover', borderRadius: item.borderRadius }} /> : null}
