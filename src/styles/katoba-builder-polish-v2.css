@@ -170,3 +170,8 @@
 @media (prefers-reduced-motion: reduce) {
   .katoba-builder-shell * { transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+
+/* Responsive visibility settings configured in the builder inspector. */
+@media (min-width: 561px) and (max-width: 900px) {
+  .katoba-hidden-tablet, .katoba-added-hidden-tablet { display: none !important; }
+}

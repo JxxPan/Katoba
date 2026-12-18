@@ -29,7 +29,7 @@ type Override = {
   x?: number; y?: number; zIndex?: number;
   rotation?: number; fill?: string; borderWidth?: number;
   fontWeight?: number; lineHeight?: number; textAlign?: 'left'|'center'|'right';
-  boxShadow?: string; hiddenMobile?: boolean; hiddenDesktop?: boolean;
+  boxShadow?: string; hiddenMobile?: boolean; hiddenTablet?: boolean; hiddenDesktop?: boolean;
 };
 type PageData = Record<string, Override>;
 type EditorData = { schema: 1; pages: Record<string, PageData> };
@@ -200,6 +200,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         if (ov.textAlign !== undefined) style.textAlign = ov.textAlign;
         if (ov.boxShadow !== undefined) style.boxShadow = ov.boxShadow;
         if (ov.hiddenMobile) { el.classList.add('katoba-hidden-mobile'); } else el.classList.remove('katoba-hidden-mobile');
+        if (ov.hiddenTablet) { el.classList.add('katoba-hidden-tablet'); } else el.classList.remove('katoba-hidden-tablet');
         if (ov.hiddenDesktop) { el.classList.add('katoba-hidden-desktop'); } else el.classList.remove('katoba-hidden-desktop');
       });
       applying.current = false;
@@ -320,7 +321,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
       height: type==='divider'?2:type==='ellipse'?120:72, fill: type==='divider'?'#cbd5e1':type==='badge'?'#ffe4e6':'#ffffff',
       color:'#334155', borderColor:'#cbd5e1', borderWidth:type==='divider'?0:1, borderRadius:type==='badge'?999:12,
       rotation:0, opacity:1, padding:12, margin:0, fontSize:16, fontWeight:500, lineHeight:1.4,
-      textAlign:'left', boxShadow:'none', hiddenMobile:false, hiddenDesktop:false,
+      textAlign:'left', boxShadow:'none', hiddenMobile:false, hiddenTablet:false, hiddenDesktop:false,
     };
     savePatch('element::'+id, element);
     setSelected('element::'+id); setSelectedLabel(labels[type]); setKind('other'); setProperties(element);
@@ -473,6 +474,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
             </div>
             <div className="grid grid-cols-2 gap-2 border-t pt-3">
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={properties.hiddenMobile ?? false} onChange={e=>change('hiddenMobile',e.target.checked)} /> Скрыть на телефоне</label>
+              <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={properties.hiddenTablet ?? false} onChange={e=>change('hiddenTablet',e.target.checked)} /> Скрыть на планшете</label>
               <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={properties.hiddenDesktop ?? false} onChange={e=>change('hiddenDesktop',e.target.checked)} /> Скрыть на ПК</label>
             </div>
             {selected.startsWith('element::') && <>
