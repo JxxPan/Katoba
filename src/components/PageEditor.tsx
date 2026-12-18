@@ -416,10 +416,10 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   };
 
   if (!admin) return null;
-  return <div data-visual-editor className="fixed bottom-4 right-4 z-[100] font-sans">
+  return <div data-visual-editor className="katoba-builder-shell fixed inset-0 z-[100] font-sans">
     {!editing ? <button onClick={() => { setEditing(true); setPreview(false); }} className="rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-xl hover:bg-rose-700">Редактировать страницу</button> :
-    <div className="fixed inset-y-0 right-0 flex h-screen max-h-screen w-[min(96vw,460px)] flex-col overflow-hidden border-l bg-[var(--katoba-card,#fff)] text-[var(--katoba-ink,#0f172a)] shadow-2xl">
-      <div className="flex items-center gap-2 border-b bg-slate-900 px-3 py-3 text-white">
+    <div className="katoba-builder-inspector fixed inset-y-0 right-0 flex h-screen max-h-screen w-[min(28vw,360px)] min-w-[300px] flex-col overflow-hidden border-l bg-[var(--katoba-card,#fff)] text-[var(--katoba-ink,#0f172a)] shadow-2xl">
+      <div className="katoba-builder-toolbar flex items-center gap-2 border-b bg-slate-900 px-3 py-3 text-white">
         <b className="mr-auto text-sm">Конструктор · {pageKey}</b>
         <button title="Отмена" onClick={undo} disabled={!history.length} className="rounded px-2 py-1 hover:bg-white/10 disabled:opacity-30">↶</button>
         <button title="Повтор" onClick={redo} disabled={!future.length} className="rounded px-2 py-1 hover:bg-white/10 disabled:opacity-30">↷</button>
@@ -428,10 +428,10 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         <button onClick={() => { setEditing(false); setPreview(false); setSelected(null); }} className="rounded px-2 py-1 hover:bg-white/10">✕</button>
       </div>
       {!preview && <>
-        <div className="flex gap-1 border-b p-2">
+        <div className="katoba-builder-devicebar flex gap-1 border-b p-2">
           {(['phone','tablet','desktop'] as const).map(d => <button key={d} onClick={() => setDevice(d)} className={'flex-1 rounded-lg px-2 py-1.5 text-xs ' + (device===d?'bg-rose-100 text-rose-700':'bg-slate-50')}>{d==='phone'?'Телефон 375px':d==='tablet'?'Планшет 768px':'Десктоп'}</button>)}
         </div>
-        <div className="space-y-2 overflow-y-auto p-3">
+        <div className="katoba-builder-inspector-content space-y-2 overflow-y-auto p-3">
           <p className="text-xs text-slate-500">Нажмите на элемент страницы для выбора. Двойной щелчок по тексту — редактирование на месте.</p>
           {selected ? <div className="space-y-3">
             <div className="rounded-lg bg-rose-50 p-2 text-sm font-semibold text-rose-800">{selectedLabel}</div>
