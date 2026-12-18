@@ -205,3 +205,100 @@ html.katoba-student-view main {
   border-radius: 0 !important;
   box-shadow: none !important;
 }
+
+
+/* Responsive follow-up: prevent the fixed side panels from colliding with the canvas. */
+@media (min-width: 901px) and (max-width: 1280px) {
+  html.katoba-builder-active main {
+    width: calc(100% - 560px) !important;
+    margin-left: 260px !important;
+    margin-right: 280px !important;
+    padding: 1rem !important;
+  }
+  [data-visual-editor] > section.fixed.left-4.top-4,
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    width: 236px !important;
+    max-width: 236px !important;
+  }
+  .katoba-builder-inspector {
+    width: 280px !important;
+    min-width: 260px !important;
+  }
+}
+
+/* Tablet portrait and phones: panels use bounded, independently scrollable regions. */
+@media (max-width: 900px) {
+  html.katoba-builder-active,
+  html.katoba-builder-active body {
+    min-width: 0 !important;
+    overflow-x: clip;
+  }
+  html.katoba-builder-active main {
+    min-width: 0 !important;
+    overflow-wrap: anywhere;
+  }
+  .katoba-builder-inspector,
+  [data-visual-editor] > section.fixed.left-4.top-4,
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .katoba-builder-inspector-content {
+    min-width: 0 !important;
+  }
+  .katoba-builder-inspector-content input,
+  .katoba-builder-inspector-content textarea,
+  .katoba-builder-inspector-content select,
+  .katoba-builder-inspector-content button {
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .katoba-builder-toolbar button,
+  .katoba-builder-devicebar button,
+  [data-visual-editor] button,
+  [data-katoba-elements-layer] button {
+    min-height: 36px;
+    touch-action: manipulation;
+  }
+}
+
+@media (max-width: 560px) {
+  .katoba-builder-toolbar {
+    padding: .55rem !important;
+  }
+  .katoba-builder-toolbar button {
+    flex: 0 1 auto;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .katoba-builder-devicebar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem !important;
+  }
+  .katoba-builder-devicebar button {
+    min-width: 0;
+    flex: 1 1 4.5rem;
+  }
+  .katoba-builder-inspector-content {
+    padding: .7rem !important;
+  }
+  [data-visual-editor] > section.fixed.left-4.top-4,
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    padding: .5rem !important;
+  }
+  /* Respect modern phone safe areas when panels sit at viewport edges. */
+  .katoba-builder-inspector {
+    bottom: max(.35rem, env(safe-area-inset-bottom)) !important;
+    left: max(.35rem, env(safe-area-inset-left)) !important;
+    right: max(.35rem, env(safe-area-inset-right)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .katoba-builder-toolbar button {
+    transition: none !important;
+  }
+}
