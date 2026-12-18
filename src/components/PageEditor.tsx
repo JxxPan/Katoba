@@ -21,6 +21,9 @@ type Override = {
   margin?: string;
   opacity?: string;
   width?: string;
+  widthPhone?: string;
+  widthTablet?: string;
+  widthDesktop?: string;
   height?: string;
   textDecoration?: string;
   type?: AddedElementType;
@@ -187,7 +190,9 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         if (ov.padding !== undefined) style.padding = String(ov.padding);
         if (ov.margin !== undefined) style.margin = String(ov.margin);
         if (ov.opacity !== undefined) style.opacity = String(ov.opacity);
-        if (ov.width !== undefined) style.width = String(ov.width);
+        const responsiveWidth = device === 'phone' ? ov.widthPhone : device === 'tablet' ? ov.widthTablet : ov.widthDesktop;
+        if (responsiveWidth !== undefined && responsiveWidth !== '') style.width = String(responsiveWidth);
+        else if (ov.width !== undefined) style.width = String(ov.width);
         if (ov.height !== undefined) style.height = String(ov.height);
         if (ov.textDecoration !== undefined) style.textDecoration = ov.textDecoration;
         if (ov.x !== undefined || ov.y !== undefined) { style.position = 'relative'; if (ov.x !== undefined) style.left = ov.x + 'px'; if (ov.y !== undefined) style.top = ov.y + 'px'; }
@@ -208,7 +213,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     const observer = new MutationObserver(() => { if (!applying.current) applyAll(); });
     observer.observe(scope, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [editing, preview, data, pageKey, root]);
+  }, [editing, preview, data, pageKey, root, device]);
 
   useEffect(() => {
     if (!editing || preview) return;
@@ -456,6 +461,11 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
               <label className="text-xs font-medium">Сдвиг X (px)<input type="number" value={properties.x ?? 0} onChange={e=>change('x',Number(e.target.value) as unknown as string)} className="mt-1 block w-full rounded border p-2" /></label>
               <label className="text-xs font-medium">Сдвиг Y (px)<input type="number" value={properties.y ?? 0} onChange={e=>change('y',Number(e.target.value) as unknown as string)} className="mt-1 block w-full rounded border p-2" /></label>
               <label className="text-xs font-medium">Ширина (px / % / auto)<input value={properties.width ?? (selectedNode instanceof HTMLElement ? selectedNode.style.width || 'auto' : 'auto')} onChange={e=>change('width',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
+              {!selected?.startsWith('element::') && <>
+                <label className="text-xs font-medium">Ширина на телефоне<input value={properties.widthPhone ?? ''} placeholder="По умолчанию" onChange={e=>change('widthPhone',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
+                <label className="text-xs font-medium">Ширина на планшете<input value={properties.widthTablet ?? ''} placeholder="По умолчанию" onChange={e=>change('widthTablet',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
+                <label className="text-xs font-medium">Ширина на ПК<input value={properties.widthDesktop ?? ''} placeholder="По умолчанию" onChange={e=>change('widthDesktop',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
+              </>}
               <label className="text-xs font-medium">Высота (px / % / auto)<input value={properties.height ?? (selectedNode instanceof HTMLElement ? selectedNode.style.height || 'auto' : 'auto')} onChange={e=>change('height',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
               <label className="text-xs font-medium">Цвет текста<input type="color" value={properties.color || '#334155'} onChange={e=>change('color',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
               <label className="text-xs font-medium">Цвет фона<input type="color" value={properties.backgroundColor || '#ffffff'} onChange={e=>change('backgroundColor',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
