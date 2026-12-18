@@ -386,6 +386,38 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     });
     if (selected === 'element::'+id) { setSelected(null); setProperties({}); }
   };
+  const resetSelected = () => {
+    if (!selected) return;
+    if (selected.startsWith('element::')) {
+      const current = addedElements.find(item => item.id === selected.slice('element::'.length));
+      if (!current) return;
+      const defaults: Partial<AddedElement> = {
+        x: 24, y: 120, zIndex: 1, rotation: 0,
+        width: current.type === 'divider' ? 180 : 220,
+        height: current.type === 'divider' ? 2 : current.type === 'ellipse' ? 120 : 72,
+        fill: current.type === 'divider' ? '#cbd5e1' : current.type === 'badge' ? '#ffe4e6' : '#ffffff',
+        color: '#334155', borderColor: '#cbd5e1', borderWidth: current.type === 'divider' ? 0 : 1,
+        borderRadius: current.type === 'badge' ? 999 : 12, opacity: 1, padding: 12, margin: 0,
+        fontSize: 16, fontWeight: 500, lineHeight: 1.4, textAlign: 'left', boxShadow: 'none',
+        hiddenMobile: false, hiddenTablet: false, hiddenDesktop: false,
+      };
+      savePatch(selected, defaults);
+      setProperties({ ...current, ...defaults });
+      setNotice('Оформление элемента сброшено. Содержимое сохранено.');
+      return;
+    }
+    setChangeRecords(records => [...records.slice(-499), {
+      id: 'change-' + Date.now().toString(36), page: pageKey, action: 'Сброс оформления',
+      target: selected, summary: 'Удалены визуальные переопределения выбранного элемента.', at: Date.now(),
+    }]);
+    setData(prev => {
+      setHistory(h => [...h.slice(-49), clone(prev)]); setFuture([]);
+      const page = { ...(prev.pages[pageKey] || {}) };
+      delete page[selected];
+      return { ...prev, pages: { ...prev.pages, [pageKey]: page } };
+    });
+    setSelected(null); setProperties({}); setNotice('Оформление элемента возвращено к исходному.');
+  };
   const change = (key: keyof Override, value: string | boolean) => {
     if (!selected) return;
     const next = { ...properties, [key]: value };
@@ -481,7 +513,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
             <div className="grid grid-cols-3 gap-1">
               <button onClick={()=>selected && savePatch(selected,{zIndex:(properties.zIndex ?? 0)+1})} className="rounded border px-2 py-1 text-xs">Слой вверх</button>
               <button onClick={()=>selected && savePatch(selected,{zIndex:Math.max(0,(properties.zIndex ?? 1)-1)})} className="rounded border px-2 py-1 text-xs">Слой вниз</button>
-              <button onClick={()=>selected && savePatch(selected,{rotation:0,x:0,y:0})} className="rounded border px-2 py-1 text-xs">Сброс</button>
+              <button onClick={resetSelected} className="rounded border px-2 py-1 text-xs">Сброс</button>
               {!selected.startsWith('element::') && <><button onClick={duplicateSelectedNode} className="rounded border px-2 py-1 text-xs">Дублировать</button><button onClick={()=>selected && savePatch(selected,{hidden:true})} className="rounded border border-rose-200 px-2 py-1 text-xs text-rose-700">Скрыть</button></>}
             </div>
             {(kind==='text'||kind==='button'||kind==='link'||kind==='checkbox'||selected.startsWith('element::')) && <label className="block text-xs font-medium">Текст / подпись<textarea value={properties.text ?? ''} onChange={e=>change('text',e.target.value)} rows={3} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>}
