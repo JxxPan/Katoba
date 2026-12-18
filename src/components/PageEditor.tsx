@@ -470,6 +470,62 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
     a.href = url; a.download = 'katoba-visual-editor.json'; a.click(); URL.revokeObjectURL(url);
   };
+  const visualEditorCloudKey = () => {
+    const safePageKey = pageKey.replace(/[^\\w./-]/g, '_').slice(0, 140);
+    return 'katoba:repo-file:visual-editor/' + safePageKey + '.json';
+  };
+  const getAdminSecret = () => {
+    try { return sessionStorage.getItem('katoba:admin:secret') || ''; } catch { return ''; }
+  };
+  const saveToCloud = async () => {
+    const secret = getAdminSecret();
+    if (!secret.trim()) {
+      setNotice('Для облачного сохранения сначала введи ADMIN_SECRET в админ-панели во вкладке «Файлы». Секрет берётся из текущей сессии.');
+      return;
+    }
+    setNotice('Сохранение визуальных изменений в Cloudflare KV…');
+    try {
+      const response = await fetch('/api/admin-storage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret },
+        body: JSON.stringify({ action: 'write', key: visualEditorCloudKey(), value: data }),
+      });
+      const result = await response.json() as { saved?: boolean; error?: string };
+      if (!response.ok || !result.saved) throw new Error(response.status === 401 ? 'Доступ запрещён: проверь ADMIN_SECRET.' : result.error || 'Ошибка облака: ' + response.status);
+      setNotice('Конструктор сохранён в Cloudflare KV для страницы «' + pageKey + '».');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Не удалось сохранить конструктор в облако.');
+    }
+  };
+  const loadFromCloud = async () => {
+    const secret = getAdminSecret();
+    if (!secret.trim()) {
+      setNotice('Для загрузки из облака сначала введи ADMIN_SECRET в админ-панели во вкладке «Файлы».');
+      return;
+    }
+    setNotice('Загрузка визуальных изменений из Cloudflare KV…');
+    try {
+      const response = await fetch('/api/admin-storage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret },
+        body: JSON.stringify({ action: 'read', key: visualEditorCloudKey() }),
+      });
+      const result = await response.json() as { value?: unknown; error?: string };
+      if (!response.ok) throw new Error(response.status === 401 ? 'Доступ запрещён: проверь ADMIN_SECRET.' : result.error || 'Ошибка облака: ' + response.status);
+      if (result.value === null || result.value === undefined) {
+        setNotice('В облаке пока нет сохранения для страницы «' + pageKey + '».');
+        return;
+      }
+      const snapshot = typeof result.value === 'string' ? JSON.parse(result.value) as EditorData : result.value as EditorData;
+      if (!snapshot || snapshot.schema !== 1 || !snapshot.pages || typeof snapshot.pages !== 'object') throw new Error('Сохранение в облаке имеет неподдерживаемый формат.');
+      setHistory(h => [...h.slice(-49), clone(data)]); setFuture([]);
+      setData(current => ({ ...current, pages: { ...current.pages, [pageKey]: snapshot.pages[pageKey] || {} } }));
+      setSelected(null); setProperties({});
+      setNotice('Визуальные изменения страницы «' + pageKey + '» загружены из Cloudflare KV.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Не удалось загрузить конструктор из облака.');
+    }
+  };
   const importJson = () => {
     const input = document.createElement('input'); input.type = 'file'; input.accept = 'application/json';
     input.onchange = () => {
@@ -579,7 +635,8 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
             <div className="flex flex-wrap gap-2">
               <button onClick={exportJson} className="rounded-lg border px-3 py-2 text-xs">Экспорт JSON</button>
               <button onClick={importJson} className="rounded-lg border px-3 py-2 text-xs">Импорт JSON</button>
-              <button onClick={()=>setNotice('Облачная синхронизация визуальных правок пока не подключена в конфигурации проекта.')} className="rounded-lg border px-3 py-2 text-xs">Сохранить в облако</button>
+              <button onClick={()=>void saveToCloud()} className="rounded-lg border px-3 py-2 text-xs">Сохранить в облако</button>
+              <button onClick={()=>void loadFromCloud()} className="rounded-lg border px-3 py-2 text-xs">Загрузить из облака</button>
               <button onClick={clearPage} className="rounded-lg border border-rose-200 px-3 py-2 text-xs text-rose-700">Очистить страницу</button>
             </div>
             {notice && <p className="mt-2 text-xs text-slate-600">{notice}</p>}
