@@ -46,3 +46,34 @@
 /* Адаптивное скрытие элементов, настроенное в инспекторе. */
 @media (max-width: 639px) { .katoba-hidden-mobile { display: none !important; } }
 @media (min-width: 640px) { .katoba-hidden-desktop { display: none !important; } }
+
+/* Админ-панель: обновлённая визуальная система и адаптивные состояния. */
+.katoba-admin-shell { color: var(--katoba-ink); }
+.katoba-admin-shell .katoba-admin-header { padding: clamp(1rem, 3vw, 1.65rem); background: linear-gradient(140deg, var(--katoba-card), color-mix(in srgb, var(--katoba-sand) 16%, var(--katoba-card))); border-color: var(--katoba-border); box-shadow: 0 12px 32px rgba(28,25,23,.06); }
+.katoba-admin-eyebrow { display: block; margin-bottom: .35rem; color: var(--katoba-vermilion); font-size: .68rem; font-weight: 800; letter-spacing: .16em; }
+.katoba-admin-title { color: var(--katoba-ink); letter-spacing: -.035em; }
+.katoba-admin-subtitle { margin-top: .25rem; color: var(--katoba-muted); font-size: .88rem; }
+.katoba-admin-stats { margin-top: 1.25rem; }
+.katoba-admin-stat { display: flex; flex-direction: column; min-width: 0; padding: 1rem 1.1rem; border: 1px solid var(--katoba-border); border-radius: 1rem; background: color-mix(in srgb, var(--katoba-card) 82%, var(--katoba-paper)); transition: transform .18s ease, box-shadow .18s ease; }
+.katoba-admin-stat:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(28,25,23,.07); }
+.katoba-admin-stat span { color: var(--katoba-muted); font-size: .78rem; font-weight: 650; }
+.katoba-admin-stat strong { margin-top: .2rem; color: var(--katoba-vermilion); font-size: 1.85rem; line-height: 1.15; font-weight: 800; }
+.katoba-admin-stat small { margin-top: .3rem; color: var(--katoba-muted); font-size: .72rem; }
+.katoba-admin-tabs { padding-top: .9rem; border-top: 1px solid var(--katoba-border); }
+.katoba-admin-tabs button { border-color: var(--katoba-border); background: color-mix(in srgb, var(--katoba-card) 90%, var(--katoba-paper)); color: var(--katoba-muted); padding: .48rem .85rem; font-weight: 650; transition: background .15s, color .15s, transform .15s; }
+.katoba-admin-tabs button:hover { transform: translateY(-1px); color: var(--katoba-vermilion); }
+.katoba-admin-tabs button[class*="bg-rose-600"] { background: var(--katoba-vermilion); border-color: var(--katoba-vermilion); color: #fffaf4; }
+.katoba-admin-shell > div:not(.katoba-admin-header) .rounded-2xl.border { border-color: var(--katoba-border); }
+.katoba-admin-shell input:not([type="checkbox"]):not([type="radio"]):not([type="password"]), .katoba-admin-shell select, .katoba-admin-shell textarea, .katoba-admin-gate input { border-color: var(--katoba-border); border-radius: .75rem; background: var(--katoba-card); color: var(--katoba-ink); transition: border-color .15s, box-shadow .15s; }
+.katoba-admin-shell input:focus, .katoba-admin-shell select:focus, .katoba-admin-shell textarea:focus, .katoba-admin-gate input:focus { outline: none; border-color: var(--katoba-vermilion); box-shadow: 0 0 0 3px color-mix(in srgb, var(--katoba-vermilion) 15%, transparent); }
+.katoba-admin-shell button { -webkit-tap-highlight-color: transparent; }
+.katoba-admin-gate { border-color: var(--katoba-border); background: var(--katoba-card); box-shadow: 0 18px 48px rgba(28,25,23,.09); }
+.katoba-admin-gate input[type="password"] { border-color: var(--katoba-border); border-radius: .75rem; background: var(--katoba-card); color: var(--katoba-ink); }
+@media (max-width: 639px) {
+  .katoba-admin-shell { gap: 1rem; }
+  .katoba-admin-shell .katoba-admin-header { padding: 1rem; }
+  .katoba-admin-heading > button { flex: 1 1 auto; }
+  .katoba-admin-tabs { gap: .45rem; }
+  .katoba-admin-tabs button { flex: 1 1 auto; }
+  .katoba-admin-stat { padding: .8rem .9rem; }
+}
