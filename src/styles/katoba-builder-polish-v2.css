@@ -1,0 +1,172 @@
+/* Katoba Builder UI polish — component styling only; no lesson or progress logic touched. */
+:root {
+  --kb-editor-panel: #fffdfa;
+  --kb-editor-border: #e7dfd2;
+  --kb-editor-muted: #786e62;
+  --kb-editor-accent: #b83a2d;
+  --kb-editor-shadow: 0 18px 48px rgba(28, 25, 23, .13);
+}
+.katoba-builder-shell {
+  color: #1c1917;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.katoba-builder-inspector,
+.katoba-builder-only {
+  border-color: var(--kb-editor-border) !important;
+  background: var(--kb-editor-panel) !important;
+  box-shadow: var(--kb-editor-shadow) !important;
+  backdrop-filter: blur(14px);
+}
+.katoba-builder-inspector { border-radius: 18px 0 0 18px !important; }
+.katoba-builder-toolbar {
+  min-height: 56px;
+  padding: 12px 14px !important;
+  background: #252b25 !important;
+  border-color: #ffffff16 !important;
+}
+.katoba-builder-toolbar b { font-size: 13px; font-weight: 750; letter-spacing: -.025em; }
+.katoba-builder-toolbar button {
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid #ffffff20;
+  border-radius: 9px !important;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+.katoba-builder-toolbar button:hover { background: #ffffff18 !important; border-color: #ffffff40; }
+.katoba-builder-toolbar button:active { transform: translateY(1px); }
+.katoba-builder-devicebar {
+  background: #f3eee5 !important;
+  border-color: var(--kb-editor-border) !important;
+  gap: 6px !important;
+}
+.katoba-builder-devicebar button {
+  border: 1px solid transparent;
+  min-height: 36px;
+  font-size: 11px !important;
+  font-weight: 700;
+  transition: background .16s, color .16s, border-color .16s;
+}
+.katoba-builder-devicebar button:hover { border-color: #d7c6ad; }
+.katoba-builder-devicebar button.bg-rose-100 {
+  background: var(--kb-editor-accent) !important;
+  color: #fff !important;
+  box-shadow: 0 3px 10px #b83a2d30;
+}
+.katoba-builder-inspector-content {
+  scrollbar-width: thin;
+  scrollbar-color: #d6c8b5 transparent;
+}
+.katoba-builder-inspector-content > p:first-child {
+  padding: 10px 12px;
+  border: 1px solid #eee5d8;
+  border-radius: 10px;
+  background: #f8f3eb;
+  color: var(--kb-editor-muted) !important;
+}
+.katoba-builder-inspector-content label,
+.katoba-builder-only label { line-height: 1.45; color: #51483e; }
+.katoba-builder-inspector-content input:not([type=color]):not([type=checkbox]),
+.katoba-builder-inspector-content textarea,
+.katoba-builder-inspector-content select,
+.katoba-builder-only input:not([type=color]):not([type=checkbox]),
+.katoba-builder-only textarea,
+.katoba-builder-only select {
+  border: 1px solid #e3d9ca !important;
+  border-radius: 9px !important;
+  background: #fff !important;
+  color: #1c1917 !important;
+  min-height: 36px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.katoba-builder-inspector-content input:focus,
+.katoba-builder-inspector-content textarea:focus,
+.katoba-builder-inspector-content select:focus,
+.katoba-builder-only input:focus,
+.katoba-builder-only textarea:focus,
+.katoba-builder-only select:focus {
+  outline: none !important;
+  border-color: #b83a2d !important;
+  box-shadow: 0 0 0 3px #b83a2d18 !important;
+}
+.katoba-builder-inspector-content input[type=color],
+.katoba-builder-only input[type=color] {
+  border: 1px solid #e3d9ca !important;
+  border-radius: 9px !important;
+  background: white;
+  padding: 3px;
+  min-height: 36px;
+}
+.katoba-builder-inspector-content button,
+.katoba-builder-only button {
+  border-radius: 9px !important;
+  font-weight: 650;
+  transition: color .14s, background .14s, border-color .14s, transform .14s;
+}
+.katoba-builder-inspector-content button:hover,
+.katoba-builder-only button:hover {
+  border-color: #d6a49a !important;
+  background: #f9eae6 !important;
+  color: #a52e23 !important;
+}
+.katoba-builder-inspector-content button:active,
+.katoba-builder-only button:active { transform: translateY(1px); }
+.katoba-builder-inspector-content .bg-rose-600,
+.katoba-builder-inspector-content button.bg-rose-600 {
+  background: #b83a2d !important;
+  color: #fff !important;
+}
+.katoba-builder-inspector-content .rounded-lg.bg-rose-50 {
+  border: 1px solid #efd2ca;
+  background: #fbefeb !important;
+  color: #963326 !important;
+  padding: 10px 12px;
+}
+.katoba-builder-only > header {
+  min-height: 44px;
+  padding: 11px 14px !important;
+  background: #4e6851 !important;
+  font-size: 12px;
+  letter-spacing: -.01em;
+}
+.katoba-builder-only ol { padding: 3px; }
+.katoba-builder-only ol button {
+  min-height: 34px;
+  border: 1px solid transparent;
+  padding: 7px 9px !important;
+}
+.katoba-builder-only ol button.bg-rose-100 {
+  background: #fbefeb !important;
+  border-color: #efd2ca !important;
+  color: #963326 !important;
+}
+.katoba-builder-only .space-y-3 > .flex.flex-wrap { gap: 5px !important; }
+.katoba-builder-only .space-y-3 > .flex.flex-wrap button {
+  min-height: 32px;
+  padding: 6px 9px !important;
+  background: #f8f3eb;
+  border-color: #e7dfd2;
+}
+.katoba-builder-only .grid label { min-width: 0; }
+.katoba-builder-only .grid input,
+.katoba-builder-only .grid select { width: 100%; box-sizing: border-box; }
+.katoba-builder-shell :focus-visible {
+  outline: 2px solid #b83a2d;
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  .katoba-builder-inspector { border-radius: 16px !important; }
+  .katoba-builder-toolbar { min-height: 48px; }
+  .katoba-builder-inspector-content { padding: 10px !important; }
+  .katoba-builder-inspector-content > .space-y-3 { gap: 12px; }
+}
+@media (max-width: 560px) {
+  .katoba-builder-toolbar { padding: 8px !important; }
+  .katoba-builder-toolbar b { font-size: 12px; }
+  .katoba-builder-toolbar button { min-height: 36px; }
+  .katoba-builder-devicebar button { flex-basis: 30%; font-size: 10px !important; }
+  .katoba-builder-only > header { font-size: 11px; }
+  .katoba-builder-inspector-content label { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .katoba-builder-shell * { transition-duration: 0s !important; animation-duration: 0s !important; }
+}
