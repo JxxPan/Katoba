@@ -43,7 +43,7 @@ export default function Profile() {
       {sync.status !== 'off' && <Btn kind="ghost" className="mb-3" onClick={syncNow}>Синхронизировать сейчас</Btn>}
       <div className="mb-3 flex flex-wrap gap-4 text-sm"><label className="flex items-center gap-1"><input type="radio" checked={mode === 'merge'} onChange={() => setMode('merge')} />Объединить с текущими данными</label><label className="flex items-center gap-1"><input type="radio" checked={mode === 'replace'} onChange={() => setMode('replace')} />Заменить текущие данные</label></div>
       <JsonBox title="Резервная копия профиля" file="katoba-profile.json" hint="Режим загрузки выбирается выше." getText={exportProfile} onImport={text => { importProfile(text, mode); return mode === 'merge' ? 'Данные объединены с текущими.' : 'Профиль заменён данными из копии.'; }} /></Card>
-    <div className="flex flex-wrap gap-2"><Btn onClick={() => go('auth')}>Войти / Регистрация</Btn><Btn kind="ghost" onClick={() => go('tools')}>Инструменты</Btn>
+    <div className="flex flex-wrap gap-2">{s.account ? <Btn kind="ghost" onClick={() => { try { localStorage.removeItem('katoba:auth:token'); } catch { /* storage disabled */ } patch({ account: null }); go('auth'); }}>Выйти из аккаунта</Btn> : <Btn onClick={() => go('auth')}>Войти / Регистрация</Btn>}<Btn kind="ghost" onClick={() => go('tools')}>Инструменты</Btn>
       {ask ? <><span className="self-center text-sm">Удалить весь прогресс?</span><Btn onClick={() => { reset(); setAsk(false); go('home'); }}>Да, удалить</Btn><Btn kind="ghost" onClick={() => setAsk(false)}>Отмена</Btn></> : <Btn kind="ghost" onClick={() => setAsk(true)}>Сбросить прогресс</Btn>}</div>
   </div>;
 }
