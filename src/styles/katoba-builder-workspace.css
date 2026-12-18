@@ -573,3 +573,88 @@ html.katoba-student-view main {
     width: calc(50vw - 1rem) !important; max-width: calc(50vw - 1rem) !important;
   }
 }
+
+
+/* Unified right dock: inspector, layers, add-elements and project/change manager. */
+@media (min-width: 901px) {
+  .katoba-builder-inspector {
+    right: 12px !important; left: auto !important;
+    width: 360px !important; min-width: 320px !important;
+    top: 12px !important; bottom: auto !important;
+    height: 27vh !important; max-height: 27vh !important;
+    border-radius: 16px 16px 0 0 !important;
+  }
+  [data-visual-editor] > section.fixed.left-4.top-4 {
+    right: 12px !important; left: auto !important;
+    width: 360px !important; max-width: 360px !important;
+    top: calc(27vh + 12px) !important;
+    max-height: 22vh !important;
+    border-radius: 0 !important;
+  }
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    right: 12px !important; left: auto !important;
+    width: 360px !important; max-width: 360px !important;
+    bottom: auto !important; top: calc(49vh + 12px) !important;
+    max-height: 18vh !important;
+    border-radius: 0 !important;
+  }
+  .katoba-builder-only.fixed.bottom-4.left-4:not([data-visual-editor] > section) {
+    right: 12px !important; left: auto !important;
+    width: 360px !important; max-width: 360px !important;
+    bottom: 12px !important; top: auto !important;
+    max-height: 31vh !important; overflow-y: auto !important;
+    border-radius: 0 0 16px 16px !important;
+  }
+  .katoba-builder-active main {
+    margin-inline: 1rem 388px !important;
+    width: calc(100% - 404px) !important;
+    max-width: none !important;
+  }
+}
+@media (min-width: 901px) and (max-width: 1360px) {
+  .katoba-builder-inspector,
+  [data-visual-editor] > section.fixed.left-4.top-4,
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4,
+  .katoba-builder-only.fixed.bottom-4.left-4:not([data-visual-editor] > section) {
+    right: 8px !important; width: 320px !important; max-width: 320px !important;
+  }
+  .katoba-builder-active main { margin-inline: 1rem 344px !important; width: calc(100% - 360px) !important; }
+}
+@media (max-width: 900px) {
+  /* Narrow screens: panels become a compact right-side stack; each section scrolls independently. */
+  .katoba-builder-inspector {
+    right: max(.35rem, env(safe-area-inset-right)) !important;
+    left: auto !important; top: .5rem !important; bottom: auto !important;
+    width: min(58vw, 340px) !important; min-width: 0 !important;
+    height: 28vh !important; max-height: 28vh !important;
+    border-radius: 14px 14px 0 0 !important;
+  }
+  [data-visual-editor] > section.fixed.left-4.top-4 {
+    right: max(.35rem, env(safe-area-inset-right)) !important; left: auto !important;
+    top: 28vh !important; width: min(58vw, 340px) !important; max-width: min(58vw, 340px) !important;
+    max-height: 22vh !important; border-radius: 0 !important;
+  }
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    right: max(.35rem, env(safe-area-inset-right)) !important; left: auto !important;
+    bottom: auto !important; top: 50vh !important;
+    width: min(58vw, 340px) !important; max-width: min(58vw, 340px) !important;
+    max-height: 16vh !important; border-radius: 0 !important;
+  }
+  .katoba-builder-only.fixed.bottom-4.left-4:not([data-visual-editor] > section) {
+    right: max(.35rem, env(safe-area-inset-right)) !important; left: auto !important;
+    bottom: .5rem !important; top: auto !important;
+    width: min(58vw, 340px) !important; max-width: min(58vw, 340px) !important;
+    max-height: 32vh !important; overflow-y: auto !important;
+    border-radius: 0 0 14px 14px !important;
+  }
+  html.katoba-builder-active main { padding-right: calc(min(58vw, 340px) + 1rem) !important; padding-bottom: 1rem !important; }
+}
+@media (max-width: 560px) {
+  .katoba-builder-inspector,
+  [data-visual-editor] > section.fixed.left-4.top-4,
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4,
+  .katoba-builder-only.fixed.bottom-4.left-4:not([data-visual-editor] > section) {
+    width: min(64vw, 300px) !important; max-width: min(64vw, 300px) !important;
+  }
+  .katoba-builder-active main { padding-right: calc(min(64vw, 300px) + .75rem) !important; }
+}
