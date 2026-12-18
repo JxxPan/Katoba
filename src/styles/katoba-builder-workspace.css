@@ -521,3 +521,55 @@ html.katoba-student-view main {
     overscroll-behavior: contain;
   }
 }
+
+
+/* Single-side builder dock: keep toolbox, layers and inspector together on the left. */
+@media (min-width: 901px) {
+  [data-visual-editor] > section.fixed.left-4.top-4 {
+    left: 12px !important; right: auto !important;
+    width: 220px !important; max-width: 220px !important;
+    top: 74px !important; max-height: calc(100vh - 92px) !important;
+  }
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    left: 12px !important; right: auto !important;
+    width: 220px !important; max-width: 220px !important;
+    bottom: 12px !important; max-height: 28vh !important;
+  }
+  .katoba-builder-inspector {
+    left: 244px !important; right: auto !important;
+    width: 288px !important; min-width: 260px !important;
+    top: 74px !important; bottom: 12px !important;
+  }
+}
+@media (min-width: 901px) and (max-width: 1360px) {
+  [data-visual-editor] > section.fixed.left-4.top-4,
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    width: 204px !important; max-width: 204px !important;
+  }
+  .katoba-builder-inspector { left: 224px !important; width: 260px !important; min-width: 240px !important; }
+}
+@media (max-width: 900px) {
+  /* Mobile/tablet panels share a common left edge and form a predictable vertical dock. */
+  [data-visual-editor] > section.fixed.left-4.top-4 {
+    left: max(.5rem, env(safe-area-inset-left)) !important;
+    right: auto !important; top: .5rem !important;
+    width: min(48vw, 260px) !important; max-width: min(48vw, 260px) !important;
+  }
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    left: max(.5rem, env(safe-area-inset-left)) !important;
+    right: auto !important; bottom: calc(52vh + .75rem) !important;
+    width: min(48vw, 260px) !important; max-width: min(48vw, 260px) !important;
+  }
+  .katoba-builder-inspector {
+    left: max(.5rem, env(safe-area-inset-left)) !important;
+    right: max(.5rem, env(safe-area-inset-right)) !important;
+    bottom: max(.5rem, env(safe-area-inset-bottom)) !important;
+    width: auto !important; min-width: 0 !important;
+  }
+}
+@media (max-width: 560px) {
+  [data-visual-editor] > section.fixed.left-4.top-4,
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    width: calc(50vw - 1rem) !important; max-width: calc(50vw - 1rem) !important;
+  }
+}
