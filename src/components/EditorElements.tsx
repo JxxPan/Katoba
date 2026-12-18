@@ -49,6 +49,7 @@ type Props = {
   onAdd: (type: AddedElementType) => void;
   onPatch: (id: string, patch: Partial<AddedElement>) => void;
   onDelete: (id: string) => void;
+  onDuplicate: (id: string) => void;
 };
 
 const itemStyle = (item: AddedElement): React.CSSProperties => ({
@@ -80,9 +81,9 @@ const itemStyle = (item: AddedElement): React.CSSProperties => ({
   cursor: 'move',
 });
 
-function ElementView({ item, editing, preview, selected, onSelect, onPatch, onDelete }: {
+function ElementView({ item, editing, preview, selected, onSelect, onPatch, onDelete, onDuplicate }: {
   item: AddedElement; editing: boolean; preview: boolean; selected: boolean;
-  onSelect: () => void; onPatch: (patch: Partial<AddedElement>) => void; onDelete: () => void;
+  onSelect: () => void; onPatch: (patch: Partial<AddedElement>) => void; onDelete: () => void; onDuplicate: () => void;
 }) {
   const drag = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
   const elRef = useRef<HTMLDivElement>(null);
@@ -143,19 +144,20 @@ function ElementView({ item, editing, preview, selected, onSelect, onPatch, onDe
   }}>
     {item.type === 'image' && item.src ? <img src={item.src} alt={item.alt} style={{ width: '100%', height: '100%', objectFit: item.objectFit || 'cover', borderRadius: item.borderRadius }} /> : null}
     {item.type === 'link' ? <a href={item.href || '#'} style={{ color: item.color, textDecoration: 'underline' }}>{item.text}</a> : null}
-    {item.type === 'button' ? <button type="button" disabled={item.disabled} onClick={() => { if (!editing && !preview && item.href) window.location.assign(item.href); }} style={{ background: item.fill, color: item.color, border: item.borderWidth + 'px solid ' + item.borderColor, borderRadius: item.borderRadius, width: '100%', height: '100%', font: 'inherit' }}>{item.text}</button> : null}
+    {item.type === 'button' ? <button type="button" disabled={item.disabled} onClick={() => { if ((!editing || preview) && item.href) window.location.assign(item.href); }} style={{ background: item.fill, color: item.color, border: item.borderWidth + 'px solid ' + item.borderColor, borderRadius: item.borderRadius, width: '100%', height: '100%', font: 'inherit' }}>{item.text}</button> : null}
     {item.type === 'checkbox' ? <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={!!item.checked} disabled={editing && !preview} onChange={event => onPatch({ checked: event.target.checked })} />{item.text}</label> : null}
     {item.type === 'ad-slot' ? <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', border: '1px dashed currentColor' }}>{item.text || 'Рекламный слот'}</div> : null}
     {['rectangle','ellipse','divider','badge','text'].includes(item.type) ? item.text : null}
     {editing && !preview && selected ? <div data-visual-editor className="absolute -right-1 -top-7 flex gap-1">
-      <button type="button" title="На передний план" onClick={event => { event.stopPropagation(); onPatch({ zIndex: item.zIndex + 1 }); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">↑</button>
-      <button type="button" title="На задний план" onClick={event => { event.stopPropagation(); onPatch({ zIndex: Math.max(0, item.zIndex - 1) }); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">↓</button>
-      <button type="button" title="Удалить" onClick={event => { event.stopPropagation(); onDelete(); }} className="rounded bg-rose-600 px-1.5 py-0.5 text-xs text-white">×</button>
+      <button type="button" title="Дублировать элемент" aria-label="Дублировать элемент" onClick={event => { event.stopPropagation(); onDuplicate(); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">⧉</button>
+      <button type="button" title="На передний план" aria-label="На передний план" onClick={event => { event.stopPropagation(); onPatch({ zIndex: item.zIndex + 1 }); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">↑</button>
+      <button type="button" title="На задний план" aria-label="На задний план" onClick={event => { event.stopPropagation(); onPatch({ zIndex: Math.max(0, item.zIndex - 1) }); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">↓</button>
+      <button type="button" title="Удалить" aria-label="Удалить элемент" onClick={event => { event.stopPropagation(); onDelete(); }} className="rounded bg-rose-600 px-1.5 py-0.5 text-xs text-white">×</button>
     </div> : null}
   </div>;
 }
 
-export default function EditorElements({ items, editing, preview, selectedId, onSelect, onAdd, onPatch, onDelete }: Props) {
+export default function EditorElements({ items, editing, preview, selectedId, onSelect, onAdd, onPatch, onDelete, onDuplicate }: Props) {
   const target = document.querySelector('main');
   if (!target) return null;
   if (target instanceof HTMLElement && window.getComputedStyle(target).position === 'static') target.style.position = 'relative';
@@ -171,7 +173,7 @@ export default function EditorElements({ items, editing, preview, selectedId, on
     <style>{responsiveRules}</style>
     {items.map(item => <div key={item.id} className={'katoba-editor-element-' + item.id.replace(/[^a-zA-Z0-9_-]/g, '')} style={{ pointerEvents: 'auto' }}>
       <ElementView item={item} editing={editing} preview={preview} selected={selectedId === item.id}
-        onSelect={() => onSelect(item.id)} onPatch={patch => onPatch(item.id, patch)} onDelete={() => onDelete(item.id)} />
+        onSelect={() => onSelect(item.id)} onPatch={patch => onPatch(item.id, patch)} onDelete={() => onDelete(item.id)} onDuplicate={() => onDuplicate(item.id)} />
     </div>)}
     {editing && !preview ? <div data-visual-editor className="katoba-builder-only fixed bottom-4 left-4 z-[101] flex max-w-[min(90vw,540px)] flex-wrap gap-1.5 rounded-xl border bg-white p-2 text-slate-900 shadow-xl">
       <span className="w-full px-1 text-xs font-semibold">Добавить элемент</span>
