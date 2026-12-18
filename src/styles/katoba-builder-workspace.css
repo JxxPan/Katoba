@@ -1,0 +1,207 @@
+/* Katoba visual builder — polished workspace inspired by design tools */
+:root {
+  --kb-vermilion: #B83A2D;
+  --kb-sand: #DCC9A9;
+  --kb-conifer: #4E6851;
+  --kb-paper: #F7F3EC;
+  --kb-ink: #1C1917;
+  --kb-line: #e7dfd2;
+}
+html.katoba-builder-active body { background: var(--kb-paper); }
+html.katoba-builder-active main {
+  width: min(100% - 680px, 1120px) !important;
+  max-width: 1120px !important;
+  margin: 5.25rem 360px 2rem 300px !important;
+  padding: 1.4rem !important;
+  box-sizing: border-box;
+  background: #fffdfa;
+  border: 1px solid var(--kb-line);
+  border-radius: 18px;
+  box-shadow: 0 12px 40px rgba(28,25,23,.07);
+  min-height: calc(100vh - 7.5rem);
+}
+.katoba-builder-shell { pointer-events: none; }
+.katoba-builder-shell > * { pointer-events: auto; }
+.katoba-builder-inspector {
+  width: 340px !important;
+  min-width: 300px !important;
+  top: 4.65rem !important;
+  bottom: .75rem !important;
+  height: auto !important;
+  max-height: none !important;
+  border: 1px solid var(--kb-line) !important;
+  border-radius: 18px !important;
+  background: #fffdfa !important;
+  box-shadow: 0 16px 48px rgba(28,25,23,.12) !important;
+}
+.katoba-builder-toolbar {
+  min-height: 3.35rem;
+  background: var(--kb-ink) !important;
+  border-radius: 17px 17px 0 0;
+  padding: .7rem .8rem !important;
+}
+.katoba-builder-toolbar b { font-size: .82rem; letter-spacing: -.025em; }
+.katoba-builder-toolbar button {
+  border-radius: 8px !important;
+  transition: background .16s ease, transform .16s ease;
+}
+.katoba-builder-toolbar button:hover { background: #ffffff20 !important; }
+.katoba-builder-devicebar {
+  background: #f3eee5;
+  border-color: var(--kb-line) !important;
+  padding: .6rem !important;
+}
+.katoba-builder-devicebar button {
+  min-height: 2rem;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.katoba-builder-devicebar button.bg-rose-100 {
+  background: var(--kb-vermilion) !important;
+  color: white !important;
+}
+.katoba-builder-inspector-content { padding: .9rem !important; }
+.katoba-builder-inspector-content > p:first-child { color: #766b5e; line-height: 1.5; }
+.katoba-builder-inspector-content label {
+  color: #4e463d;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.katoba-builder-inspector-content input:not([type=color]):not([type=checkbox]),
+.katoba-builder-inspector-content textarea,
+.katoba-builder-inspector-content select {
+  min-height: 2.25rem;
+  border: 1px solid var(--kb-line) !important;
+  border-radius: 9px !important;
+  background: white !important;
+  padding: .5rem .65rem !important;
+  color: var(--kb-ink) !important;
+}
+.katoba-builder-inspector-content input[type=color] {
+  border: 1px solid var(--kb-line);
+  border-radius: 9px;
+  padding: 3px;
+  background: white;
+}
+.katoba-builder-inspector-content button {
+  border: 1px solid var(--kb-line);
+  border-radius: 9px !important;
+  background: #faf6ef;
+  color: #544a3e;
+  font-weight: 600;
+}
+.katoba-builder-inspector-content button:hover {
+  border-color: #d7a49b;
+  background: #f9eae6;
+  color: var(--kb-vermilion);
+}
+.katoba-builder-inspector-content .bg-rose-600,
+.katoba-builder-inspector-content button.bg-rose-600 {
+  background: var(--kb-vermilion) !important;
+  color: white !important;
+}
+[data-visual-editor] > section.fixed.left-4.top-4 {
+  left: .75rem !important;
+  top: 4.65rem !important;
+  width: 276px !important;
+  max-height: calc(100vh - 5.4rem) !important;
+  border: 1px solid var(--kb-line) !important;
+  border-radius: 18px !important;
+  background: #fffdfa !important;
+  box-shadow: 0 16px 48px rgba(28,25,23,.10) !important;
+}
+[data-visual-editor] > section.fixed.left-4.top-4 > header {
+  background: var(--kb-conifer) !important;
+  border-radius: 17px 17px 0 0;
+  padding: .8rem 1rem !important;
+}
+[data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+  left: .75rem !important;
+  bottom: .75rem !important;
+  width: 276px;
+  max-width: 276px !important;
+  border: 1px solid var(--kb-line) !important;
+  border-radius: 16px !important;
+  background: #fffdfa !important;
+  box-shadow: 0 10px 32px rgba(28,25,23,.10) !important;
+}
+[data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 > span {
+  color: #6d6255;
+  font-weight: 700;
+}
+[data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 button {
+  border: 1px solid var(--kb-line) !important;
+  border-radius: 9px !important;
+  background: #f8f2e8 !important;
+  color: var(--kb-ink) !important;
+  padding: .45rem .65rem !important;
+  font-weight: 600;
+}
+[data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 button:hover {
+  background: #f7e5df !important;
+  border-color: #d9a59b !important;
+  color: var(--kb-vermilion) !important;
+}
+@media (max-width: 900px) {
+  html.katoba-builder-active main {
+    width: calc(100% - 1rem) !important;
+    max-width: 100% !important;
+    margin: 4.5rem .5rem 1rem !important;
+    padding: .75rem !important;
+  }
+  .katoba-builder-inspector {
+    top: auto !important;
+    bottom: .5rem !important;
+    right: .5rem !important;
+    left: .5rem !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: min(52vh, 480px) !important;
+    max-height: 52vh !important;
+    border-radius: 16px !important;
+  }
+  [data-visual-editor] > section.fixed.left-4.top-4 {
+    top: .5rem !important;
+    left: .5rem !important;
+    width: min(46vw, 260px) !important;
+    max-height: 38vh !important;
+  }
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    left: .5rem !important;
+    bottom: calc(52vh + 1rem) !important;
+    width: min(46vw, 260px) !important;
+    max-width: min(46vw, 260px) !important;
+    max-height: 18vh;
+    overflow: auto;
+  }
+}
+@media (max-width: 560px) {
+  html.katoba-builder-active main {
+    margin-top: 3.9rem !important;
+    margin-bottom: 1rem !important;
+  }
+  .katoba-builder-toolbar { flex-wrap: wrap; gap: .35rem !important; }
+  .katoba-builder-toolbar b { width: 100%; }
+  .katoba-builder-inspector {
+    height: 48vh !important;
+    max-height: 48vh !important;
+    bottom: .35rem !important;
+  }
+  [data-visual-editor] > section.fixed.left-4.top-4 {
+    width: calc(50vw - .75rem) !important;
+    max-height: 30vh !important;
+  }
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    bottom: calc(48vh + .8rem) !important;
+    width: calc(50vw - .75rem) !important;
+    max-width: calc(50vw - .75rem) !important;
+  }
+}
+html.katoba-student-view main {
+  width: 100% !important;
+  max-width: 64rem !important;
+  margin: 0 auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
