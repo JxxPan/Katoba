@@ -60,8 +60,7 @@ function Menu({ onLogout }: { onLogout: () => void }) {
 }
 
 function Shell() {
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => { try { return localStorage.getItem('katoba:theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
-  useEffect(() => { try { document.documentElement.setAttribute('data-theme', theme); localStorage.setItem('katoba:theme', theme); } catch { document.documentElement.setAttribute('data-theme', theme); } }, [theme]);
+  useEffect(() => { try { document.documentElement.setAttribute('data-theme', localStorage.getItem('katoba:theme') === 'dark' ? 'dark' : 'light'); } catch { document.documentElement.setAttribute('data-theme', 'light'); } }, []);
   const { s, patch, go } = useApp(); const taps = useRef<number[]>([]);
   const logout = () => {
     try { localStorage.removeItem('katoba:auth:token'); } catch { /* браузерное хранилище недоступно */ }
@@ -80,7 +79,6 @@ function Shell() {
       <button onClick={logo} className="text-lg font-bold text-rose-600">Katoba <span className="hidden text-xs font-normal text-slate-400 sm:inline">かとば</span></button>
       <nav aria-label="Основная навигация" className="ml-4 hidden gap-1 rounded-xl bg-slate-100 p-1 md:flex">{TABS.map(t => link(t.id, t.ru))}{link('tools', 'Инструменты')}</nav>
       <div className="ml-auto flex items-center gap-2">
-        <button type="button" aria-label="Переключить тему" title={theme === "light" ? "Включить тёмную тему" : "Включить светлую тему"} onClick={() => setTheme(value => value === "light" ? "dark" : "light")} className="katoba-btn-secondary px-2.5 py-1.5 text-xs">{theme === "light" ? <><span className="hidden sm:inline">Тёмная тема</span><span className="sm:hidden">Тема</span></> : <><span className="hidden sm:inline">Светлая тема</span><span className="sm:hidden">Тема</span></>}</button>
         {s.account && <span title="Серия дней занятий" className="katoba-tag-pine hidden rounded-full px-2.5 py-1 text-sm sm:inline">Серия {streakOf(s.days)}</span>}
         <button onClick={() => go(s.account ? 'profile' : 'auth')} className="katoba-btn-primary rounded-lg px-3 py-1.5 text-sm font-semibold">{s.account ? <span className="max-w-[6rem] truncate">{s.account.name}</span> : <><span className="sm:hidden">Вход</span><span className="hidden sm:inline">Вход / Регистрация</span></>}</button>
         {s.account && <button type="button" onClick={logout} className="katoba-btn-secondary rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="Выйти из аккаунта">Выйти</button>}

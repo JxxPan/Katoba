@@ -8,6 +8,8 @@ import { Btn, Card, EmptyState, H } from '../components/ui';
 export default function Profile() {
   const { levels: LEVELS, exam } = useContent();
   const { s, patch, go, reset } = useApp(); const [ask, setAsk] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => { try { return localStorage.getItem('katoba:theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
+  const changeTheme = (next: 'light' | 'dark') => { setTheme(next); try { localStorage.setItem('katoba:theme', next); } catch { /* Выбор темы остаётся в текущем сеансе. */ } document.documentElement.setAttribute('data-theme', next); };
   const today = iso(new Date()); const due = s.review.filter(r => r.due <= today).length; const done = s.reviewed[today] ?? 0;
   const mine = s.attempts.filter(a => a.level === s.level); const avg = mine.length ? Math.round(mine.reduce((a, t) => a + t.score / t.total, 0) / mine.length * 100) : null;
   const xp = s.attempts.reduce((a, t) => a + t.score * 10, 0) + Object.values(s.reviewed).reduce((a, n) => a + n, 0) * 2;
@@ -31,6 +33,7 @@ export default function Profile() {
       <div className="grid gap-3 md:grid-cols-2">
         <label className="text-sm">Целевой уровень<select value={s.level} onChange={e => patch({ level: e.target.value as LevelId })} className="mt-1 block w-full rounded-lg border px-3 py-2">{LEVELS.map(l => <option key={l.id} value={l.id}>{l.id} — {l.ru}</option>)}</select></label></div>
       <div className="mt-3 space-y-3 text-sm">
+        <button type="button" role="switch" aria-checked={theme === 'dark'} onClick={() => changeTheme(theme === 'light' ? 'dark' : 'light')} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left"><span><b>Тема оформления</b><br /><span className="text-slate-500">{theme === 'light' ? 'Светлая тема включена' : 'Тёмная тема включена'}</span></span><span className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${theme === 'dark' ? 'bg-rose-600' : 'bg-slate-300'}`}><span className={`block h-5 w-5 rounded-full bg-white shadow transition ${theme === 'dark' ? 'translate-x-5' : ''}`} /></span></button>
         <button role="switch" aria-checked={s.furigana} onClick={() => patch({ furigana: !s.furigana })} className="flex w-full items-center justify-between gap-3 rounded-xl border p-3 text-left"><span><b>Фуригана</b><br /><span className="text-slate-500">Чтение кана над иероглифами в уроках</span></span>
           <span className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition ${s.furigana ? 'bg-rose-600' : 'bg-slate-300'}`}><span className={`block h-5 w-5 rounded-full bg-white shadow transition ${s.furigana ? 'translate-x-5' : ''}`} /></span></button>
         <label className="flex items-center gap-2"><input type="checkbox" checked={s.compact} onChange={e => patch({ compact: e.target.checked })} /> Компактный вид</label></div></Card>
