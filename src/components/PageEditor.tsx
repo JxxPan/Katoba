@@ -29,6 +29,7 @@ type Override = {
   type?: AddedElementType;
   label?: string;
   id?: string;
+  hidden?: boolean;
   x?: number; y?: number; zIndex?: number;
   rotation?: number; fill?: string; borderWidth?: number;
   fontWeight?: number; lineHeight?: number; textAlign?: 'left'|'center'|'right';
@@ -182,6 +183,8 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         if (ov.checked !== undefined && el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = ov.checked;
         if (ov.disabled !== undefined && (el instanceof HTMLButtonElement || el instanceof HTMLInputElement)) el.disabled = ov.disabled;
         const style = (el as HTMLElement).style;
+        if (ov.hidden === true) style.display = 'none';
+        else if (ov.hidden === false) style.display = '';
         if (ov.color !== undefined) style.color = ov.color;
         if (ov.backgroundColor !== undefined) style.backgroundColor = ov.backgroundColor;
         if (ov.borderColor !== undefined) style.borderColor = ov.borderColor;
@@ -340,6 +343,37 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     savePatch('element::' + newId, copy);
     setSelected('element::' + newId); setSelectedLabel(copy.label); setProperties(copy);
   };
+  const duplicateSelectedNode = () => {
+    if (!(selectedNode instanceof HTMLElement) || !selected || selected.startsWith('element::')) return;
+    const main = root();
+    if (!main) return;
+    const rect = selectedNode.getBoundingClientRect();
+    const canvas = main.getBoundingClientRect();
+    const sourceKind = kindOf(selectedNode);
+    const type: AddedElementType = sourceKind === 'text' ? 'text' : sourceKind === 'button' ? 'button' : sourceKind === 'link' ? 'link' : sourceKind === 'checkbox' ? 'checkbox' : sourceKind === 'image' ? 'image' : 'rectangle';
+    const style = window.getComputedStyle(selectedNode);
+    const id = 'el-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    const copy: AddedElement = {
+      id, type, label: displayName(selectedNode) + ' (копия)', text: getText(selectedNode) || 'Новый элемент',
+      href: selectedNode instanceof HTMLAnchorElement ? selectedNode.getAttribute('href') || '/' : undefined,
+      src: selectedNode instanceof HTMLImageElement ? selectedNode.currentSrc || selectedNode.src : undefined,
+      alt: selectedNode instanceof HTMLImageElement ? selectedNode.alt : undefined,
+      checked: selectedNode instanceof HTMLInputElement && selectedNode.type === 'checkbox' ? selectedNode.checked : false,
+      disabled: selectedNode instanceof HTMLButtonElement ? selectedNode.disabled : false,
+      x: Math.max(0, Math.round(rect.left - canvas.left + 16)), y: Math.max(0, Math.round(rect.top - canvas.top + 16)),
+      zIndex: 1, width: Math.max(24, Math.round(rect.width)), height: Math.max(24, Math.round(rect.height)),
+      fill: style.backgroundColor && style.backgroundColor !== 'rgba(0, 0, 0, 0)' ? style.backgroundColor : '#ffffff',
+      color: style.color || '#334155', borderColor: style.borderColor || '#cbd5e1',
+      borderWidth: Math.max(0, parseFloat(style.borderWidth) || 0), borderRadius: Math.max(0, parseFloat(style.borderRadius) || 0),
+      rotation: 0, opacity: parseFloat(style.opacity) || 1, padding: Math.max(0, parseFloat(style.padding) || 0),
+      margin: 0, fontSize: Math.max(8, parseFloat(style.fontSize) || 16), fontWeight: Number(style.fontWeight) || 500,
+      lineHeight: Number(style.lineHeight) > 3 ? 1.4 : Number(style.lineHeight) || 1.4,
+      textAlign: style.textAlign === 'center' || style.textAlign === 'right' ? style.textAlign : 'left',
+      boxShadow: style.boxShadow || 'none', hiddenMobile: false, hiddenTablet: false, hiddenDesktop: false,
+    };
+    savePatch('element::' + id, copy);
+    setSelected('element::' + id); setSelectedLabel(copy.label); setKind('other'); setProperties(copy);
+  };
   const deleteAddedElement = (id: string) => {
     setChangeRecords(records => [...records.slice(-499), { id: 'change-'+Date.now().toString(36), page: pageKey, action: 'Удаление элемента', target: id, summary: 'Элемент удалён из визуальной композиции.', at: Date.now() }]);
     setData(prev => {
@@ -445,6 +479,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
               <button onClick={()=>selected && savePatch(selected,{zIndex:(properties.zIndex ?? 0)+1})} className="rounded border px-2 py-1 text-xs">Слой вверх</button>
               <button onClick={()=>selected && savePatch(selected,{zIndex:Math.max(0,(properties.zIndex ?? 1)-1)})} className="rounded border px-2 py-1 text-xs">Слой вниз</button>
               <button onClick={()=>selected && savePatch(selected,{rotation:0,x:0,y:0})} className="rounded border px-2 py-1 text-xs">Сброс</button>
+              {!selected.startsWith('element::') && <><button onClick={duplicateSelectedNode} className="rounded border px-2 py-1 text-xs">Дублировать</button><button onClick={()=>selected && savePatch(selected,{hidden:true})} className="rounded border border-rose-200 px-2 py-1 text-xs text-rose-700">Скрыть</button></>}
             </div>
             {(kind==='text'||kind==='button'||kind==='link'||kind==='checkbox'||selected.startsWith('element::')) && <label className="block text-xs font-medium">Текст / подпись<textarea value={properties.text ?? ''} onChange={e=>change('text',e.target.value)} rows={3} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>}
             {kind==='button' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={properties.disabled ?? (selectedNode instanceof HTMLButtonElement ? selectedNode.disabled : false)} onChange={e=>change('disabled',e.target.checked)} /> Кнопка отключена</label>}
@@ -519,7 +554,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
       {preview && <div className="p-3 text-xs text-slate-500">Предпросмотр ученика включён: рамки и инструменты выбора скрыты. Нажмите «Редактор», чтобы вернуться.</div>}
     </div>}
     {editing && !preview && <EditorElementTools items={addedElements} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
-    {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} />}
+    {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
     {editing && !preview && <EditorProjectManager files={projectFiles} changes={changeRecords} onAddFile={file=>setProjectFiles(current=>[...current,file])} onUpdateFile={(id,patch)=>setProjectFiles(current=>current.map(file=>file.id===id?{...file,...patch}:file))} onDeleteFile={id=>setProjectFiles(current=>current.filter(file=>file.id!==id))} onClearChanges={()=>setChangeRecords([])} />}
   </div>;
 }
