@@ -497,7 +497,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
-    a.href = url; a.download = 'katoba-visual-editor.json'; a.click(); URL.revokeObjectURL(url);
+    a.href = url; a.download = 'katoba-visual-editor.json'; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const visualEditorCloudKey = () => {
     const safePageKey = pageKey.replace(/[^\w./-]/g, '_').slice(0, 140);
