@@ -25,12 +25,18 @@ export default function EditorProjectManager({ files, changes, onAddFile, onUpda
   const filtered = useMemo(() => files.filter(f => (f.name+' '+f.path+' '+f.type).toLowerCase().includes(query.toLowerCase())), [files, query]);
   const upload = (event: React.ChangeEvent<HTMLInputElement>) => {
     Array.from(event.target.files || []).forEach(file => {
+      const isText = file.type.startsWith('text/') || /\\.(txt|md|json|css|js|ts|tsx|jsx|html|xml|csv|ya?ml)$/i.test(file.name);
       const reader = new FileReader();
       reader.onload = () => {
         const data = String(reader.result || '');
-        onAddFile({ id: 'file-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7), name:file.name, path:'assets/'+file.name, type:file.type||'application/octet-stream', size:file.size, dataUrl:data.startsWith('data:')?data:undefined, text:file.type.startsWith('text/')?data:undefined, updatedAt:Date.now() });
+        onAddFile({
+          id: 'file-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),
+          name: file.name, path: 'assets/'+file.name, type: file.type || (isText ? 'text/plain' : 'application/octet-stream'),
+          size: file.size, dataUrl: isText ? undefined : data, text: isText ? data : undefined, updatedAt: Date.now(),
+        });
       };
-      reader.readAsDataURL(file);
+      if (isText) reader.readAsText(file);
+      else reader.readAsDataURL(file);
     });
     event.target.value = '';
   };
@@ -43,7 +49,7 @@ export default function EditorProjectManager({ files, changes, onAddFile, onUpda
   };
   const download = (file: ProjectFile) => {
     const blob = file.dataUrl ? fetchDataUrlBlob(file.dataUrl) : new Blob([file.text||''],{type:file.type||'text/plain'});
-    const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href=url; anchor.download=file.name; anchor.click(); URL.revokeObjectURL(url);
+    const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href=url; anchor.download=file.name; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const startEdit = (file: ProjectFile) => { setEditingId(file.id); setDraft(file.text||''); };
   const saveEdit = (file: ProjectFile) => { onUpdateFile(file.id,{text:draft,size:new TextEncoder().encode(draft).length,updatedAt:Date.now()}); setEditingId(null); setMessage('Изменения файла сохранены.'); };
