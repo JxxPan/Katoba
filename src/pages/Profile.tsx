@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { LevelId, SKILLS } from '../data/catalog';
 import { bestStreakOf, iso, nextExam, streakOf, useApp } from '../store';
 import { useContent } from '../contentStore';
-import JsonBox from '../admin/JsonBox';
 import { Btn, Card, EmptyState, H } from '../components/ui';
 
 
 export default function Profile() {
   const { levels: LEVELS, exam } = useContent();
-  const { s, patch, go, reset, exportProfile, importProfile, sync, syncNow } = useApp(); const [ask, setAsk] = useState(false); const [mode, setMode] = useState<'replace' | 'merge'>('merge');
+  const { s, patch, go, reset } = useApp(); const [ask, setAsk] = useState(false);
   const today = iso(new Date()); const due = s.review.filter(r => r.due <= today).length; const done = s.reviewed[today] ?? 0;
   const mine = s.attempts.filter(a => a.level === s.level); const avg = mine.length ? Math.round(mine.reduce((a, t) => a + t.score / t.total, 0) / mine.length * 100) : null;
   const xp = s.attempts.reduce((a, t) => a + t.score * 10, 0) + Object.values(s.reviewed).reduce((a, n) => a + n, 0) * 2;
@@ -38,11 +37,6 @@ export default function Profile() {
     <Card><H>История попыток</H>{s.attempts.length === 0 ? <EmptyState title="Попыток пока нет" action={<Btn onClick={() => go('practice')}>Пройти тест</Btn>} />
       : <ul className="space-y-2 text-sm">{s.attempts.map(a => <li key={a.id} className="flex justify-between rounded-lg border p-3"><span>JLPT {a.level} · {a.mode}</span><b>{a.score}/{a.total}</b></li>)}</ul>}</Card>
     <Card><H sub="Расширенный режим">VIP-возможности</H><div className="grid gap-3 md:grid-cols-3">{['Полные экзамены 110+', 'Анализ слабых мест', 'Безлимитный Smart Review'].map(t => <button key={t} onClick={() => go('stub.vip')} className="rounded-xl border border-dashed p-4 text-left text-sm hover:bg-slate-50">🔒 {t}</button>)}</div></Card>
-    <Card><H sub="Профиль, прогресс, карточки повторения, ошибки и история попыток">Данные и резервные копии</H>
-      <p className="mb-3 text-sm text-slate-600">{sync.status === 'off' ? 'Удалённое хранилище не подключено: данные хранятся на этом устройстве.' : sync.status === 'ok' ? `Синхронизировано: ${new Date(sync.last).toLocaleString('ru-RU')}.` : sync.status === 'syncing' ? 'Идёт синхронизация…' : sync.status === 'pending' ? 'Изменения сохранены на устройстве и ждут отправки на сервер.' : `Ошибка синхронизации: ${sync.error}`}{sync.error && sync.status === 'pending' ? ` ${sync.error}` : ''}</p>
-      {sync.status !== 'off' && <Btn kind="ghost" className="mb-3" onClick={syncNow}>Синхронизировать сейчас</Btn>}
-      <div className="mb-3 flex flex-wrap gap-4 text-sm"><label className="flex items-center gap-1"><input type="radio" checked={mode === 'merge'} onChange={() => setMode('merge')} />Объединить с текущими данными</label><label className="flex items-center gap-1"><input type="radio" checked={mode === 'replace'} onChange={() => setMode('replace')} />Заменить текущие данные</label></div>
-      <JsonBox title="Резервная копия профиля" file="katoba-profile.json" hint="Режим загрузки выбирается выше." getText={exportProfile} onImport={text => { importProfile(text, mode); return mode === 'merge' ? 'Данные объединены с текущими.' : 'Профиль заменён данными из копии.'; }} /></Card>
     <div className="flex flex-wrap gap-2">{s.account ? <Btn kind="ghost" onClick={() => { try { localStorage.removeItem('katoba:auth:token'); } catch { /* storage disabled */ } patch({ account: null }); go('auth'); }}>Выйти из аккаунта</Btn> : <Btn onClick={() => go('auth')}>Войти / Регистрация</Btn>}<Btn kind="ghost" onClick={() => go('tools')}>Инструменты</Btn>
       {ask ? <><span className="self-center text-sm">Удалить весь прогресс?</span><Btn onClick={() => { reset(); setAsk(false); go('home'); }}>Да, удалить</Btn><Btn kind="ghost" onClick={() => setAsk(false)}>Отмена</Btn></> : <Btn kind="ghost" onClick={() => setAsk(true)}>Сбросить прогресс</Btn>}</div>
   </div>;
