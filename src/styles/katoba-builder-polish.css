@@ -167,7 +167,7 @@
     border: 1px solid #ffffff25 !important; border-radius: 8px !important;
     background: #ffffff10 !important; color: #fffaf1 !important;
   }
-  .katoba-builder-active section[data-visual-editor].fixed.bottom-32.left-2 > header button.bg-white\\/20 {
+  .katoba-builder-active section[data-visual-editor].fixed.bottom-32.left-2 > header button[class~="bg-white/20"] {
     background: #ffffff25 !important;
   }
   .katoba-builder-active section[data-visual-editor].fixed.bottom-32.left-2 > div {
