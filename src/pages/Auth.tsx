@@ -25,10 +25,24 @@ function applyAuth(result: AuthResult, patch: (p: any) => void, localProfile: an
   patch({ ...profile, account: { name: result.user.name, email: result.user.email } });
 }
 export default function Auth() {
-  const { s, patch, go } = useApp(); const [mode, setMode] = useState<'in' | 'up'>('in');
+  const { s, patch, go } = useApp(); const [mode, setMode] = useState<'in' | 'up' | 'reset-request' | 'reset-confirm'>('in'); const [resetToken, setResetToken] = useState(''); const [resetPassword, setResetPassword] = useState(''); const [notice, setNotice] = useState('');
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [checking, setChecking] = useState(true);
+  async function requestReset() {
+    setBusy(true); setErr(''); setNotice('');
+    try { const result = await api('password-reset-request', { email: email.trim() }); setNotice(result.message || 'Проверьте почту: если аккаунт найден, письмо отправлено.'); }
+    catch (e: any) { setErr(e?.message || 'Не удалось отправить письмо.'); }
+    finally { setBusy(false); }
+  }
+  async function confirmReset() {
+    if (resetPassword.length < 8) return setErr('Пароль должен содержать не менее 8 символов.');
+    setBusy(true); setErr(''); setNotice('');
+    try { const result = await api('password-reset-confirm', { token: resetToken, password: resetPassword }); setNotice(result.message || 'Пароль изменён.'); setResetPassword(''); setMode('in'); try { history.replaceState(null, '', location.pathname + location.search); } catch { /* ignored */ } }
+    catch (e: any) { setErr(e?.message || 'Не удалось изменить пароль.'); }
+    finally { setBusy(false); }
+  }
   const up = mode === 'up'; const field = 'mt-1 block w-full rounded-lg border px-3 py-2';
+  useEffect(() => { const hash = location.hash; if (hash.startsWith('#auth-reset=')) { setResetToken(decodeURIComponent(hash.slice('#auth-reset='.length))); setMode('reset-confirm'); } }, []);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -66,6 +80,8 @@ export default function Auth() {
   const switchMode = (m: 'in' | 'up') => { setMode(m); setErr(''); };
   function logout() { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignored */ } patch({ account: null }); setErr(''); }
   if (checking) return <Card className="mx-auto max-w-md"><p className="text-sm text-slate-500">Проверяем сессию…</p></Card>;
+  if (mode === 'reset-request') return <div className="mx-auto max-w-md"><Card><h1 className="text-2xl font-bold">Восстановление пароля</h1><p className="mt-2 text-sm text-slate-500">Укажите email, связанный с аккаунтом. Мы отправим ссылку для создания нового пароля.</p><label className="mt-4 block text-sm">Адрес почты<input autoComplete="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className={field} /></label>{err && <p role="alert" className="mt-3 text-sm text-rose-600">{err}</p>}{notice && <p role="status" className="mt-3 text-sm text-emerald-700">{notice}</p>}<Btn className="mt-4 w-full" onClick={requestReset} disabled={busy}>{busy ? 'Отправляем…' : 'Отправить ссылку'}</Btn><Btn kind="ghost" className="mt-2 w-full" onClick={() => { setMode('in'); setErr(''); setNotice(''); }}>Вернуться ко входу</Btn></Card></div>;
+  if (mode === 'reset-confirm') return <div className="mx-auto max-w-md"><Card><h1 className="text-2xl font-bold">Новый пароль</h1><p className="mt-2 text-sm text-slate-500">Ссылка действительна 30 минут. Создайте новый пароль.</p><label className="mt-4 block text-sm">Новый пароль<input autoComplete="new-password" type="password" value={resetPassword} onChange={e => setResetPassword(e.target.value)} placeholder="не менее 8 символов" className={field} /></label>{err && <p role="alert" className="mt-3 text-sm text-rose-600">{err}</p>}{notice && <p role="status" className="mt-3 text-sm text-emerald-700">{notice}</p>}<Btn className="mt-4 w-full" onClick={confirmReset} disabled={busy}>{busy ? 'Сохраняем…' : 'Изменить пароль'}</Btn></Card></div>;
   if (s.account) return <Card className="mx-auto max-w-md"><h1 className="text-xl font-bold">Вы вошли как {s.account.name}</h1><p className="mb-4 text-sm text-slate-500">{s.account.email}</p>
     <div className="flex gap-2"><Btn onClick={() => go('profile')}>В профиль</Btn><Btn kind="ghost" onClick={logout}>Выйти</Btn></div></Card>;
   return <div className="mx-auto max-w-md"><Card>
@@ -76,6 +92,7 @@ export default function Auth() {
       <label className="block text-sm">Пароль<input autoComplete={up ? 'new-password' : 'current-password'} type="password" value={pw} onChange={e => setPw(e.target.value)} placeholder="не менее 8 символов" className={field} /></label>
       {err && <p role="alert" className="text-sm text-rose-600">{err}</p>}
       <Btn className="w-full" onClick={submit} disabled={busy}>{busy ? 'Подождите…' : up ? 'Создать аккаунт' : 'Войти'}</Btn>
+      {!up && <button type="button" className="w-full text-center text-sm text-slate-500 underline" onClick={() => { setMode('reset-request'); setErr(''); setNotice(''); }}>Забыли пароль?</button>}
       <div className="flex items-center gap-3 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200" />или<span className="h-px flex-1 bg-slate-200" /></div>
       <Btn kind="ghost" className="w-full" onClick={google} disabled={busy}><span className="mr-2 font-bold text-rose-600">G</span>Войти через Google</Btn></div>
     {up && <p className="mt-4 text-xs text-slate-500">Регистрируясь, вы соглашаетесь с <button className="underline" onClick={() => go('stub.terms')}>Условиями использования</button> и <button className="underline" onClick={() => go('stub.privacy')}>Политикой конфиденциальности</button>.</p>}

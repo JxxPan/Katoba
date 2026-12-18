@@ -1,7 +1,7 @@
 interface D1Result<T = unknown> { results?: T[]; success: boolean }
 interface D1Stmt { bind(...values: unknown[]): D1Stmt; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<D1Result> }
 interface D1Database { prepare(sql: string): D1Stmt }
-interface Env { USERS_DB: D1Database; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string }
+interface Env { USERS_DB: D1Database; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string }
 interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null }
 type UserPublic = { id: string; email: string; name: string }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -17,15 +17,7 @@ async function passwordHash(password: string, salt?: Uint8Array) {
   return `pbkdf2$100000${b64u(s)}${b64u(new Uint8Array(bits))}`;
 }
 async function verifyPassword(password: string, stored: string) {
-  const parts = stored.split('$');
-  const scheme = parts[0], iterations = parts[1];
-  const combined = parts.length === 3 ? parts[2] : '';
-  const salt = parts.length === 4 ? parts[2] : combined.slice(0, 22);
-  const hash = parts.length === 4 ? parts[3] : combined.slice(22);
-  if (scheme !== 'pbkdf2' || iterations !== '100000' || salt.length !== 22 || hash.length !== 43) return false;
-  const actual = await passwordHash(password, fromB64u(salt));
-  const actualHash = actual.slice(actual.lastIndexOf('$') + 1);
-  const a = fromB64u(actualHash), b = fromB64u(hash);
+  const parts = stored.split('
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
@@ -88,6 +80,38 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE email = ?').bind(email).first<UserRow>();
     if (!user?.password_hash || !(await verifyPassword(password, user.password_hash))) return fail('Неверный email или пароль.', 401);
     return json(await issue(user, env));
+  }
+  if (action === 'password-reset-request') {
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) || email.length > 254) return fail('Введите корректный email.');
+    if (!env.RESEND_API_KEY || !env.RESEND_FROM) return fail('Восстановление по email ещё не настроено. Нужны RESEND_API_KEY и RESEND_FROM.', 503);
+    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash FROM users WHERE email = ?').bind(email).first<{id:string;email:string;name:string;password_hash:string|null}>();
+    if (user?.password_hash) {
+      const token = b64u(crypto.getRandomValues(new Uint8Array(32)));
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token)));
+      const tokenHash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+      const expires = Math.floor(Date.now() / 1000) + 1800;
+      await env.USERS_DB.prepare('UPDATE users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?').bind(tokenHash, expires, user.id).run();
+      const origin = (env.APP_URL || new URL(request.url).origin).replace(/\\/$/, '');
+      const resetUrl = origin + '/#auth-reset=' + encodeURIComponent(token);
+      const safeName = user.name.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] || ch));
+      const sent = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: env.RESEND_FROM, to: [user.email], subject: 'Восстановление пароля Katoba', text: 'Здравствуйте, ' + user.name + '! Ссылка действует 30 минут: ' + resetUrl + '\\nЕсли вы не запрашивали восстановление, проигнорируйте письмо.', html: '<p>Здравствуйте, ' + safeName + '!</p><p>Ссылка для смены пароля действует 30 минут:</p><p><a href="' + resetUrl + '">Восстановить пароль Katoba</a></p><p>Если вы не запрашивали восстановление, проигнорируйте письмо.</p>' }) });
+      if (!sent.ok) return fail('Не удалось отправить письмо. Проверьте настройки почтового сервиса.', 502);
+    }
+    return json({ message: 'Если аккаунт с таким email существует, письмо для восстановления отправлено.' });
+  }
+  if (action === 'password-reset-confirm') {
+    const token = typeof body.token === 'string' ? body.token : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (token.length < 40 || token.length > 100) return fail('Ссылка восстановления некорректна или истекла.', 400);
+    if (password.length < 8 || password.length > 128) return fail('Пароль должен содержать от 8 до 128 символов.');
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token)));
+    const tokenHash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+    const user = await env.USERS_DB.prepare('SELECT id FROM users WHERE reset_token_hash = ? AND reset_expires_at > ?').bind(tokenHash, Math.floor(Date.now() / 1000)).first<{id:string}>();
+    if (!user) return fail('Ссылка восстановления некорректна или истекла.', 400);
+    const hashed = await passwordHash(password);
+    await env.USERS_DB.prepare('UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?').bind(hashed, user.id).run();
+    return json({ message: 'Пароль изменён. Теперь войдите с новым паролем.' });
   }
   if (action === 'google') {
     if (!env.GOOGLE_CLIENT_ID) return fail('Вход через Google ещё не настроен.', 503);
