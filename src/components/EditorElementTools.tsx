@@ -71,6 +71,7 @@ export default function EditorElementTools({ items, selectedId, onSelect, onPatc
         <label className={labelClass}>Выравнивание<select className={field} value={selected.textAlign} onChange={e=>update({textAlign:e.target.value as AddedElement['textAlign']})}><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select></label>
         <label className={labelClass}>Тень<input className={field} value={selected.boxShadow} onChange={e=>update({boxShadow:e.target.value})} placeholder="0 4px 12px #0002"/></label>
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={selected.hiddenMobile} onChange={e=>update({hiddenMobile:e.target.checked})}/>Скрыть на мобильном</label>
+        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={selected.hiddenTablet} onChange={e=>update({hiddenTablet:e.target.checked})}/>Скрыть на планшете</label>
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={selected.hiddenDesktop} onChange={e=>update({hiddenDesktop:e.target.checked})}/>Скрыть на ПК</label>
       </div>
     </div> : <p className="p-3 text-xs text-slate-500">Выберите добавленный элемент для изменения свойств.</p>}
