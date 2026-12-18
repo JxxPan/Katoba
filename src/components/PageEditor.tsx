@@ -142,12 +142,41 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     const previous = properties.map(property => ({
       property, value: main.style.getPropertyValue(property), priority: main.style.getPropertyPriority(property),
     }));
-    const width = device === 'phone' ? 'min(375px, 100%)' : device === 'tablet' ? 'min(768px, 100%)' : '100%';
-    main.style.setProperty('width', width, 'important');
-    main.style.setProperty('max-width', width, 'important');
-    main.style.setProperty('margin-inline', 'auto', 'important');
-    main.style.setProperty('box-sizing', 'border-box', 'important');
+    const applyViewport = () => {
+      const narrowViewport = window.innerWidth <= 900;
+      let width: string;
+      let maxWidth: string;
+      let marginInline: string;
+      if (device === 'phone') {
+        width = 'min(375px, 100%)';
+        maxWidth = '375px';
+        marginInline = 'auto';
+      } else if (device === 'tablet') {
+        width = 'min(768px, 100%)';
+        maxWidth = '768px';
+        marginInline = 'auto';
+      } else if (narrowViewport) {
+        width = 'calc(100% - 1rem)';
+        maxWidth = '100%';
+        marginInline = '.5rem';
+      } else if (window.innerWidth <= 1360) {
+        width = 'calc(100% - 560px)';
+        maxWidth = 'none';
+        marginInline = '248px 288px';
+      } else {
+        width = 'min(calc(100% - 680px), 1120px)';
+        maxWidth = '1120px';
+        marginInline = '300px 360px';
+      }
+      main.style.setProperty('width', width, 'important');
+      main.style.setProperty('max-width', maxWidth, 'important');
+      main.style.setProperty('margin-inline', marginInline, 'important');
+      main.style.setProperty('box-sizing', 'border-box', 'important');
+    };
+    applyViewport();
+    window.addEventListener('resize', applyViewport);
     return () => {
+      window.removeEventListener('resize', applyViewport);
       previous.forEach(({ property, value, priority }) => {
         if (value) main.style.setProperty(property, value, priority);
         else main.style.removeProperty(property);
@@ -468,13 +497,13 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
-    a.href = url; a.download = 'katoba-visual-editor.json'; a.click(); URL.revokeObjectURL(url);
+    a.href = url; a.download = 'katoba-visual-editor.json'; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const visualEditorCloudKey = () => {
-    const safePageKey = pageKey.replace(/[^\\w./-]/g, '_').slice(0, 140);
+    const safePageKey = pageKey.replace(/[^\w./-]/g, '_').slice(0, 140);
     return 'katoba:repo-file:visual-editor/' + safePageKey + '.json';
   };
-  const getAdminSecret = () => {
+    const getAdminSecret = () => {
     try { return sessionStorage.getItem('katoba:admin:secret') || ''; } catch { return ''; }
   };
   const saveToCloud = async () => {
