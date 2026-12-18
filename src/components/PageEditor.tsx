@@ -142,7 +142,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     const previous = properties.map(property => ({
       property, value: main.style.getPropertyValue(property), priority: main.style.getPropertyPriority(property),
     }));
-    const width = device === 'phone' ? '375px' : device === 'tablet' ? '768px' : '100%';
+    const width = device === 'phone' ? 'min(375px, 100%)' : device === 'tablet' ? 'min(768px, 100%)' : '100%';
     main.style.setProperty('width', width, 'important');
     main.style.setProperty('max-width', width, 'important');
     main.style.setProperty('margin-inline', 'auto', 'important');
