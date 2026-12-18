@@ -199,7 +199,7 @@ function AdminData({ onLock }: { onLock: () => void }) {
 function AdminDashboard({ c, setTab }: { c: ReturnType<typeof useContentApi>['c']; setTab: (tab: string) => void }) {
   const next = nextExam(new Date(), c.exam);
   const days = Math.max(0, Math.ceil((next.getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000));
-  const prepGroups = Object.values(c.prep).reduce((total, skill: any) => total + Object.values(skill).reduce((n: number, level: any) => n + (Array.isArray(level) ? level.length : 0), 0), 0);
+  const prepGroups = Object.values(c.prep).reduce<number>((total, skill: any) => total + Object.values(skill).reduce((n: number, level: any) => n + (Array.isArray(level) ? level.length : 0), 0), 0);
   const actions: [string, string, string][] = [['courses', '＋', 'Добавить курс'], ['lessons', '▶', 'Создать урок'], ['questions', '?', 'Добавить вопрос'], ['exam', '◷', 'Настроить JLPT']];
   return <div className="katoba-admin-dashboard space-y-4">
     <section className="katoba-admin-hero"><div className="katoba-admin-hero-copy"><span className="katoba-admin-eyebrow">おかえりなさい · ДОБРО ПОЖАЛОВАТЬ</span><h2>Панель управления Katoba</h2><p>Управляйте учебными курсами, содержимым и подготовкой к JLPT в одном месте.</p></div><div className="katoba-admin-hero-status"><span className="katoba-admin-status-dot"/>Контент загружен · {new Date().toLocaleDateString('ru-RU')}</div></section>
