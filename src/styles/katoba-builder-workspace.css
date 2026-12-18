@@ -302,3 +302,153 @@ html.katoba-student-view main {
     transition: none !important;
   }
 }
+
+
+/* Katoba Builder completion: clearer selection actions, robust canvas sizing and responsive workspaces. */
+.katoba-builder-active main {
+  transition: width .18s ease, max-width .18s ease, margin .18s ease;
+}
+.katoba-builder-active .katoba-editable {
+  cursor: pointer;
+  transition: outline-color .12s ease;
+}
+.katoba-builder-active .katoba-editable[contenteditable="true"] {
+  cursor: text;
+  outline: 2px solid var(--kb-vermilion) !important;
+  outline-offset: 3px;
+  background: color-mix(in srgb, var(--kb-sand) 12%, transparent);
+}
+[data-katoba-added-element] {
+  touch-action: manipulation;
+}
+[data-katoba-added-element]:has([data-visual-editor]) {
+  overflow: visible !important;
+}
+[data-katoba-added-element] [data-visual-editor] {
+  position: absolute;
+  top: -30px;
+  right: 0;
+  z-index: 9999;
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #e7dfd2;
+  border-radius: 9px;
+  background: #fffdfa;
+  box-shadow: 0 4px 14px #1c19171c;
+}
+[data-katoba-added-element] [data-visual-editor] button {
+  min-width: 28px;
+  min-height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e7dfd2;
+  border-radius: 6px;
+  background: #252b25;
+  color: #fff;
+  font-weight: 700;
+}
+[data-katoba-added-element] [data-visual-editor] button:hover {
+  background: #b83a2d;
+  color: #fff;
+}
+.katoba-builder-inspector-content button,
+.katoba-builder-only button {
+  min-height: 34px;
+}
+.katoba-builder-inspector-content .grid button {
+  white-space: normal;
+  line-height: 1.25;
+}
+.katoba-builder-inspector-content input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+.katoba-builder-inspector-content textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+.katoba-builder-inspector-content label {
+  overflow-wrap: anywhere;
+}
+.katoba-builder-inspector-content input[type="color"] {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+}
+.katoba-builder-inspector-content .grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.katoba-builder-inspector-content .grid.grid-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.katoba-builder-inspector-content button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+@media (min-width: 901px) and (max-width: 1360px) {
+  html.katoba-builder-active main {
+    width: calc(100% - 560px) !important;
+    max-width: none !important;
+    margin-left: 248px !important;
+    margin-right: 288px !important;
+  }
+  .katoba-builder-inspector {
+    width: 288px !important;
+    min-width: 260px !important;
+  }
+  [data-visual-editor] > section.fixed.left-4.top-4,
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    width: 224px !important;
+    max-width: 224px !important;
+  }
+}
+@media (max-width: 900px) {
+  .katoba-builder-inspector {
+    z-index: 104 !important;
+  }
+  [data-visual-editor] > section.fixed.left-4.top-4 {
+    z-index: 102 !important;
+  }
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    z-index: 103 !important;
+  }
+  .katoba-builder-inspector-content .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .katoba-builder-inspector-content .grid.grid-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .katoba-builder-inspector {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  .katoba-builder-inspector-content {
+    padding-bottom: max(.8rem, env(safe-area-inset-bottom)) !important;
+  }
+  .katoba-builder-inspector-content .grid {
+    gap: .45rem !important;
+  }
+  .katoba-builder-inspector-content label {
+    font-size: 11px !important;
+  }
+  .katoba-builder-inspector-content button {
+    overflow-wrap: anywhere;
+  }
+  [data-visual-editor] > section.fixed.left-4.top-4 {
+    width: min(48vw, 220px) !important;
+    max-width: min(48vw, 220px) !important;
+  }
+  [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+    width: min(48vw, 220px) !important;
+    max-width: min(48vw, 220px) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .katoba-builder-active main,
+  .katoba-builder-active .katoba-editable {
+    transition: none !important;
+  }
+}
