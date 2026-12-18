@@ -15,20 +15,21 @@ type Override = {
   color?: string;
   backgroundColor?: string;
   borderColor?: string;
-  borderRadius?: string;
-  fontSize?: string;
-  padding?: string;
-  margin?: string;
-  opacity?: string;
-  width?: string;
+  borderRadius?: string | number;
+  fontSize?: string | number;
+  padding?: string | number;
+  margin?: string | number;
+  opacity?: string | number;
+  width?: string | number;
   widthPhone?: string;
   widthTablet?: string;
   widthDesktop?: string;
-  height?: string;
+  height?: string | number;
   textDecoration?: string;
   type?: AddedElementType;
   label?: string;
   id?: string;
+  hidden?: boolean;
   x?: number; y?: number; zIndex?: number;
   rotation?: number; fill?: string; borderWidth?: number;
   fontWeight?: number; lineHeight?: number; textAlign?: 'left'|'center'|'right';
@@ -137,17 +138,20 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   useEffect(() => {
     const main = root();
     if (!editing || !main) return;
-    const previous = { width: main.style.width, maxWidth: main.style.maxWidth, marginInline: main.style.marginInline, boxSizing: main.style.boxSizing };
+    const properties = ['width', 'max-width', 'margin-inline', 'box-sizing'] as const;
+    const previous = properties.map(property => ({
+      property, value: main.style.getPropertyValue(property), priority: main.style.getPropertyPriority(property),
+    }));
     const width = device === 'phone' ? 'min(375px, 100%)' : device === 'tablet' ? 'min(768px, 100%)' : '100%';
-    main.style.width = width;
-    main.style.maxWidth = width;
-    main.style.marginInline = 'auto';
-    main.style.boxSizing = 'border-box';
+    main.style.setProperty('width', width, 'important');
+    main.style.setProperty('max-width', width, 'important');
+    main.style.setProperty('margin-inline', 'auto', 'important');
+    main.style.setProperty('box-sizing', 'border-box', 'important');
     return () => {
-      main.style.width = previous.width;
-      main.style.maxWidth = previous.maxWidth;
-      main.style.marginInline = previous.marginInline;
-      main.style.boxSizing = previous.boxSizing;
+      previous.forEach(({ property, value, priority }) => {
+        if (value) main.style.setProperty(property, value, priority);
+        else main.style.removeProperty(property);
+      });
     };
   }, [editing, device, root]);
   const savePatch = useCallback((key: string, patch: Partial<Override>) => {
@@ -182,6 +186,8 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         if (ov.checked !== undefined && el instanceof HTMLInputElement && el.type === 'checkbox') el.checked = ov.checked;
         if (ov.disabled !== undefined && (el instanceof HTMLButtonElement || el instanceof HTMLInputElement)) el.disabled = ov.disabled;
         const style = (el as HTMLElement).style;
+        if (ov.hidden === true) style.display = 'none';
+        else if (ov.hidden === false) style.display = '';
         if (ov.color !== undefined) style.color = ov.color;
         if (ov.backgroundColor !== undefined) style.backgroundColor = ov.backgroundColor;
         if (ov.borderColor !== undefined) style.borderColor = ov.borderColor;
@@ -340,6 +346,37 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     savePatch('element::' + newId, copy);
     setSelected('element::' + newId); setSelectedLabel(copy.label); setProperties(copy);
   };
+  const duplicateSelectedNode = () => {
+    if (!(selectedNode instanceof HTMLElement) || !selected || selected.startsWith('element::')) return;
+    const main = root();
+    if (!main) return;
+    const rect = selectedNode.getBoundingClientRect();
+    const canvas = main.getBoundingClientRect();
+    const sourceKind = kindOf(selectedNode);
+    const type: AddedElementType = sourceKind === 'text' ? 'text' : sourceKind === 'button' ? 'button' : sourceKind === 'link' ? 'link' : sourceKind === 'checkbox' ? 'checkbox' : sourceKind === 'image' ? 'image' : 'rectangle';
+    const style = window.getComputedStyle(selectedNode);
+    const id = 'el-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    const copy: AddedElement = {
+      id, type, label: displayName(selectedNode) + ' (копия)', text: getText(selectedNode) || 'Новый элемент',
+      href: selectedNode instanceof HTMLAnchorElement ? selectedNode.getAttribute('href') || '/' : undefined,
+      src: selectedNode instanceof HTMLImageElement ? selectedNode.currentSrc || selectedNode.src : undefined,
+      alt: selectedNode instanceof HTMLImageElement ? selectedNode.alt : undefined,
+      checked: selectedNode instanceof HTMLInputElement && selectedNode.type === 'checkbox' ? selectedNode.checked : false,
+      disabled: selectedNode instanceof HTMLButtonElement ? selectedNode.disabled : false,
+      x: Math.max(0, Math.round(rect.left - canvas.left + 16)), y: Math.max(0, Math.round(rect.top - canvas.top + 16)),
+      zIndex: 1, width: Math.max(24, Math.round(rect.width)), height: Math.max(24, Math.round(rect.height)),
+      fill: style.backgroundColor && style.backgroundColor !== 'rgba(0, 0, 0, 0)' ? style.backgroundColor : '#ffffff',
+      color: style.color || '#334155', borderColor: style.borderColor || '#cbd5e1',
+      borderWidth: Math.max(0, parseFloat(style.borderWidth) || 0), borderRadius: Math.max(0, parseFloat(style.borderRadius) || 0),
+      rotation: 0, opacity: parseFloat(style.opacity) || 1, padding: Math.max(0, parseFloat(style.padding) || 0),
+      margin: 0, fontSize: Math.max(8, parseFloat(style.fontSize) || 16), fontWeight: Number(style.fontWeight) || 500,
+      lineHeight: Number(style.lineHeight) > 3 ? 1.4 : Number(style.lineHeight) || 1.4,
+      textAlign: style.textAlign === 'center' || style.textAlign === 'right' ? style.textAlign : 'left',
+      boxShadow: style.boxShadow || 'none', hiddenMobile: false, hiddenTablet: false, hiddenDesktop: false,
+    };
+    savePatch('element::' + id, copy);
+    setSelected('element::' + id); setSelectedLabel(copy.label); setKind('other'); setProperties(copy);
+  };
   const deleteAddedElement = (id: string) => {
     setChangeRecords(records => [...records.slice(-499), { id: 'change-'+Date.now().toString(36), page: pageKey, action: 'Удаление элемента', target: id, summary: 'Элемент удалён из визуальной композиции.', at: Date.now() }]);
     setData(prev => {
@@ -348,6 +385,38 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
       return { ...prev, pages: { ...prev.pages, [pageKey]: page } };
     });
     if (selected === 'element::'+id) { setSelected(null); setProperties({}); }
+  };
+  const resetSelected = () => {
+    if (!selected) return;
+    if (selected.startsWith('element::')) {
+      const current = addedElements.find(item => item.id === selected.slice('element::'.length));
+      if (!current) return;
+      const defaults: Partial<AddedElement> = {
+        x: 24, y: 120, zIndex: 1, rotation: 0,
+        width: current.type === 'divider' ? 180 : 220,
+        height: current.type === 'divider' ? 2 : current.type === 'ellipse' ? 120 : 72,
+        fill: current.type === 'divider' ? '#cbd5e1' : current.type === 'badge' ? '#ffe4e6' : '#ffffff',
+        color: '#334155', borderColor: '#cbd5e1', borderWidth: current.type === 'divider' ? 0 : 1,
+        borderRadius: current.type === 'badge' ? 999 : 12, opacity: 1, padding: 12, margin: 0,
+        fontSize: 16, fontWeight: 500, lineHeight: 1.4, textAlign: 'left', boxShadow: 'none',
+        hiddenMobile: false, hiddenTablet: false, hiddenDesktop: false,
+      };
+      savePatch(selected, defaults);
+      setProperties({ ...current, ...defaults });
+      setNotice('Оформление элемента сброшено. Содержимое сохранено.');
+      return;
+    }
+    setChangeRecords(records => [...records.slice(-499), {
+      id: 'change-' + Date.now().toString(36), page: pageKey, action: 'Сброс оформления',
+      target: selected, summary: 'Удалены визуальные переопределения выбранного элемента.', at: Date.now(),
+    }]);
+    setData(prev => {
+      setHistory(h => [...h.slice(-49), clone(prev)]); setFuture([]);
+      const page = { ...(prev.pages[pageKey] || {}) };
+      delete page[selected];
+      return { ...prev, pages: { ...prev.pages, [pageKey]: page } };
+    });
+    setSelected(null); setProperties({}); setNotice('Оформление элемента возвращено к исходному.');
   };
   const change = (key: keyof Override, value: string | boolean) => {
     if (!selected) return;
@@ -444,7 +513,8 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
             <div className="grid grid-cols-3 gap-1">
               <button onClick={()=>selected && savePatch(selected,{zIndex:(properties.zIndex ?? 0)+1})} className="rounded border px-2 py-1 text-xs">Слой вверх</button>
               <button onClick={()=>selected && savePatch(selected,{zIndex:Math.max(0,(properties.zIndex ?? 1)-1)})} className="rounded border px-2 py-1 text-xs">Слой вниз</button>
-              <button onClick={()=>selected && savePatch(selected,{rotation:0,x:0,y:0})} className="rounded border px-2 py-1 text-xs">Сброс</button>
+              <button onClick={resetSelected} className="rounded border px-2 py-1 text-xs">Сброс</button>
+              {!selected.startsWith('element::') && <><button onClick={duplicateSelectedNode} className="rounded border px-2 py-1 text-xs">Дублировать</button><button onClick={()=>selected && savePatch(selected,{hidden:true})} className="rounded border border-rose-200 px-2 py-1 text-xs text-rose-700">Скрыть</button></>}
             </div>
             {(kind==='text'||kind==='button'||kind==='link'||kind==='checkbox'||selected.startsWith('element::')) && <label className="block text-xs font-medium">Текст / подпись<textarea value={properties.text ?? ''} onChange={e=>change('text',e.target.value)} rows={3} className="mt-1 block w-full rounded-lg border p-2 text-sm" /></label>}
             {kind==='button' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={properties.disabled ?? (selectedNode instanceof HTMLButtonElement ? selectedNode.disabled : false)} onChange={e=>change('disabled',e.target.checked)} /> Кнопка отключена</label>}
@@ -472,11 +542,11 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
               <label className="text-xs font-medium">Цвет фона<input type="color" value={properties.backgroundColor || '#ffffff'} onChange={e=>change('backgroundColor',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
               {selected.startsWith('element::') && <label className="text-xs font-medium">Заливка фигуры<input type="color" value={typeof properties.fill==='string' ? properties.fill : '#ffffff'} onChange={e=>change('fill',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>}
               <label className="text-xs font-medium">Цвет рамки<input type="color" value={properties.borderColor || '#e2e8f0'} onChange={e=>change('borderColor',e.target.value)} className="mt-1 h-9 w-full rounded border" /></label>
-              <label className="text-xs font-medium">Скругление (px)<input type="number" min="0" value={parseInt(properties.borderRadius || '0',10)} onChange={e=>change('borderRadius',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
-              <label className="text-xs font-medium">Размер шрифта (px)<input type="number" min="8" value={parseInt(properties.fontSize || '16',10)} onChange={e=>change('fontSize',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Скругление (px)<input type="number" min="0" value={parseInt(String(properties.borderRadius || '0'),10)} onChange={e=>change('borderRadius',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Размер шрифта (px)<input type="number" min="8" value={parseInt(String(properties.fontSize || '16'),10)} onChange={e=>change('fontSize',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
               <label className="text-xs font-medium">Прозрачность (0–1)<input type="number" min="0" max="1" step=".05" value={properties.opacity ?? '1'} onChange={e=>change('opacity',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
-              <label className="text-xs font-medium">Внутренний отступ (px)<input type="number" min="0" value={parseInt(properties.padding || '0',10)} onChange={e=>change('padding',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
-              <label className="text-xs font-medium">Внешний отступ (px)<input type="number" min="0" value={parseInt(properties.margin || '0',10)} onChange={e=>change('margin',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Внутренний отступ (px)<input type="number" min="0" value={parseInt(String(properties.padding || '0'),10)} onChange={e=>change('padding',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
+              <label className="text-xs font-medium">Внешний отступ (px)<input type="number" min="0" value={parseInt(String(properties.margin || '0'),10)} onChange={e=>change('margin',e.target.value+'px')} className="mt-1 block w-full rounded border p-2" /></label>
               {kind==='image' && <>
                 <label className="text-xs font-medium">Ширина<input value={properties.width || 'auto'} onChange={e=>change('width',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
                 <label className="text-xs font-medium">Высота<input value={properties.height || 'auto'} onChange={e=>change('height',e.target.value)} className="mt-1 block w-full rounded border p-2" /></label>
@@ -519,7 +589,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
       {preview && <div className="p-3 text-xs text-slate-500">Предпросмотр ученика включён: рамки и инструменты выбора скрыты. Нажмите «Редактор», чтобы вернуться.</div>}
     </div>}
     {editing && !preview && <EditorElementTools items={addedElements} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
-    {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} />}
+    {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
     {editing && !preview && <EditorProjectManager files={projectFiles} changes={changeRecords} onAddFile={file=>setProjectFiles(current=>[...current,file])} onUpdateFile={(id,patch)=>setProjectFiles(current=>current.map(file=>file.id===id?{...file,...patch}:file))} onDeleteFile={id=>setProjectFiles(current=>current.filter(file=>file.id!==id))} onClearChanges={()=>setChangeRecords([])} />}
   </div>;
 }

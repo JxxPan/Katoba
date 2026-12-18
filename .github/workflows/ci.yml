@@ -1,0 +1,31 @@
+name: Katoba CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: TypeScript и Vite build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+      - name: Настроить Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Установить зависимости
+        run: npm install
+      - name: Проверить TypeScript
+        run: npm run typecheck
+      - name: Собрать приложение Vite
+        run: npm run build
