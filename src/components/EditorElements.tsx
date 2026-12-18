@@ -36,6 +36,7 @@ export type AddedElement = {
   textAlign: 'left' | 'center' | 'right';
   boxShadow: string;
   hiddenMobile: boolean;
+  hiddenTablet: boolean;
   hiddenDesktop: boolean;
 };
 
@@ -132,7 +133,7 @@ function ElementView({ item, editing, preview, selected, onSelect, onPatch, onDe
   if (item.type === 'badge') style.borderRadius = Math.max(item.borderRadius, 999);
   if (item.type === 'divider') style.background = item.fill || item.borderColor;
 
-  return <div ref={elRef} data-katoba-added-element={item.id} style={{
+  return <div ref={elRef} data-katoba-added-element={item.id} className={item.hiddenTablet ? 'katoba-added-hidden-tablet' : undefined} style={{
     ...style,
     outline: editing && !preview && selected ? '2px solid #e11d48' : 'none',
     outlineOffset: 2,
