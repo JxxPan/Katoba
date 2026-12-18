@@ -71,7 +71,7 @@ function AdminGate({ onOk }: { onOk: () => void }) {
     try { if (g?.mode === 'pin' && (await hashPin(pin)) === g.hash) return enter(); } catch (e: any) { return setErr(e.message); }
     noteFail(); setPin(''); const after = lockLeft(); setErr(after > 0 ? `Слишком много попыток. Повторите через ${after} с.` : 'Неверный PIN-код.');
   };
-  return <Card className="mx-auto max-w-md"><H sub="Закрытый раздел для владельца сайта.">Вход для администратора</H>
+  return <Card className="katoba-admin-gate mx-auto max-w-md"><H sub="Закрытый раздел для владельца сайта.">Вход для администратора</H>
     {g === null ? <div className="space-y-3"><p className="text-sm">Первый вход. Задайте PIN-код: без него панель не откроется.</p>
       <label className="block text-sm">Новый PIN-код (4–12 символов)<input type="password" value={pin} onChange={e => { setPin(e.target.value); setErr(''); }} className={field} /></label>
       {err && <p className="text-sm text-rose-600">{err}</p>}<Btn className="w-full" onClick={save}>Задать PIN-код и войти</Btn>
@@ -198,10 +198,11 @@ function AdminData({ onLock }: { onLock: () => void }) {
 /* ---------- Экран админ-панели ---------- */
 const A_TABS: [string, string][] = [['lessons', 'Уроки'], ['courses', 'Курсы'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни'], ['exam', 'Экзамен'], ['workspace', 'Рабочая область'], ['data', 'Данные и защита']];
 export default function Admin() {
-  const { go } = useApp(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('lessons');
+  const { go } = useApp(); const { c } = useContentApi(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('lessons');
   if (!ok) return <AdminGate onOk={() => setOk(true)} />;
-  return <div className="space-y-4"><Card><div className="flex flex-wrap items-center gap-2"><h1 className="mr-auto text-2xl font-bold">Админ-панель</h1><Btn kind="ghost" onClick={() => go('home')}>Открыть сайт</Btn><Btn kind="ghost" onClick={() => { setOpen(false); setOk(false); }}>Заблокировать</Btn></div>
-    <div className="mt-3 flex flex-wrap gap-2">{A_TABS.map(([id, ru]) => <Chip key={id} on={id === tab} onClick={() => setTab(id)}>{ru}</Chip>)}</div></Card>
+  return <div className="katoba-admin-shell space-y-5"><Card className="katoba-admin-header"><div className="katoba-admin-heading flex flex-wrap items-center gap-3"><div className="mr-auto"><span className="katoba-admin-eyebrow">KATOBA · CONTROL CENTER</span><h1 className="katoba-admin-title text-2xl font-bold">Админ-панель</h1><p className="katoba-admin-subtitle">Управление учебным контентом и настройками платформы</p></div><Btn kind="ghost" onClick={() => go('home')}>Открыть сайт</Btn><Btn kind="ghost" onClick={() => { setOpen(false); setOk(false); }}>Заблокировать</Btn></div>
+    <div className="katoba-admin-stats grid grid-cols-1 gap-3 sm:grid-cols-3"><div className="katoba-admin-stat"><span>Курсы</span><strong>{c.courses.length}</strong><small>учебных программ</small></div><div className="katoba-admin-stat"><span>Уроки</span><strong>{c.lessons.length}</strong><small>материалов обучения</small></div><div className="katoba-admin-stat"><span>Банк вопросов</span><strong>{c.questions.length}</strong><small>заданий для практики</small></div></div>
+    <div className="katoba-admin-tabs mt-4 flex flex-wrap gap-2">{A_TABS.map(([id, ru]) => <Chip key={id} on={id === tab} onClick={() => setTab(id)}>{ru}</Chip>)}</div></Card>
     {tab === 'lessons' && <AdminLessons />}{tab === 'courses' && <AdminCourses />}{tab === 'questions' && <AdminQuestions />}{tab === 'prep' && <AdminPrep />}{tab === 'levels' && <AdminLevels />}{tab === 'exam' && <AdminExam />}
     {tab === 'workspace' && <AdminWorkspace pageKey="admin" />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}</div>;
 }
