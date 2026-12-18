@@ -33,7 +33,7 @@ function Router() {
 
 function Menu() {
   const { courses: COURSES, levels: LEVELS } = useContent();
-  const { patch, go } = useApp(); const [open, setOpen] = useState(false); const [lv, setLv] = useState<LevelId | null>(null); const ref = useRef<HTMLDivElement>(null);
+  const { s, patch, go } = useApp(); const [open, setOpen] = useState(false); const [lv, setLv] = useState<LevelId | null>(null); const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const h = (ev: Event) => { if (ref.current && !ref.current.contains(ev.target as Node)) setOpen(false); };
@@ -55,7 +55,7 @@ function Menu() {
       <div className="my-1 border-t" />
       {row('Minna no Nihongo', 'learn.course.minna')}{row('Программа обучения', 'learn', 'HOT')}{row('Игры со словами', 'stub.vocabgames', 'NEW')}{row('Инструменты', 'tools')}
       <div className="my-1 border-t" />
-      {row('Перейти на VIP', 'stub.vip', 'VIP')}{row('Вход / Регистрация', 'auth')}</div>}
+      {row('Перейти на VIP', 'stub.vip', 'VIP')}{s.account ? <button key="logout" onClick={() => { try { localStorage.removeItem('katoba:auth:token'); } catch { /* storage disabled */ } patch({ account: null }); setOpen(false); go('auth'); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50"><span>Выход</span></button> : row('Вход / Регистрация', 'auth')}</div>}
   </div>;
 }
 
@@ -76,7 +76,7 @@ function Shell() {
       <nav aria-label="Основная навигация" className="ml-4 hidden gap-1 rounded-xl bg-slate-100 p-1 md:flex">{TABS.map(t => link(t.id, t.ru))}{link('tools', 'Инструменты')}</nav>
       <div className="ml-auto flex items-center gap-2">
         <button type="button" aria-label="Переключить тему" title={theme === "light" ? "Включить тёмную тему" : "Включить светлую тему"} onClick={() => setTheme(value => value === "light" ? "dark" : "light")} className="katoba-btn-secondary px-2.5 py-1.5 text-xs">{theme === "light" ? "Тёмная тема" : "Светлая тема"}</button>
-        <span title="Серия дней занятий" className="katoba-tag-pine rounded-full px-2.5 py-1 text-sm">Серия {streakOf(s.days)}</span>
+        {s.account && <span title="Серия дней занятий" className="katoba-tag-pine rounded-full px-2.5 py-1 text-sm">Серия {streakOf(s.days)}</span>}
         <button onClick={() => go(s.account ? 'profile' : 'auth')} className="katoba-btn-primary rounded-lg px-3 py-1.5 text-sm font-semibold">{s.account ? <span className="max-w-[6rem] truncate">{s.account.name}</span> : <><span className="sm:hidden">Вход</span><span className="hidden sm:inline">Вход / Регистрация</span></>}</button>
         {s.account && <button type="button" onClick={() => { try { localStorage.removeItem('katoba:auth:token'); } catch { /* storage disabled */ } patch({ account: null }); go('auth'); }} className="katoba-btn-secondary rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="Выйти из аккаунта">Выйти</button>}
         <Menu /></div></div></header>
