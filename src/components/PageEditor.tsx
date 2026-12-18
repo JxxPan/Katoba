@@ -160,13 +160,13 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         maxWidth = '100%';
         marginInline = '.5rem';
       } else if (window.innerWidth <= 1360) {
-        width = 'calc(100% - 560px)';
+        width = 'calc(100% - 360px)';
         maxWidth = 'none';
-        marginInline = '560px 1rem';
+        marginInline = '1rem 344px';
       } else {
-        width = 'min(calc(100% - 600px), 1120px)';
-        maxWidth = '1120px';
-        marginInline = '600px 1rem';
+        width = 'calc(100% - 404px)';
+        maxWidth = 'none';
+        marginInline = '1rem 388px';
       }
       main.style.setProperty('width', width, 'important');
       main.style.setProperty('max-width', maxWidth, 'important');
