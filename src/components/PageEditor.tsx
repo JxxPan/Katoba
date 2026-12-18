@@ -138,17 +138,20 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   useEffect(() => {
     const main = root();
     if (!editing || !main) return;
-    const previous = { width: main.style.width, maxWidth: main.style.maxWidth, marginInline: main.style.marginInline, boxSizing: main.style.boxSizing };
-    const width = device === 'phone' ? 'min(375px, 100%)' : device === 'tablet' ? 'min(768px, 100%)' : '100%';
-    main.style.width = width;
-    main.style.maxWidth = width;
-    main.style.marginInline = 'auto';
-    main.style.boxSizing = 'border-box';
+    const properties = ['width', 'max-width', 'margin-inline', 'box-sizing'] as const;
+    const previous = properties.map(property => ({
+      property, value: main.style.getPropertyValue(property), priority: main.style.getPropertyPriority(property),
+    }));
+    const width = device === 'phone' ? '375px' : device === 'tablet' ? '768px' : '100%';
+    main.style.setProperty('width', width, 'important');
+    main.style.setProperty('max-width', width, 'important');
+    main.style.setProperty('margin-inline', 'auto', 'important');
+    main.style.setProperty('box-sizing', 'border-box', 'important');
     return () => {
-      main.style.width = previous.width;
-      main.style.maxWidth = previous.maxWidth;
-      main.style.marginInline = previous.marginInline;
-      main.style.boxSizing = previous.boxSizing;
+      previous.forEach(({ property, value, priority }) => {
+        if (value) main.style.setProperty(property, value, priority);
+        else main.style.removeProperty(property);
+      });
     };
   }, [editing, device, root]);
   const savePatch = useCallback((key: string, patch: Partial<Override>) => {
