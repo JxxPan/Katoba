@@ -9,6 +9,9 @@ const CHANGES_KEY = 'katoba:admin:changes';
 const NOTES_KEY = 'katoba:admin:notes';
 const USERS_KEY = 'katoba:admin:users';
 const CACHE_KEY = 'katoba:admin:cloud-cache';
+const BACKUP_VERSION = 1;
+const backupKeys = [CHANGES_KEY, NOTES_KEY, USERS_KEY, CACHE_KEY] as const;
+
 const safeRead = <T,>(key: string, fallback: T): T => { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; } };
 const saveLocal = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* браузерное хранилище недоступно */ } };
 const files = Object.entries(import.meta.glob('/src/**/*.{ts,tsx,css,json,md}', { query: '?raw', import: 'default', eager: true }))
@@ -40,6 +43,44 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
   const [selectedChange, setSelectedChange] = useState<string | null>(null);
   const filteredFiles = useMemo(() => files.filter(f => f.path.toLowerCase().includes(query.toLowerCase())), [query]);
   const activeFile = files.find(f => f.path === selected);
+  const sourceContent = activeFile?.content ?? '';
+  const draftChanged = draft !== sourceContent;
+  const draftCount = changes.filter(c => c.status === 'draft').length;
+  const pendingNotes = notes.filter(n => !n.done).length;
+  const exportBackup = () => {
+    const fileDrafts: Record<string, string> = {};
+    try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key?.startsWith('katoba:file-draft:')) { const value = localStorage.getItem(key); if (value !== null) fileDrafts[key] = value; } } } catch { /* экспортируем доступные локальные данные */ }
+    fileDrafts[`katoba:file-draft:${selected}`] = draft;
+    const payload = { app: 'Katoba admin', version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: Object.fromEntries(backupKeys.map(key => [key, safeRead(key, key === CACHE_KEY ? {} : [])])), fileDrafts };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'katoba-admin-backup.json'; anchor.click();
+    URL.revokeObjectURL(url); setStatus('Резервная копия скачана.');
+  };
+  const importBackup = () => {
+    const input = document.createElement('input'); input.type = 'file'; input.accept = 'application/json';
+    input.onchange = () => {
+      const file = input.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (parsed?.app !== 'Katoba admin' || parsed?.version !== BACKUP_VERSION || !parsed.data || typeof parsed.data !== 'object') throw new Error('Формат резервной копии не поддерживается.');
+          for (const key of [CHANGES_KEY, NOTES_KEY, USERS_KEY]) if (key in parsed.data && !Array.isArray(parsed.data[key])) throw new Error('В копии повреждён список данных: ' + key);
+          if (CACHE_KEY in parsed.data && (!parsed.data[CACHE_KEY] || typeof parsed.data[CACHE_KEY] !== 'object' || Array.isArray(parsed.data[CACHE_KEY]))) throw new Error('В копии повреждён кэш.');
+          for (const key of backupKeys) if (key in parsed.data) saveLocal(key, parsed.data[key]);
+          if (parsed.fileDrafts && typeof parsed.fileDrafts === 'object' && !Array.isArray(parsed.fileDrafts)) {
+            for (const [key, value] of Object.entries(parsed.fileDrafts)) if (key.startsWith('katoba:file-draft:') && typeof value === 'string') saveLocal(key, value);
+          }
+          setChanges(safeRead(CHANGES_KEY, [])); setNotes(safeRead(NOTES_KEY, [])); setUsers(safeRead(USERS_KEY, []));
+          setStatus('Резервная копия восстановлена локально.');
+        } catch (e) { setStatus(e instanceof Error ? e.message : 'Не удалось восстановить резервную копию.'); }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
+  };
+
   const setChangesPersist = (next: Change[]) => { setChanges(next); saveLocal(CHANGES_KEY, next); };
   const setNotesPersist = (next: Note[]) => { setNotes(next); saveLocal(NOTES_KEY, next); };
   const setUsersPersist = (next: UserAccess[]) => { setUsers(next); saveLocal(USERS_KEY, next); };
@@ -70,11 +111,12 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
   };
   const addNote = () => { if (!noteText.trim()) return; setNotesPersist([{ id: crypto.randomUUID(), page: pageKey, text: noteText.trim(), tags: noteTags.split(',').map(t => t.trim()).filter(Boolean), done: false, updatedAt: new Date().toISOString() }, ...notes]); setNoteText(''); setNoteTags(''); setStatus('Заметка сохранена локально.'); };
   return <section className="space-y-4 rounded-2xl border bg-white p-4 text-slate-900">
-    <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto text-xl font-bold">Рабочая область администратора</h2>{(['files','users','changes','notes'] as const).map(t => <button key={t} className={buttonClass} onClick={() => setTab(t)}>{({files:'Файлы',users:'Пользователи',changes:'Изменения',notes:'Заметки'})[t]}</button>)}</div>
+    <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto text-xl font-bold">Рабочая область администратора</h2><button className={buttonClass} onClick={exportBackup}>Скачать резервную копию</button><button className={buttonClass} onClick={importBackup}>Восстановить копию</button>{(['files','users','changes','notes'] as const).map(t => <button key={t} className={buttonClass} onClick={() => setTab(t)}>{({files:'Файлы',users:'Пользователи',changes:'Изменения',notes:'Заметки'})[t]}</button>)}</div>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Файлов проекта</p><b className="text-lg">{files.length}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Черновиков</p><b className="text-lg">{draftCount}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Заметок в работе</p><b className="text-lg">{pendingNotes}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Локальных записей пользователей</p><b className="text-lg">{users.length}</b></div></div>
     <div className="grid gap-2 md:grid-cols-[1fr_auto]"><label className="text-xs text-slate-500">ADMIN_SECRET (сохраняется только в сессии)<input type="password" className={fieldClass} value={secret} onChange={e => { setSecret(e.target.value); try { sessionStorage.setItem('katoba:admin:secret', e.target.value); } catch { /* секрет только в состоянии */ } }} /></label><p className="self-end rounded-lg bg-slate-50 p-2 text-xs">{status}</p></div>
     {tab === 'files' && <div className="grid gap-3 md:grid-cols-[minmax(12rem,0.8fr)_minmax(0,2fr)]">
       <div className="space-y-2"><input className={fieldClass} value={query} onChange={e => setQuery(e.target.value)} placeholder="Поиск по пути файла"/><div className="max-h-[28rem] overflow-auto rounded-lg border">{filteredFiles.map(f => <button key={f.path} className={`block w-full border-b px-3 py-2 text-left text-xs hover:bg-slate-50 ${selected === f.path ? 'bg-rose-50 font-semibold' : ''}`} onClick={() => { setSelected(f.path); setDraft(safeRead(`katoba:file-draft:${f.path}`, f.content)); }}>{f.path}</button>)}</div></div>
-      <div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><b className="mr-auto text-sm">{selected}</b><button className={buttonClass} onClick={() => setDraft(activeFile?.content ?? '')}>Сбросить</button><button className={buttonClass} onClick={() => { void navigator.clipboard.writeText(draft).then(() => setStatus('Содержимое скопировано.')).catch(() => setStatus('Не удалось скопировать.')); }}>Копировать</button><button className={buttonClass} onClick={saveFileDraft}>Сохранить</button><button className={buttonClass} onClick={() => void loadCloudFile()}>Загрузить из облака</button><button className={buttonClass} onClick={() => void syncFile()}>Сохранить в облако</button></div><textarea className={`${fieldClass} min-h-[28rem] font-mono text-xs`} spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)}/><p className="text-xs text-slate-500">Строк: {draft.split('\n').length}. Редактор показывает исходники, собранные Vite из каталога src. Запись KV не делает коммит в Git.</p></div>
+      <div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><b className="mr-auto text-sm">{selected}</b><span className={draftChanged ? 'rounded-md bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800' : 'rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800'}>{draftChanged ? 'Есть отличия от исходника' : 'Исходник без изменений'}</span><button className={buttonClass} onClick={() => setDraft(activeFile?.content ?? '')}>Сбросить</button><button className={buttonClass} onClick={() => { void navigator.clipboard.writeText(draft).then(() => setStatus('Содержимое скопировано.')).catch(() => setStatus('Не удалось скопировать.')); }}>Копировать</button><button className={buttonClass} onClick={saveFileDraft}>Сохранить</button><button className={buttonClass} onClick={() => void loadCloudFile()}>Загрузить из облака</button><button className={buttonClass} onClick={() => void syncFile()}>Сохранить в облако</button></div><textarea className={`${fieldClass} min-h-[28rem] font-mono text-xs`} spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)}/><p className="text-xs text-slate-500">Строк: {draft.split('\n').length}. Редактор показывает исходники, собранные Vite из каталога src. Запись KV не делает коммит в Git.</p></div>
     </div>}
     {tab === 'users' && <div className="space-y-3"><div className="flex flex-wrap gap-2"><input className={fieldClass} placeholder="Поиск ID, имени или логина" onChange={e => setQuery(e.target.value)}/><select className={fieldClass} value={roleFilter} onChange={e => setRoleFilter(e.target.value as UserRole | 'все')}><option>все</option><option>ученик</option><option>редактор</option><option>администратор</option></select><button className={buttonClass} onClick={() => setUsersPersist([...users,{id:crypto.randomUUID(),name:'Новый пользователь',email:'',role:'ученик',builder:false,files:false}])}>Добавить локальную запись</button></div>
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">ID / Имя</th><th className="p-2">Логин/email</th><th className="p-2">Роль</th><th className="p-2">Конструктор</th><th className="p-2">Файлы</th></tr></thead><tbody>{users.filter(u => (roleFilter === 'все' || u.role === roleFilter) && `${u.id} ${u.name} ${u.email}`.toLowerCase().includes(query.toLowerCase())).map(u => <tr key={u.id} className="border-t"><td className="p-2">{u.id.slice(0,8)} · <input className="rounded border px-1" value={u.name} onChange={e => setUsersPersist(users.map(x => x.id === u.id ? {...x,name:e.target.value} : x))}/></td><td className="p-2">{u.email || '—'}</td><td className="p-2"><select className="rounded border p-1" value={u.role} onChange={e => setUsersPersist(users.map(x => x.id === u.id ? {...x,role:e.target.value as UserRole} : x))}><option>ученик</option><option>редактор</option><option>администратор</option></select></td><td className="p-2"><input type="checkbox" checked={u.builder} onChange={e => setUsersPersist(users.map(x => x.id === u.id ? {...x,builder:e.target.checked} : x))}/></td><td className="p-2"><input type="checkbox" checked={u.files} onChange={e => setUsersPersist(users.map(x => x.id === u.id ? {...x,files:e.target.checked} : x))}/></td></tr>)}</tbody></table><p className="text-xs text-amber-700">Это локальный список доступа, не привязан к действующим аккаунтам и не изменяет серверные роли.</p></div></div>}

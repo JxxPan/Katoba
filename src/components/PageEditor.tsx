@@ -359,6 +359,37 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     const next = future[0];
     setHistory(h => [...h, clone(data)]); setFuture(f => f.slice(1)); setData(clone(next));
   };
+  useEffect(() => {
+    if (!editing || preview) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target instanceof HTMLElement && target.isContentEditable;
+      if (typing) return;
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) redo(); else undo();
+        return;
+      }
+      if (mod && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); return; }
+      if (event.key === 'Escape') { setSelected(null); setProperties({}); return; }
+      if (!selected?.startsWith('element::')) return;
+      const elementId = selected.slice('element::'.length);
+      if (mod && event.key.toLowerCase() === 'd') { event.preventDefault(); duplicateAddedElement(elementId); return; }
+      if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); deleteAddedElement(elementId); return; }
+      if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+        event.preventDefault();
+        const step = event.shiftKey ? 10 : 1;
+        const x = Number(properties.x ?? 0) + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0);
+        const y = Number(properties.y ?? 0) + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0);
+        setProperties(p => ({ ...p, x, y }));
+        savePatch(selected, { x, y });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [editing, preview, selected, properties.x, properties.y, undo, redo, duplicateAddedElement, deleteAddedElement, savePatch]);
+
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
