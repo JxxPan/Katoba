@@ -218,8 +218,50 @@ function AdminDashboard({ c, setTab }: { c: ReturnType<typeof useContentApi>['c'
   </div>;
 }
 
+/* ---------- Проверка качества учебного контента ---------- */
+function AdminAudit({ setTab }: { setTab: (tab: string) => void }) {
+  const { c } = useContentApi();
+  const courseIds = new Set(c.courses.map(course => course.id));
+  const lessonIds = new Set(c.lessons.map(lesson => lesson.id));
+  const checks: { key: string; title: string; detail: string; count: number; tab: string; tone: 'error'|'warning' }[] = [
+    { key:'course-title', title:'Курсы без названия', detail:'Укажите русское название курса.', count:c.courses.filter(course => !course.title?.trim()).length, tab:'courses', tone:'error' },
+    { key:'course-id', title:'Повторяющиеся ID курсов', detail:'Идентификаторы должны быть уникальными.', count:c.courses.length - courseIds.size, tab:'courses', tone:'error' },
+    { key:'lesson-course', title:'Уроки с неизвестным курсом', detail:'Свяжите урок с существующим курсом.', count:c.lessons.filter(lesson => !courseIds.has(lesson.courseId)).length, tab:'lessons', tone:'error' },
+    { key:'lesson-title', title:'Уроки без названия', detail:'Добавьте название урока для отображения в каталоге.', count:c.lessons.filter(lesson => !lesson.title?.trim()).length, tab:'lessons', tone:'warning' },
+    { key:'lesson-number', title:'Повтор номера урока', detail:'В одном курсе и уровне номера уроков не должны повторяться.', count:(() => { const seen=new Set<string>(); let duplicates=0; c.lessons.forEach(lesson=>{const key=lesson.courseId+'|'+lesson.level+'|'+lesson.number;if(seen.has(key))duplicates++;else seen.add(key);});return duplicates; })(), tab:'lessons', tone:'warning' },
+    { key:'question-prompt', title:'Вопросы без текста', detail:'Заполните формулировку задания.', count:c.questions.filter(question => !question.prompt?.trim()).length, tab:'questions', tone:'error' },
+    { key:'question-options', title:'Вопросы с неполными вариантами', detail:'У каждого задания должны быть четыре непустых ответа.', count:c.questions.filter(question => !Array.isArray(question.options) || question.options.length !== 4 || question.options.some(option => !String(option ?? '').trim())).length, tab:'questions', tone:'error' },
+    { key:'question-correct', title:'Некорректный номер ответа', detail:'Выберите правильный ответ из четырёх вариантов.', count:c.questions.filter(question => !Number.isInteger(question.correct) || question.correct < 0 || question.correct > 3).length, tab:'questions', tone:'error' },
+    { key:'question-lesson', title:'Вопросы с удалённым уроком', detail:'Перепривяжите задание или оставьте его в общем банке.', count:c.questions.filter(question => !!question.lesson && !lessonIds.has(question.lesson)).length, tab:'questions', tone:'warning' },
+  ];
+  const total = checks.reduce((sum, check) => sum + check.count, 0);
+  const errors = checks.filter(check => check.count > 0 && check.tone === 'error').reduce((sum, check) => sum + check.count, 0);
+  const warnings = total - errors;
+  return <div className="space-y-4">
+    <section className="katoba-admin-panel">
+      <header><span className="katoba-admin-panel-icon">✓</span><h3>Сводка проверки</h3></header>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl bg-stone-50 p-4"><span className="text-xs text-stone-500">Всего замечаний</span><strong className="mt-1 block text-3xl font-extrabold">{total}</strong></div>
+        <div className="rounded-xl bg-rose-50 p-4"><span className="text-xs text-rose-700">Ошибки</span><strong className="mt-1 block text-3xl font-extrabold text-rose-700">{errors}</strong></div>
+        <div className="rounded-xl bg-amber-50 p-4"><span className="text-xs text-amber-700">Предупреждения</span><strong className="mt-1 block text-3xl font-extrabold text-amber-700">{warnings}</strong></div>
+      </div>
+      <p className="mt-3 text-xs text-stone-500">Проверка выполняется по текущему содержимому панели. Она ничего не меняет и не удаляет автоматически.</p>
+    </section>
+    <section className="katoba-admin-panel">
+      <header><span className="katoba-admin-panel-icon">▤</span><h3>Результаты по разделам</h3></header>
+      {total === 0 ? <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Отлично! Проверенные курсы, уроки и вопросы не содержат замечаний.</div> :
+        <div className="space-y-2">{checks.filter(check => check.count > 0).map(check => <div key={check.key} className="flex flex-wrap items-center gap-3 rounded-xl border border-stone-100 bg-white p-3">
+          <span className={check.tone === 'error' ? 'grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-700' : 'grid h-8 w-8 place-items-center rounded-lg bg-amber-50 text-amber-700'}>{check.tone === 'error' ? '!' : '△'}</span>
+          <div className="min-w-0 flex-1"><b className="block text-sm">{check.title}</b><span className="text-xs text-stone-500">{check.detail}</span></div>
+          <strong className="text-lg">{check.count}</strong>
+          <button type="button" onClick={() => setTab(check.tab)} className="rounded-lg border border-stone-200 px-3 py-2 text-xs font-semibold hover:bg-stone-50">Исправить →</button>
+        </div>)}</div>}
+    </section>
+  </div>;
+}
+
 /* ---------- Экран админ-панели ---------- */
-const A_TABS: [string, string][] = [['home', 'Главная'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['workspace', 'Визуальный редактор'], ['data', 'Резервные копии и защита']];
+const A_TABS: [string, string][] = [['home', 'Главная'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['workspace', 'Визуальный редактор'], ['audit', 'Проверка контента'], ['data', 'Резервные копии и защита']];
 export default function Admin() {
   const { go } = useApp(); const { c } = useContentApi(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('home');
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
@@ -227,11 +269,11 @@ export default function Admin() {
   if (!ok) return <AdminGate onOk={() => setOk(true)} />;
   return <div className="katoba-admin-shell katoba-admin-layout">
     <header className="katoba-admin-topbar"><button className="katoba-admin-brand" onClick={() => setTab('home')}><span className="katoba-admin-brand-mark">花</span><span><b>Katoba</b><small>Админ-панель</small></span></button><div className="katoba-admin-topbar-spacer"/><span className="katoba-admin-live"><i/>Содержимое доступно</span><button className="katoba-admin-theme-toggle" onClick={toggleTheme} aria-label="Переключить тему">{dark ? '☀' : '☾'}</button><button className="katoba-admin-topbar-action" onClick={() => go('home')}>Открыть сайт ↗</button></header>
-    <div className="katoba-admin-frame"><aside className="katoba-admin-sidebar"><div className="katoba-admin-sidebar-caption">УПРАВЛЕНИЕ</div>{A_TABS.map(([id, ru]) => <button key={id} onClick={() => setTab(id)} className={id === tab ? 'katoba-admin-nav-item active' : 'katoba-admin-nav-item'}><span>{({'home':'⌂','courses':'▤','lessons':'▷','questions':'?','prep':'✦','levels':'五','exam':'◷','workspace':'▧','data':'⚙'} as Record<string,string>)[id]}</span>{ru}</button>)}<div className="katoba-admin-sidebar-bottom"><button onClick={() => {setOpen(false);setOk(false);}}>⟵ Заблокировать панель</button></div></aside>
+    <div className="katoba-admin-frame"><aside className="katoba-admin-sidebar"><div className="katoba-admin-sidebar-caption">УПРАВЛЕНИЕ</div>{A_TABS.map(([id, ru]) => <button key={id} onClick={() => setTab(id)} className={id === tab ? 'katoba-admin-nav-item active' : 'katoba-admin-nav-item'}><span>{({'home':'⌂','courses':'▤','lessons':'▷','questions':'?','prep':'✦','levels':'五','exam':'◷','workspace':'▧','audit':'✓','data':'⚙'} as Record<string,string>)[id]}</span>{ru}</button>)}<div className="katoba-admin-sidebar-bottom"><button onClick={() => {setOpen(false);setOk(false);}}>⟵ Заблокировать панель</button></div></aside>
       <main className="katoba-admin-main"><div className="katoba-admin-page-heading"><div><span className="katoba-admin-eyebrow">KATOBA / ADMIN</span><h1>{A_TABS.find(([id]) => id === tab)?.[1] ?? 'Главная'}</h1></div><span className="katoba-admin-page-date">{new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</span></div>
         {tab === 'home' && <AdminDashboard c={c} setTab={setTab}/>}
         {tab === 'lessons' && <AdminLessons />}{tab === 'courses' && <AdminCourses />}{tab === 'questions' && <AdminQuestions />}{tab === 'prep' && <AdminPrep />}{tab === 'levels' && <AdminLevels />}{tab === 'exam' && <AdminExam />}
-        {tab === 'workspace' && <AdminWorkspace pageKey="admin" />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}
+        {tab === 'workspace' && <AdminWorkspace pageKey="admin" />}{tab === 'audit' && <AdminAudit setTab={setTab} />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}
       </main>
     </div>
   </div>;
