@@ -1,0 +1,133 @@
+/* Katoba Builder — refined visual polish, based on the warm editorial mockup. */
+:root {
+  --kb-panel-bg: #fffdf9;
+  --kb-panel-muted: #f5efe5;
+  --kb-panel-border: #e6dac9;
+  --kb-panel-shadow: 0 18px 42px rgba(45, 34, 24, .12), 0 3px 8px rgba(45, 34, 24, .05);
+  --kb-panel-radius: 15px;
+}
+.katoba-builder-active .katoba-builder-inspector,
+.katoba-builder-active [data-visual-editor] > section.fixed.left-4.top-4,
+.katoba-builder-active [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4,
+.katoba-builder-active .katoba-builder-only.fixed.bottom-4.left-4:not([data-visual-editor] > section) {
+  color: var(--kb-ink) !important;
+  background: var(--kb-panel-bg) !important;
+  border: 1px solid var(--kb-panel-border) !important;
+  box-shadow: var(--kb-panel-shadow) !important;
+  overflow: hidden;
+  backdrop-filter: blur(14px);
+}
+.katoba-builder-active .katoba-builder-inspector {
+  border-radius: var(--kb-panel-radius) var(--kb-panel-radius) 0 0 !important;
+}
+.katoba-builder-active [data-visual-editor] > section.fixed.left-4.top-4 {
+  border-radius: 0 !important;
+}
+.katoba-builder-active [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+  border-radius: 0 !important;
+}
+.katoba-builder-active .katoba-builder-only.fixed.bottom-4.left-4:not([data-visual-editor] > section) {
+  border-radius: 0 0 var(--kb-panel-radius) var(--kb-panel-radius) !important;
+}
+.katoba-builder-active .katoba-builder-inspector .katoba-builder-toolbar {
+  background: linear-gradient(115deg, #292722 0%, #3b342c 100%) !important;
+  border-bottom: 1px solid #55493b !important;
+  color: #fffaf1 !important;
+}
+.katoba-builder-active [data-visual-editor] > section.fixed.left-4.top-4 > header {
+  background: linear-gradient(115deg, #4e6851 0%, #3d5741 100%) !important;
+  color: #fffdf8 !important;
+}
+.katoba-builder-active .katoba-builder-devicebar {
+  background: var(--kb-panel-muted) !important;
+  border-bottom: 1px solid var(--kb-panel-border) !important;
+}
+.katoba-builder-active .katoba-builder-inspector-content,
+.katoba-builder-active [data-visual-editor] > section.fixed.left-4.top-4 > div,
+.katoba-builder-active [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4 {
+  scrollbar-width: thin;
+  scrollbar-color: #cbb99f transparent;
+}
+.katoba-builder-active .katoba-builder-inspector-content label {
+  display: block;
+  margin-bottom: .28rem;
+  color: #625446 !important;
+  font-size: .75rem !important;
+  font-weight: 700 !important;
+  letter-spacing: .015em;
+}
+.katoba-builder-active .katoba-builder-inspector-content input:not([type=checkbox]):not([type=color]),
+.katoba-builder-active .katoba-builder-inspector-content textarea,
+.katoba-builder-active .katoba-builder-inspector-content select {
+  border-color: #e4d8c8 !important;
+  border-radius: 10px !important;
+  background: #fff !important;
+  box-shadow: inset 0 1px 2px rgba(50, 35, 20, .025);
+}
+.katoba-builder-active .katoba-builder-inspector-content input:focus,
+.katoba-builder-active .katoba-builder-inspector-content textarea:focus,
+.katoba-builder-active .katoba-builder-inspector-content select:focus {
+  outline: 2px solid #b83a2d55 !important;
+  outline-offset: 1px;
+  border-color: #b83a2d !important;
+}
+.katoba-builder-active .katoba-builder-inspector-content button,
+.katoba-builder-active .katoba-builder-only button,
+.katoba-builder-active [data-visual-editor] button {
+  border-radius: 9px !important;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.katoba-builder-active .katoba-builder-inspector-content button:hover,
+.katoba-builder-active .katoba-builder-only button:hover,
+.katoba-builder-active [data-visual-editor] button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 9px rgba(45, 34, 24, .08);
+}
+.katoba-builder-active .katoba-builder-inspector-content button.bg-rose-600,
+.katoba-builder-active .katoba-builder-inspector-content button.bg-rose-500 {
+  background: #b83a2d !important;
+  color: #fff !important;
+  border-color: #a33126 !important;
+}
+.katoba-builder-active .katoba-builder-only button {
+  background: #f7f1e7 !important;
+  border-color: #e6dac9 !important;
+  color: #2d2923 !important;
+}
+.katoba-builder-active .katoba-builder-only button:hover {
+  background: #f8e6e0 !important;
+  border-color: #d7a59a !important;
+  color: #b83a2d !important;
+}
+.katoba-builder-active [data-visual-editor] > section.fixed.left-4.top-4 > header,
+.katoba-builder-active .katoba-builder-toolbar {
+  letter-spacing: -.015em;
+}
+.katoba-builder-active [data-katoba-added-element] [data-visual-editor] {
+  border: 1px solid #e6dac9 !important;
+  border-radius: 11px !important;
+  padding: 4px !important;
+  background: #fffdf9 !important;
+  box-shadow: 0 7px 20px rgba(45, 34, 24, .13) !important;
+}
+.katoba-builder-active [data-katoba-added-element] [data-visual-editor] button {
+  border-radius: 7px !important;
+}
+@media (min-width: 901px) {
+  .katoba-builder-active .katoba-builder-inspector-content { padding: 1rem !important; }
+  .katoba-builder-active .katoba-builder-only { padding: .8rem !important; }
+}
+@media (max-width: 900px) {
+  .katoba-builder-active .katoba-builder-inspector,
+  .katoba-builder-active [data-visual-editor] > section.fixed.left-4.top-4,
+  .katoba-builder-active [data-katoba-elements-layer] [data-visual-editor].fixed.bottom-4.left-4,
+  .katoba-builder-active .katoba-builder-only.fixed.bottom-4.left-4:not([data-visual-editor] > section) {
+    border-radius: 13px !important;
+    box-shadow: 0 12px 30px rgba(45, 34, 24, .16) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .katoba-builder-active .katoba-builder-inspector-content button,
+  .katoba-builder-active .katoba-builder-only button,
+  .katoba-builder-active [data-visual-editor] button { transition: none !important; }
+}

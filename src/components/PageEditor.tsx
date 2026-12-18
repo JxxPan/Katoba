@@ -1,3 +1,4 @@
+import '../styles/katoba-builder-polish.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EditorElements, { type AddedElement, type AddedElementType } from './EditorElements';
 import EditorElementTools from './EditorElementTools';
