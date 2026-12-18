@@ -135,9 +135,9 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     const main = root();
     if (!editing || !main) return;
     const previous = { width: main.style.width, maxWidth: main.style.maxWidth, marginInline: main.style.marginInline, boxSizing: main.style.boxSizing };
-    const width = device === 'phone' ? '375px' : device === 'tablet' ? '768px' : '100%';
+    const width = device === 'phone' ? 'min(375px, 100%)' : device === 'tablet' ? 'min(768px, 100%)' : '100%';
     main.style.width = width;
-    main.style.maxWidth = device === 'desktop' ? '100%' : width;
+    main.style.maxWidth = width;
     main.style.marginInline = 'auto';
     main.style.boxSizing = 'border-box';
     return () => {
