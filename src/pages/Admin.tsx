@@ -195,14 +195,44 @@ function AdminData({ onLock }: { onLock: () => void }) {
       <div className="mt-3"><Btn kind="ghost" onClick={onLock}>Заблокировать панель</Btn></div></Card></div>;
 }
 
+/* ---------- Обзор админ-панели ---------- */
+function AdminDashboard({ c, setTab }: { c: ReturnType<typeof useContentApi>['c']; setTab: (tab: string) => void }) {
+  const next = nextExam(new Date(), c.exam);
+  const days = Math.max(0, Math.ceil((next.getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000));
+  const prepGroups = Object.values(c.prep).reduce<number>((total, skill: any) => total + Object.values(skill).reduce((n: number, level: any) => n + (Array.isArray(level) ? level.length : 0), 0), 0);
+  const actions: [string, string, string][] = [['courses', '＋', 'Добавить курс'], ['lessons', '▶', 'Создать урок'], ['questions', '?', 'Добавить вопрос'], ['exam', '◷', 'Настроить JLPT']];
+  return <div className="katoba-admin-dashboard space-y-4">
+    <section className="katoba-admin-hero"><div className="katoba-admin-hero-copy"><span className="katoba-admin-eyebrow">おかえりなさい · ДОБРО ПОЖАЛОВАТЬ</span><h2>Панель управления Katoba</h2><p>Управляйте учебными курсами, содержимым и подготовкой к JLPT в одном месте.</p></div><div className="katoba-admin-hero-status"><span className="katoba-admin-status-dot"/>Контент загружен · {new Date().toLocaleDateString('ru-RU')}</div></section>
+    <div className="katoba-admin-stats grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="katoba-admin-stat"><span>Учебные курсы</span><strong>{c.courses.length}</strong><small>программ обучения</small><i className="katoba-admin-stat-mark">▤</i></div>
+      <div className="katoba-admin-stat"><span>Уроки</span><strong>{c.lessons.length}</strong><small>учебных материалов</small><i className="katoba-admin-stat-mark">▷</i></div>
+      <div className="katoba-admin-stat"><span>Банк вопросов</span><strong>{c.questions.length}</strong><small>заданий для практики</small><i className="katoba-admin-stat-mark">?</i></div>
+      <div className="katoba-admin-stat"><span>Материалы JLPT</span><strong>{prepGroups}</strong><small>групп подготовки</small><i className="katoba-admin-stat-mark">✦</i></div>
+    </div>
+    <div className="katoba-admin-dashboard-grid">
+      <section className="katoba-admin-panel"><header><span className="katoba-admin-panel-icon">▥</span><h3>Быстрые действия</h3></header><div className="katoba-admin-quick-actions">{actions.map(([tab, icon, label]) => <button key={tab} onClick={() => setTab(tab)} className="katoba-admin-quick-action"><span>{icon}</span><b>{label}</b></button>)}</div></section>
+      <section className="katoba-admin-panel"><header><span className="katoba-admin-panel-icon">◷</span><h3>Ближайший экзамен JLPT</h3></header><div className="katoba-admin-exam"><strong>{next.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</strong><span>Осталось дней: <b>{days}</b></span><button onClick={() => setTab('exam')}>Управлять датами →</button></div></section>
+    </div>
+    <section className="katoba-admin-panel"><header><span className="katoba-admin-panel-icon">五</span><h3>Уровни JLPT</h3><span className="katoba-admin-panel-hint">Переход к настройкам уровней</span></header><div className="katoba-admin-levels">{A_LV.map(([level]) => <button key={level} onClick={() => setTab('levels')}><span>{level}</span><small>{c.levels.find(l => l.id === level)?.ru ?? 'Уровень'}</small></button>)}</div></section>
+    <section className="katoba-admin-panel"><header><span className="katoba-admin-panel-icon">⚙</span><h3>Состояние содержимого</h3></header><div className="katoba-admin-system-rows"><div><span>Курсы</span><b>{c.courses.length} записей</b></div><div><span>Уроки</span><b>{c.lessons.length} записей</b></div><div><span>Вопросы</span><b>{c.questions.length} записей</b></div><div><span>Даты экзамена</span><b>{c.exam.auto ? 'Автоматический режим' : 'Ручное расписание'}</b></div></div><p className="katoba-admin-note">Статистика отражает данные контента Katoba. Метрики посещаемости и пользователей не отображаются, пока для них не подключён отдельный источник аналитики.</p></section>
+  </div>;
+}
+
 /* ---------- Экран админ-панели ---------- */
-const A_TABS: [string, string][] = [['lessons', 'Уроки'], ['courses', 'Курсы'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни'], ['exam', 'Экзамен'], ['workspace', 'Рабочая область'], ['data', 'Данные и защита']];
+const A_TABS: [string, string][] = [['home', 'Главная'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['workspace', 'Визуальный редактор'], ['data', 'Резервные копии и защита']];
 export default function Admin() {
-  const { go } = useApp(); const { c } = useContentApi(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('lessons');
+  const { go } = useApp(); const { c } = useContentApi(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('home');
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
+  const toggleTheme = () => { const next = !dark; setDark(next); document.documentElement.dataset.theme = next ? 'dark' : 'light'; };
   if (!ok) return <AdminGate onOk={() => setOk(true)} />;
-  return <div className="katoba-admin-shell space-y-5"><Card className="katoba-admin-header"><div className="katoba-admin-heading flex flex-wrap items-center gap-3"><div className="mr-auto"><span className="katoba-admin-eyebrow">KATOBA · CONTROL CENTER</span><h1 className="katoba-admin-title text-2xl font-bold">Админ-панель</h1><p className="katoba-admin-subtitle">Управление учебным контентом и настройками платформы</p></div><Btn kind="ghost" onClick={() => go('home')}>Открыть сайт</Btn><Btn kind="ghost" onClick={() => { setOpen(false); setOk(false); }}>Заблокировать</Btn></div>
-    <div className="katoba-admin-stats grid grid-cols-1 gap-3 sm:grid-cols-3"><div className="katoba-admin-stat"><span>Курсы</span><strong>{c.courses.length}</strong><small>учебных программ</small></div><div className="katoba-admin-stat"><span>Уроки</span><strong>{c.lessons.length}</strong><small>материалов обучения</small></div><div className="katoba-admin-stat"><span>Банк вопросов</span><strong>{c.questions.length}</strong><small>заданий для практики</small></div></div>
-    <div className="katoba-admin-tabs mt-4 flex flex-wrap gap-2">{A_TABS.map(([id, ru]) => <Chip key={id} on={id === tab} onClick={() => setTab(id)}>{ru}</Chip>)}</div></Card>
-    {tab === 'lessons' && <AdminLessons />}{tab === 'courses' && <AdminCourses />}{tab === 'questions' && <AdminQuestions />}{tab === 'prep' && <AdminPrep />}{tab === 'levels' && <AdminLevels />}{tab === 'exam' && <AdminExam />}
-    {tab === 'workspace' && <AdminWorkspace pageKey="admin" />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}</div>;
+  return <div className="katoba-admin-shell katoba-admin-layout">
+    <header className="katoba-admin-topbar"><button className="katoba-admin-brand" onClick={() => setTab('home')}><span className="katoba-admin-brand-mark">花</span><span><b>Katoba</b><small>Админ-панель</small></span></button><div className="katoba-admin-topbar-spacer"/><span className="katoba-admin-live"><i/>Содержимое доступно</span><button className="katoba-admin-theme-toggle" onClick={toggleTheme} aria-label="Переключить тему">{dark ? '☀' : '☾'}</button><button className="katoba-admin-topbar-action" onClick={() => go('home')}>Открыть сайт ↗</button></header>
+    <div className="katoba-admin-frame"><aside className="katoba-admin-sidebar"><div className="katoba-admin-sidebar-caption">УПРАВЛЕНИЕ</div>{A_TABS.map(([id, ru]) => <button key={id} onClick={() => setTab(id)} className={id === tab ? 'katoba-admin-nav-item active' : 'katoba-admin-nav-item'}><span>{({'home':'⌂','courses':'▤','lessons':'▷','questions':'?','prep':'✦','levels':'五','exam':'◷','workspace':'▧','data':'⚙'} as Record<string,string>)[id]}</span>{ru}</button>)}<div className="katoba-admin-sidebar-bottom"><button onClick={() => {setOpen(false);setOk(false);}}>⟵ Заблокировать панель</button></div></aside>
+      <main className="katoba-admin-main"><div className="katoba-admin-page-heading"><div><span className="katoba-admin-eyebrow">KATOBA / ADMIN</span><h1>{A_TABS.find(([id]) => id === tab)?.[1] ?? 'Главная'}</h1></div><span className="katoba-admin-page-date">{new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</span></div>
+        {tab === 'home' && <AdminDashboard c={c} setTab={setTab}/>}
+        {tab === 'lessons' && <AdminLessons />}{tab === 'courses' && <AdminCourses />}{tab === 'questions' && <AdminQuestions />}{tab === 'prep' && <AdminPrep />}{tab === 'levels' && <AdminLevels />}{tab === 'exam' && <AdminExam />}
+        {tab === 'workspace' && <AdminWorkspace pageKey="admin" />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}
+      </main>
+    </div>
+  </div>;
 }
