@@ -19,14 +19,17 @@ async function passwordHash(password: string, salt?: Uint8Array) {
 async function verifyPassword(password: string, stored: string) {
   const parts = stored.split('$');
   const scheme = parts[0], iterations = parts[1];
-  // Legacy accounts were saved without separators between the base64url salt and hash.
-  const salt = parts.length === 4 ? parts[2] : parts.length === 3 ? parts[2].slice(0, 22) : '';
-  const hash = parts.length === 4 ? parts[3] : parts.length === 3 ? parts[2].slice(22) : '';
-  if (scheme !== 'pbkdf2' || iterations !== '100000' || !salt || !hash) return false;
+  const combined = parts.length === 3 ? parts[2] : '';
+  const salt = parts.length === 4 ? parts[2] : combined.slice(0, 22);
+  const hash = parts.length === 4 ? parts[3] : combined.slice(22);
+  if (scheme !== 'pbkdf2' || iterations !== '100000' || salt.length !== 22 || hash.length !== 43) return false;
   const actual = await passwordHash(password, fromB64u(salt));
-  const a = fromB64u(actual.split('
+  const actualHash = actual.slice(actual.lastIndexOf('$') + 1);
+  const a = fromB64u(actualHash), b = fromB64u(hash);
   if (a.length !== b.length) return false;
-  let diff = 0; for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i]; return diff === 0;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
 }
 async function sign(payload: Record<string, unknown>, secret: string) {
   const head = b64u(enc.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
