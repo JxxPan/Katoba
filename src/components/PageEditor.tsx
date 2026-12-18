@@ -162,11 +162,11 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
       } else if (window.innerWidth <= 1360) {
         width = 'calc(100% - 560px)';
         maxWidth = 'none';
-        marginInline = '248px 288px';
+        marginInline = '560px 1rem';
       } else {
-        width = 'min(calc(100% - 680px), 1120px)';
+        width = 'min(calc(100% - 600px), 1120px)';
         maxWidth = '1120px';
-        marginInline = '300px 360px';
+        marginInline = '600px 1rem';
       }
       main.style.setProperty('width', width, 'important');
       main.style.setProperty('max-width', maxWidth, 'important');
