@@ -9,7 +9,8 @@ const fail = (message: string, status = 400) => json({ error: message }, status)
 const enc = new TextEncoder();
 const b64u = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 const fromB64u = (value: string) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
-const publicUser = (u: UserRow, env?: Env): UserPublic => ({ id: u.id, email: u.email, name: u.name, role: env?.ADMIN_EMAIL && u.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'администратор' : u.role });
+const roleRu = (role: string): string => ({ student: 'ученик', editor: 'редактор', admin: 'администратор' }[role] ?? role);
+const publicUser = (u: UserRow, env?: Env): UserPublic => ({ id: u.id, email: u.email, name: u.name, role: env?.ADMIN_EMAIL && u.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'администратор' : roleRu(u.role) });
 async function passwordHash(password: string, salt?: Uint8Array) {
   const s = salt ?? crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
@@ -159,8 +160,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
     const isOwner = actor.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase();
-    const isAdministrator = isOwner || actor.role === 'администратор';
-    const isEditor = isAdministrator || actor.role === 'редактор';
+    const actorRole = roleRu(actor.role);
+    const isAdministrator = isOwner || actorRole === 'администратор';
+    const isEditor = isAdministrator || actorRole === 'редактор';
     if ((action === 'admin-users-list' || action === 'admin-audit-list' || action === 'admin-user-role') && !isAdministrator) return fail('Для этого действия нужна роль администратора.', 403);
     if ((action === 'admin-content-load' || action === 'admin-content-publish') && !isEditor) return fail('Для публикации материалов нужна роль редактора или администратора.', 403);
     if (action === 'admin-user-role' && !isOwner) return fail('Назначать роли может только владелец Katoba.', 403);
@@ -182,7 +184,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
     }
     if (action === 'admin-users-list') {
       const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
-      return json({ users: rows.results ?? [], total: (rows.results ?? []).length });
+      const users = (rows.results ?? []).map((user: any) => ({ ...user, role: roleRu(String(user.role ?? 'ученик')) }));
+      return json({ users, total: users.length });
     }
     if (action === 'admin-audit-list') {
       const rows = await env.USERS_DB.prepare('SELECT id,actor_email,action,target_id,target_email,old_role,new_role,created_at FROM admin_audit_log ORDER BY created_at DESC LIMIT 300').bind().run();
@@ -196,7 +199,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() && role !== 'администратор') return fail('Нельзя снять роль владельца системы.', 403);
     const previous = await env.USERS_DB.prepare('SELECT role FROM users WHERE id = ?').bind(id).first<{role:string}>();
     await env.USERS_DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(role, id).run();
-    await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'user_role_changed',target.id,target.email,previous?.role ?? null,role).run();
+    await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'user_role_changed',target.id,target.email,previous ? roleRu(previous.role) : null,role).run();
     return json({ saved: true, userId: id, role });
   }
   if (action === 'session' || action === 'profile-get') {
