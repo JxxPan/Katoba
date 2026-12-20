@@ -87,19 +87,18 @@ export async function webhookPost({ request, env }: { request: Request; env: Env
   const userId = session.metadata?.userId || session.client_reference_id;
   const plan = session.metadata?.plan as Plan;
   if (typeof userId !== 'string' || !(plan in planDetails) || typeof session.id !== 'string' || typeof event.id !== 'string') return fail('Данные оплаченной сессии неполны.',400);
-  const seen = await env.USERS_DB.prepare('SELECT checkout_id FROM billing_events WHERE checkout_id = ? OR event_id = ?').bind(session.id,event.id).first<{checkout_id:string}>();
-  if (seen) return json({received:true,duplicate:true});
   const now = Math.floor(Date.now()/1000);
-  if (plan === 'lifetime') await env.USERS_DB.prepare('UPDATE users SET premium_until = NULL,premium_lifetime = 1 WHERE id = ?').bind(userId).run();
-  else {
-    const current = await env.USERS_DB.prepare('SELECT premium_until,premium_lifetime FROM users WHERE id = ?').bind(userId).first<{premium_until:number|null;premium_lifetime:number}>();
-    if (!current) return fail('Аккаунт для платежа не найден.',404);
-    if (Number(current.premium_lifetime ?? 0) !== 1) {
-      const base = Math.max(now,Number(current.premium_until ?? 0));
-      const until = base + planDetails[plan].days*86400;
-      await env.USERS_DB.prepare('UPDATE users SET premium_until = ?,premium_lifetime = 0 WHERE id = ?').bind(until,userId).run();
-    }
-  }
-  await env.USERS_DB.prepare('INSERT INTO billing_events (event_id,checkout_id,user_id,plan,paid_at) VALUES (?,?,?,?,?)').bind(event.id,session.id,userId,plan,now).run();
+  const ledgerInsert = env.USERS_DB.prepare('INSERT OR IGNORE INTO billing_events (event_id,checkout_id,user_id,plan,paid_at) VALUES (?,?,?,?,?)').bind(event.id,session.id,userId,plan,now);
+  // D1 batch runs transactionally. The entitlement update is conditional on the
+  // immediately preceding INSERT having inserted a new ledger row (changes() = 1).
+  // This prevents duplicate/replayed webhook deliveries from extending Premium twice.
+  const activate = plan === 'lifetime'
+    ? env.USERS_DB.prepare('UPDATE users SET premium_until = NULL,premium_lifetime = 1 WHERE id = ? AND changes() = 1').bind(userId)
+    : env.USERS_DB.prepare('UPDATE users SET premium_until = CASE WHEN premium_lifetime = 1 THEN premium_until ELSE MAX(?, COALESCE(premium_until,0)) + ? END, premium_lifetime = CASE WHEN premium_lifetime = 1 THEN 1 ELSE 0 END WHERE id = ? AND changes() = 1').bind(now,planDetails[plan].days*86400,userId);
+  const results = await env.USERS_DB.batch([ledgerInsert,activate]);
+  const inserted = Number((results[0] as any)?.meta?.changes ?? (results[0] as any)?.changes ?? 0);
+  if (inserted === 0) return json({received:true,duplicate:true});
+  const changed = Number((results[1] as any)?.meta?.changes ?? (results[1] as any)?.changes ?? 0);
+  if (changed === 0) return fail('Аккаунт для платежа не найден.',404);
   return json({received:true,activated:true});
 }
