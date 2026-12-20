@@ -2,14 +2,14 @@ interface D1Result<T = unknown> { results?: T[]; success: boolean }
 interface D1Stmt { bind(...values: unknown[]): D1Stmt; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<D1Result> }
 interface D1Database { prepare(sql: string): D1Stmt }
 interface Env { USERS_DB: D1Database; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string; ADMIN_EMAIL?: string }
-interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null }
+interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null; role?: string }
 type UserPublic = { id: string; email: string; name: string; role: 'admin' | 'student' }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 const fail = (message: string, status = 400) => json({ error: message }, status);
 const enc = new TextEncoder();
 const b64u = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 const fromB64u = (value: string) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
-const publicUser = (u: UserRow, env: Env): UserPublic => ({ id: u.id, email: u.email, name: u.name, role: env.ADMIN_EMAIL?.trim().toLowerCase() === u.email.toLowerCase() ? 'admin' : 'student' });
+const publicUser = (u: UserRow, env: Env): UserPublic => ({ id: u.id, email: u.email, name: u.name, role: (u.role === 'admin' || env.ADMIN_EMAIL?.trim().toLowerCase() === u.email.toLowerCase()) ? 'admin' : 'student' });
 async function passwordHash(password: string, salt?: Uint8Array) {
   const s = salt ?? crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
@@ -61,7 +61,7 @@ async function authUser(request: Request, env: Env): Promise<UserRow | null> {
   if (!header.startsWith('Bearer ')) return null;
   const claims = await verifyToken(header.slice(7), env.AUTH_SECRET);
   if (!claims) return null;
-  return env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(claims.sub).first<UserRow>();
+  return env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(claims.sub).first<UserRow>();
 }
 async function issue(user: UserRow, env: Env) {
   const now = Math.floor(Date.now() / 1000);
@@ -85,14 +85,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const profile = body.profile && typeof body.profile === 'object' && JSON.stringify(body.profile).length <= 500000 ? JSON.stringify(body.profile) : null;
     try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,password_hash,profile_json) VALUES (?,?,?,?,?)').bind(id,email,name,hashed,profile).run(); }
     catch { return fail('Аккаунт с таким email уже существует.', 409); }
-    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(id).first<UserRow>();
+    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(id).first<UserRow>();
     if (!user) return fail('Не удалось создать аккаунт.', 500);
     return json(await issue(user, env), 201);
   }
   if (action === 'login') {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
-    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE email = ?').bind(email).first<UserRow>();
+    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE email = ?').bind(email).first<UserRow>();
     if (!user?.password_hash || !(await verifyPassword(password, user.password_hash))) return fail('Неверный email или пароль.', 401);
     return json(await issue(user, env));
   }
@@ -137,18 +137,18 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const claims: any = await response.json();
     if (claims.aud !== env.GOOGLE_CLIENT_ID || !['accounts.google.com','https://accounts.google.com'].includes(claims.iss) || claims.email_verified !== 'true' || !claims.sub || !claims.email) return fail('Токен Google не прошёл проверку.', 401);
     const email = String(claims.email).toLowerCase(); const name = String(claims.name || claims.email).slice(0,80);
-    let user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE google_sub = ?').bind(String(claims.sub)).first<UserRow>();
+    let user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE google_sub = ?').bind(String(claims.sub)).first<UserRow>();
     let created = false;
     if (!user) {
-      const byEmail = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE email = ?').bind(email).first<UserRow>();
+      const byEmail = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE email = ?').bind(email).first<UserRow>();
       if (byEmail) {
         await env.USERS_DB.prepare('UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL').bind(String(claims.sub),byEmail.id).run();
-        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(byEmail.id).first<UserRow>();
+        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(byEmail.id).first<UserRow>();
       } else {
         const id = crypto.randomUUID(); const profile = body.profile && typeof body.profile === 'object' && JSON.stringify(body.profile).length <= 500000 ? JSON.stringify(body.profile) : null;
         try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,google_sub,profile_json) VALUES (?,?,?,?,?)').bind(id,email,name,String(claims.sub),profile).run(); created = true; }
         catch { return fail('Аккаунт с таким email уже существует. Войдите по email и паролю.',409); }
-        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(id).first<UserRow>();
+        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(id).first<UserRow>();
       }
     }
     if (!user) return fail('Не удалось войти через Google.',500);
