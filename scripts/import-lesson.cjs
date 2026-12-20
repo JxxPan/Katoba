@@ -9,7 +9,7 @@ const KEYS = ['курс', 'уровень', 'номер', 'название_яп
 const keyOf = l => { const m = l.match(/^([\p{L}_ ]+):\s?(.*)$/u); return m && KEYS.includes(m[1].trim()) ? [m[1].trim(), m[2]] : null; };
 const kv = ls => { const o = {}; let k = null; for (const l of ls) { if (!l.trim()) continue; const p = keyOf(l); if (p) { k = p[0]; o[k] = p[1] ? [p[1]] : []; } else if (k) o[k].push(l); } return o; };
 const one = (o, k) => (o[k] || []).join(' ').trim(); const list = (o, k) => (o[k] || []).filter(x => x.startsWith('- ')).map(x => x.slice(2).trim());
-const rows = (ls, n, what) => ls.filter(l => l.includes(' | ')).map(l => l.split(' | ').map(x => x.trim())).filter((r, i) => i > 0 || !/^(слово|иероглиф|говорящий|японский) \|?/.test(r[0]) ).map(r => { if (r.length !== n) W(`${what}: ожидалось ${n} столбца, найдено ${r.length}: ${r[0]}`); return r; });
+const rows = (ls, n, what) => ls.filter(l => l.includes(' | ')).map(l => l.split(' | ').map(x => x.trim())).filter(r => { const first = (r[0] || '').toLocaleLowerCase('ru'); const normalized = r.map(x => x.toLocaleLowerCase('ru')); const isHeader = /^(слово|иероглиф|говорящий|японский|чтение|ромадзи|перевод|значение|пример|кандзи)$/.test(first) || normalized.every(x => /^:?-{2,}:?$/.test(x)); return !isHeader; }).map(r => { if (r.length !== n) W(`${what}: ожидалось ${n} столбца, найдено ${r.length}: ${r[0]}`); return r; });
 // блоки
 const blocks = []; let cur = null;
 for (const l of lines) { if (/^#{1,2} /.test(l)) { cur = { head: l.replace(/^#+ /, ''), body: [] }; blocks.push(cur); } else if (cur) cur.body.push(l); }
