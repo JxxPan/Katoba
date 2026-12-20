@@ -90,6 +90,75 @@ listening:{file:'',transcript:'Сценарий: рассказ о подарк�
     passages:[{title:'Поездка в Токио',jp:'先週、友達と東京へ行きました。大阪から新幹線で行きました。東京で二日休みました。日曜日に家へ帰りました。',reading:'せんしゅう、ともだちと とうきょうへ いきました。おおさかから しんかんせんで いきました。とうきょうで ふつか やすみました。にちようびに いえへ かえりました。',ru:'На прошлой неделе я ездил в Токио с другом. Из Осаки мы поехали на синкансэне. В Токио отдыхали два дня. В воскресенье вернулись домой.'}],
     listening:{file:'',transcript:'Авторский сценарий аудирования: собеседники выясняют, на каком транспорте учащийся едет в школу, один ли он едет и откуда/куда следует. Аудиозапись ещё не приложена.'}
   }
+
+  8: {
+    words: [
+      {jp:'大きい',kana:'おおきい',romaji:'ookii',ru:'большой (い-прилагательное)'},
+      {jp:'小さい',kana:'ちいさい',romaji:'chiisai',ru:'маленький'},
+      {jp:'新しい',kana:'あたらしい',romaji:'atarashii',ru:'новый'},
+      {jp:'古い',kana:'ふるい',romaji:'furui',ru:'старый (о вещах)'},
+      {jp:'いい／よい',kana:'いい／よい',romaji:'ii / yoi',ru:'хороший'},
+      {jp:'悪い',kana:'わるい',romaji:'warui',ru:'плохой'},
+      {jp:'暑い',kana:'あつい',romaji:'atsui',ru:'жаркий (о погоде)'},
+      {jp:'寒い',kana:'さむい',romaji:'samui',ru:'холодный (о погоде)'},
+      {jp:'熱い',kana:'あつい',romaji:'atsui',ru:'горячий (о предметах/напитках)'},
+      {jp:'冷たい',kana:'つめたい',romaji:'tsumetai',ru:'холодный на ощупь; холодный напиток'},
+      {jp:'難しい',kana:'むずかしい',romaji:'muzukashii',ru:'трудный'},
+      {jp:'易しい',kana:'やさしい',romaji:'yasashii',ru:'лёгкий, простой'},
+      {jp:'高い',kana:'たかい',romaji:'takai',ru:'высокий; дорогой'},
+      {jp:'安い',kana:'やすい',romaji:'yasui',ru:'дешёвый'},
+      {jp:'低い',kana:'ひくい',romaji:'hikui',ru:'низкий'},
+      {jp:'おもしろい',kana:'おもしろい',romaji:'omoshiroi',ru:'интересный'},
+      {jp:'忙しい',kana:'いそがしい',romaji:'isogashii',ru:'занятый'},
+      {jp:'楽しい',kana:'たのしい',romaji:'tanoshii',ru:'весёлый; приятный'},
+      {jp:'静か',kana:'しずか',romaji:'shizuka',ru:'тихий, спокойный (な-прилагательное)'},
+      {jp:'きれい',kana:'きれい',romaji:'kirei',ru:'красивый; чистый (な-прилагательное)'},
+      {jp:'元気',kana:'げんき',romaji:'genki',ru:'здоровый; бодрый (な-прилагательное)'},
+      {jp:'有名',kana:'ゆうめい',romaji:'yuumei',ru:'известный (な-прилагательное)'},
+      {jp:'親切',kana:'しんせつ',romaji:'shinsetsu',ru:'добрый, отзывчивый (な-прилагательное)'},
+      {jp:'便利',kana:'べんり',romaji:'benri',ru:'удобный (な-прилагательное)'},
+      {jp:'町',kana:'まち',romaji:'machi',ru:'город; район'},
+      {jp:'食べ物',kana:'たべもの',romaji:'tabemono',ru:'еда'},
+      {jp:'飲み物',kana:'のみもの',romaji:'nomimono',ru:'напиток'},
+      {jp:'生活',kana:'せいかつ',romaji:'seikatsu',ru:'жизнь; быт'}
+    ]
+  },
+  9: {
+    words: [
+      {jp:'好き',kana:'すき',romaji:'suki',ru:'нравиться; любимый (な-прилагательное)'},
+      {jp:'嫌い',kana:'きらい',romaji:'kirai',ru:'не нравиться; нелюбимый (な-прилагательное)'},
+      {jp:'上手',kana:'じょうず',romaji:'jouzu',ru:'умелый; хорошо умеющий (な-прилагательное)'},
+      {jp:'下手',kana:'へた',romaji:'heta',ru:'неумелый; плохо умеющий (な-прилагательное)'},
+      {jp:'分かります',kana:'わかります',romaji:'wakarimasu',ru:'понимать'},
+      {jp:'あります',kana:'あります',romaji:'arimasu',ru:'иметься; быть (о неживом)'},
+      {jp:'飲みます',kana:'のみます',romaji:'nomimasu',ru:'пить'},
+      {jp:'食べます',kana:'たべます',romaji:'tabemasu',ru:'есть'},
+      {jp:'聞きます',kana:'ききます',romaji:'kikimasu',ru:'слушать; спрашивать'},
+      {jp:'読みます',kana:'よみます',romaji:'yomimasu',ru:'читать'},
+      {jp:'書きます',kana:'かきます',romaji:'kakimasu',ru:'писать'},
+      {jp:'買います',kana:'かいます',romaji:'kaimasu',ru:'покупать'},
+      {jp:'料理',kana:'りょうり',romaji:'ryouri',ru:'кухня; приготовление еды; блюдо'},
+      {jp:'スポーツ',kana:'スポーツ',romaji:'supootsu',ru:'спорт'},
+      {jp:'サッカー',kana:'サッカー',romaji:'sakkaa',ru:'футбол'},
+      {jp:'野球',kana:'やきゅう',romaji:'yakyuu',ru:'бейсбол'},
+      {jp:'音楽',kana:'おんがく',romaji:'ongaku',ru:'музыка'},
+      {jp:'歌',kana:'うた',romaji:'uta',ru:'песня'},
+      {jp:'映画',kana:'えいが',romaji:'eiga',ru:'фильм'},
+      {jp:'旅行',kana:'りょこう',romaji:'ryokou',ru:'путешествие'},
+      {jp:'買い物',kana:'かいもの',romaji:'kaimono',ru:'покупки; шопинг'},
+      {jp:'お酒',kana:'おさけ',romaji:'osake',ru:'алкоголь; сакэ'},
+      {jp:'お茶',kana:'おちゃ',romaji:'ocha',ru:'чай'},
+      {jp:'紅茶',kana:'こうちゃ',romaji:'koucha',ru:'чёрный чай'},
+      {jp:'コーヒー',kana:'コーヒー',romaji:'koohii',ru:'кофе'},
+      {jp:'肉',kana:'にく',romaji:'niku',ru:'мясо'},
+      {jp:'魚',kana:'さかな',romaji:'sakana',ru:'рыба'},
+      {jp:'野菜',kana:'やさい',romaji:'yasai',ru:'овощи'},
+      {jp:'果物',kana:'くだもの',romaji:'kudamono',ru:'фрукты'},
+      {jp:'忙しい',kana:'いそがしい',romaji:'isogashii',ru:'занятый'},
+      {jp:'時間',kana:'じかん',romaji:'jikan',ru:'время; промежуток времени'},
+      {jp:'一緒に',kana:'いっしょに',romaji:'issho ni',ru:'вместе'}
+    ]
+  }
 };
 for (const [lessonNumber, content] of Object.entries(authoredContent)) {
   const target = lessons.find((lesson) => lesson.number === Number(lessonNumber));
