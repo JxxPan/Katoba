@@ -4,6 +4,7 @@ type Change = { id: string; createdAt: string; author: string; section: string; 
 type Note = { id: string; page: string; text: string; tags: string[]; done: boolean; updatedAt: string };
 type UserRole = 'ученик' | 'редактор' | 'администратор';
 type UserAccess = { id: string; name: string; email: string; role: UserRole; created_at?: string };
+type AuditEntry = { id: string; actor_email: string; action: string; target_id: string; target_email: string; old_role: string | null; new_role: string | null; created_at: string };
 type FileEntry = { path: string; content: string };
 const CHANGES_KEY = 'katoba:admin:changes';
 const NOTES_KEY = 'katoba:admin:notes';
@@ -27,7 +28,7 @@ async function cloudRequest(secret: string, action: 'read' | 'write', key: strin
 }
 
 export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
-  const [tab, setTab] = useState<'files' | 'users' | 'changes' | 'notes'>('files');
+  const [tab, setTab] = useState<'files' | 'users' | 'changes' | 'notes' | 'audit'>('files');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(files[0]?.path ?? '');
   const [draft, setDraft] = useState(files[0]?.content ?? '');
@@ -39,6 +40,9 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
   const [roleFilter, setRoleFilter] = useState<UserRole | 'все'>('все');
   const [usersStatus, setUsersStatus] = useState('Откройте вкладку, чтобы загрузить список аккаунтов с сервера.');
   const [usersLoading, setUsersLoading] = useState(false);
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+  const [auditStatus, setAuditStatus] = useState('Откройте вкладку для просмотра истории действий.');
+  const [auditLoading, setAuditLoading] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [noteTags, setNoteTags] = useState('');
   const [noteFilter, setNoteFilter] = useState('');
@@ -96,6 +100,19 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
     } catch (e) { setUsersStatus(e instanceof Error ? e.message : 'Не удалось загрузить пользователей.'); setUsers([]); }
     finally { setUsersLoading(false); }
   };
+  const loadAudit = async () => {
+    let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
+    if (!token) { setAuditStatus('Требуется активная сессия администратора.'); setAuditEntries([]); return; }
+    setAuditLoading(true); setAuditStatus('Загружаем журнал действий…');
+    try {
+      const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'admin-audit-list' }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || `Ошибка сервера: ${response.status}`);
+      setAuditEntries(Array.isArray(result.entries) ? result.entries : []);
+      setAuditStatus(`Записей в журнале: ${Array.isArray(result.entries) ? result.entries.length : 0} (последние 300).`);
+    } catch (e) { setAuditStatus(e instanceof Error ? e.message : 'Не удалось получить журнал.'); setAuditEntries([]); }
+    finally { setAuditLoading(false); }
+  };
   const changeUserRole = async (userId: string, role: UserRole) => {
     let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
     if (!token) { setUsersStatus('Войдите под администраторским аккаунтом.'); return; }
@@ -136,7 +153,7 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
   };
   const addNote = () => { if (!noteText.trim()) return; setNotesPersist([{ id: crypto.randomUUID(), page: pageKey, text: noteText.trim(), tags: noteTags.split(',').map(t => t.trim()).filter(Boolean), done: false, updatedAt: new Date().toISOString() }, ...notes]); setNoteText(''); setNoteTags(''); setStatus('Заметка сохранена локально.'); };
   return <section className="space-y-4 rounded-2xl border bg-white p-4 text-slate-900">
-    <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto text-xl font-bold">Рабочая область администратора</h2><button className={buttonClass} onClick={exportBackup}>Скачать резервную копию</button><button className={buttonClass} onClick={importBackup}>Восстановить копию</button>{(['files','users','changes','notes'] as const).map(t => <button key={t} className={buttonClass} onClick={() => { setTab(t); if (t === 'users') void loadUsers(); }}>{({files:'Файлы',users:'Пользователи',changes:'Изменения',notes:'Заметки'})[t]}</button>)}</div>
+    <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto text-xl font-bold">Рабочая область администратора</h2><button className={buttonClass} onClick={exportBackup}>Скачать резервную копию</button><button className={buttonClass} onClick={importBackup}>Восстановить копию</button>{(['files','users','changes','notes','audit'] as const).map(t => <button key={t} className={buttonClass} onClick={() => { setTab(t); if (t === 'users') void loadUsers(); if (t === 'audit') void loadAudit(); }}>{({files:'Файлы',users:'Пользователи',changes:'Изменения',notes:'Заметки',audit:'Журнал действий'})[t]}</button>)}</div>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Файлов проекта</p><b className="text-lg">{files.length}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Черновиков</p><b className="text-lg">{draftCount}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Заметок в работе</p><b className="text-lg">{pendingNotes}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Аккаунтов из D1</p><b className="text-lg">{users.length}</b></div></div>
     <div className="grid gap-2 md:grid-cols-[1fr_auto]"><label className="text-xs text-slate-500">ADMIN_SECRET (сохраняется только в сессии)<input type="password" className={fieldClass} value={secret} onChange={e => { setSecret(e.target.value); try { sessionStorage.setItem('katoba:admin:secret', e.target.value); } catch { /* секрет только в состоянии */ } }} /></label><p className="self-end rounded-lg bg-slate-50 p-2 text-xs">{status}</p></div>
     {tab === 'files' && <div className="grid gap-3 md:grid-cols-[minmax(12rem,0.8fr)_minmax(0,2fr)]">
@@ -149,6 +166,11 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Аккаунт</th><th className="p-2">Email</th><th className="p-2">Роль</th><th className="p-2">Создан</th></tr></thead><tbody>{users.filter(u => (roleFilter === 'все' || u.role === roleFilter) && `${u.id} ${u.name} ${u.email}`.toLowerCase().includes(query.toLowerCase())).map(u => <tr key={u.id} className="border-t"><td className="p-2"><b>{u.name}</b><span className="block text-xs text-slate-500">{u.id}</span></td><td className="p-2">{u.email}</td><td className="p-2"><select className="rounded border p-1" value={u.role} onChange={e => void changeUserRole(u.id, e.target.value as UserRole)}><option value="ученик">Ученик</option><option value="редактор">Редактор</option><option value="администратор">Администратор</option></select></td><td className="p-2">{u.created_at ? new Date(u.created_at).toLocaleDateString('ru-RU') : '—'}</td></tr>)}</tbody></table>{!usersLoading && users.length === 0 && <p className="p-4 text-sm text-slate-500">Список пуст или нет прав доступа.</p>}</div>
     </div>}
     {tab === 'changes' && <div className="space-y-2"><div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={() => void publishChanges(changes.filter(c => c.status === 'draft').map(c => c.id))}>Загрузить все черновики в облако</button><button className={buttonClass} onClick={() => selectedChange && void publishChanges([selectedChange])}>Опубликовать выбранное</button></div>{changes.map(c => <article key={c.id} className="rounded-lg border p-3"><div className="flex flex-wrap gap-2"><button className="font-semibold" onClick={() => setSelectedChange(c.id)}>{c.description}</button><span className="ml-auto text-xs">{c.status === 'draft' ? 'Не выложено в облако' : 'Выложено в облако'}</span></div><p className="text-xs text-slate-500">{new Date(c.createdAt).toLocaleString('ru-RU')} · {c.author} · {c.section}</p>{selectedChange === c.id && <><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs">{c.snapshot}</pre><button className={buttonClass} onClick={() => { if (c.section === 'Файлы') { setSelected(c.description.replace('Черновик ','')); setDraft(c.snapshot); setTab('files'); } setStatus('Снимок показан в редакторе; откат применяется после сохранения файла.'); }}>Восстановить снимок</button></>}</article>)}</div>}
+    {tab === 'audit' && <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto font-semibold">История административных действий</h3><button className={buttonClass} onClick={() => void loadAudit()} disabled={auditLoading}>{auditLoading ? 'Загрузка…' : 'Обновить журнал'}</button></div>
+      <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{auditStatus}</p>
+      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Дата</th><th className="p-2">Администратор</th><th className="p-2">Действие</th><th className="p-2">Аккаунт</th><th className="p-2">Изменение роли</th></tr></thead><tbody>{auditEntries.map(entry => <tr key={entry.id} className="border-t"><td className="p-2 whitespace-nowrap">{new Date(entry.created_at).toLocaleString('ru-RU')}</td><td className="p-2">{entry.actor_email}</td><td className="p-2">{entry.action === 'user_role_changed' ? 'Изменена роль' : entry.action}</td><td className="p-2">{entry.target_email}<span className="block text-xs text-slate-500">{entry.target_id}</span></td><td className="p-2">{entry.old_role ?? '—'} → {entry.new_role ?? '—'}</td></tr>)}</tbody></table>{!auditLoading && auditEntries.length === 0 && <p className="p-4 text-sm text-slate-500">Журнал пока пуст.</p>}</div>
+    </div>}
     {tab === 'notes' && <div className="space-y-3"><p className="text-sm">Привязка заметок к текущей странице: {pageKey}. Заметки не отображаются в режиме ученика, так как этот блок доступен из рабочей области.</p><input className={fieldClass} value={noteText} onChange={e => setNoteText(e.target.value)} placeholder="Текст личной заметки"/><input className={fieldClass} value={noteTags} onChange={e => setNoteTags(e.target.value)} placeholder="Теги через запятую"/><button className={buttonClass} onClick={addNote}>Добавить заметку</button><input className={fieldClass} value={noteFilter} onChange={e => setNoteFilter(e.target.value)} placeholder="Фильтр по тексту или тегу"/>{notes.filter(n => n.page.includes(pageKey) && `${n.text} ${n.tags.join(' ')}`.toLowerCase().includes(noteFilter.toLowerCase())).map(n => <article key={n.id} className="flex gap-2 rounded-lg border p-3"><input type="checkbox" checked={n.done} onChange={e => setNotesPersist(notes.map(x => x.id === n.id ? {...x,done:e.target.checked,updatedAt:new Date().toISOString()} : x))}/><div><p className={n.done ? 'line-through text-slate-400' : ''}>{n.text}</p><p className="text-xs text-slate-500">{n.tags.join(' · ') || 'Без тегов'} · {new Date(n.updatedAt).toLocaleString('ru-RU')}</p></div></article>)}</div>}
   </section>;
 }
