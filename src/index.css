@@ -6,5 +6,3 @@ select{padding-right:2rem;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 input[type=date]::-webkit-date-and-time-value{text-align:left}
 input:focus,select:focus{outline:2px solid #fb7185;outline-offset:1px}
 rt{font-size:.5em;color:#64748b;font-weight:400}
-@import "./styles/katoba-builder-polish-v2.css";
-@import "./styles/admin-unified-polish.css";
