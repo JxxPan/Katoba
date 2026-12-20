@@ -37,7 +37,22 @@ export async function onRequest({request,env}:{request:Request;env:Env}):Promise
   const owner = await admin(request,env); if (!owner) return json({error:'Доступ запрещён. Для публикации требуется администратор.'},401);
   let body:any; try { body=await request.json(); } catch { return json({error:'Некорректный JSON.'},400); }
   if (!body?.content || typeof body.content !== 'object' || !Array.isArray(body.content.courses) || !Array.isArray(body.content.lessons) || !Array.isArray(body.content.questions)) return json({error:'Структура содержимого не прошла проверку.'},400);
-  const serialized=JSON.stringify(body.content); if (serialized.length>1_000_000) return json({error:'Размер содержимого превышает 1 МБ.'},413);
+  const data=body.content; const issues:string[]=[]; const levels=['N5','N4','N3','N2','N1'];
+  const unique=(values:string[])=>new Set(values).size===values.length;
+  const courseIds=data.courses.map((x:any)=>String(x?.id??''));
+  const lessonIds=data.lessons.map((x:any)=>String(x?.id??''));
+  if(courseIds.some((id:string)=>!id.trim())||!unique(courseIds))issues.push('ID курсов должны быть непустыми и уникальными.');
+  if(data.courses.some((x:any)=>!String(x?.title??'').trim()))issues.push('У каждого курса должно быть название.');
+  if(data.courses.some((x:any)=>!Array.isArray(x?.levels)||!x.levels.length||x.levels.some((lv:any)=>!levels.includes(lv?.level)||(lv.lessons!==null&&(!Number.isInteger(lv.lessons)||lv.lessons<1)))||!unique((x.levels||[]).map((lv:any)=>String(lv?.level)))))issues.push('Проверьте уровни курса и число уроков.');
+  if(lessonIds.some((id:string)=>!id.trim())||!unique(lessonIds))issues.push('ID уроков должны быть непустыми и уникальными.');
+  if(data.lessons.some((x:any)=>!courseIds.includes(String(x?.courseId))||!levels.includes(x?.level)||!Number.isInteger(x?.number)||x.number<1))issues.push('Уроки должны ссылаться на существующий курс, уровень JLPT и положительный номер.');
+  if(data.questions.some((x:any)=>!String(x?.id??'').trim())||!unique(data.questions.map((x:any)=>String(x?.id??''))))issues.push('ID вопросов должны быть непустыми и уникальными.');
+  if(data.questions.some((x:any)=>!levels.includes(x?.level)||!String(x?.prompt??'').trim()||!Array.isArray(x?.options)||x.options.length!==4||x.options.some((option:any)=>!String(option??'').trim())||!Number.isInteger(x?.correct)||x.correct<0||x.correct>3||(x.lesson&&!lessonIds.includes(String(x.lesson)))))issues.push('Вопросы должны иметь уровень, текст, четыре ответа, правильный индекс и корректную связь с уроком.');
+  const dates=Array.isArray(data.exam?.dates)?data.exam.dates:[];
+  if(dates.some((date:any)=>{if(typeof date!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return true;const [y,m,d]=date.split('-').map(Number);const parsed=new Date(y,m-1,d);return parsed.getFullYear()!==y||parsed.getMonth()!==m-1||parsed.getDate()!==d;}))issues.push('Даты экзамена должны быть корректными календарными датами в формате ГГГГ-ММ-ДД.');
+  if(!unique(dates.map((date:any)=>String(date).trim())))issues.push('В расписании экзамена обнаружены повторяющиеся даты.');
+  if(issues.length)return json({error:'Публикация отменена: данные не прошли серверную проверку.',issues},400);
+  const serialized=JSON.stringify(data); if (serialized.length>1_000_000) return json({error:'Размер содержимого превышает 1 МБ.'},413);
   const updatedAt=new Date().toISOString();
   await env.ADMIN_KV.put('katoba:admin:content',JSON.stringify({content:body.content,updatedAt,updatedBy:owner.email}));
   let entries:any[]=[]; try { entries=JSON.parse(await env.ADMIN_KV.get('katoba:admin:audit') || '[]'); } catch {}
