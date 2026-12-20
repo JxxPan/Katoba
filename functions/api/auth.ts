@@ -154,7 +154,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!user) return fail('Не удалось войти через Google.',500);
     return json({ ...(await issue(user, env)), created });
   }
-  if (action === 'admin-users-list' || action === 'admin-user-role') {
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
     if (!actor || actor.email.toLowerCase() !== env.ADMIN_EMAIL.toLowerCase()) return fail('Недостаточно прав для управления пользователями.', 403);
@@ -162,13 +162,19 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
       return json({ users: rows.results ?? [], total: (rows.results ?? []).length });
     }
+    if (action === 'admin-audit-list') {
+      const rows = await env.USERS_DB.prepare('SELECT id,actor_email,action,target_id,target_email,old_role,new_role,created_at FROM admin_audit_log ORDER BY created_at DESC LIMIT 300').bind().run();
+      return json({ entries: rows.results ?? [], total: (rows.results ?? []).length });
+    }
     const id = typeof body.userId === 'string' ? body.userId.trim() : '';
     const role = body.role;
     if (!id || !['ученик','редактор','администратор'].includes(role)) return fail('Укажите пользователя и допустимую роль.');
     const target = await env.USERS_DB.prepare('SELECT id,email FROM users WHERE id = ?').bind(id).first<{id:string;email:string}>();
     if (!target) return fail('Пользователь не найден.', 404);
     if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() && role !== 'администратор') return fail('Нельзя снять роль владельца системы.', 403);
+    const previous = await env.USERS_DB.prepare('SELECT role FROM users WHERE id = ?').bind(id).first<{role:string}>();
     await env.USERS_DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(role, id).run();
+    await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'user_role_changed',target.id,target.email,previous?.role ?? null,role).run();
     return json({ saved: true, userId: id, role });
   }
   if (action === 'session' || action === 'profile-get') {
