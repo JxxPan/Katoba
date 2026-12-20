@@ -215,8 +215,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       return json({ saved: true });
     }
     if (action === 'admin-users-list') {
-      const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
-      const users = (rows.results ?? []).map((user: any) => ({ ...user, role: roleRu(String(user.role ?? 'ученик')) }));
+      const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at,premium_until,premium_lifetime FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
+      const users = (rows.results ?? []).map((user: any) => ({ ...user, role: roleRu(String(user.role ?? 'ученик')), premium: Number(user.premium_lifetime ?? 0) === 1 || Number(user.premium_until ?? 0) > Math.floor(Date.now() / 1000) }));
       return json({ users, total: users.length });
     }
     if (action === 'admin-audit-list') {
