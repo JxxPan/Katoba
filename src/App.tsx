@@ -61,6 +61,24 @@ function Menu({ onLogout }: { onLogout: () => void }) {
 
 function Shell() {
   useEffect(() => { try { document.documentElement.setAttribute('data-theme', localStorage.getItem('katoba:theme') === 'dark' ? 'dark' : 'light'); } catch { document.documentElement.setAttribute('data-theme', 'light'); } }, []);
+  // Проверяем сохранённую авторизацию при запуске, а не только при открытии экрана входа.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* браузерное хранилище недоступно */ }
+      if (!token) { if (s.account && alive) patch({ account: null }); return; }
+      try {
+        const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'session' }) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error('Сессия недействительна');
+        if (alive) patch({ ...(result.profile && typeof result.profile === 'object' ? result.profile : {}), account: result.user });
+      } catch {
+        try { localStorage.removeItem('katoba:auth:token'); } catch { /* браузерное хранилище недоступно */ }
+        if (alive) patch({ account: null });
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
   const { s, patch, go } = useApp(); const taps = useRef<number[]>([]);
   const logout = () => {
     try { localStorage.removeItem('katoba:auth:token'); } catch { /* браузерное хранилище недоступно */ }
