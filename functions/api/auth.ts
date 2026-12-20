@@ -118,8 +118,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const origin = (env.APP_URL || new URL(request.url).origin).replace(/\/$/, '');
       const resetUrl = origin + '/#auth-reset=' + encodeURIComponent(token);
       const safeName = user.name.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] || ch));
-      const sent = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: env.RESEND_FROM, to: [user.email], subject: 'Восстановление пароля Katoba', text: 'Здравствуйте, ' + user.name + '! Ссылка действует 30 минут: ' + resetUrl + '
-Если вы не запрашивали восстановление, проигнорируйте письмо.', html: '<p>Здравствуйте, ' + safeName + '!</p><p>Ссылка для смены пароля действует 30 минут:</p><p><a href="' + resetUrl + '">Восстановить пароль Katoba</a></p><p>Если вы не запрашивали восстановление, проигнорируйте письмо.</p>' }) });
+      const sent = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: env.RESEND_FROM, to: [user.email], subject: 'Восстановление пароля Katoba', text: 'Здравствуйте, ' + user.name + '! Ссылка действует 30 минут: ' + resetUrl + '\nЕсли вы не запрашивали восстановление, проигнорируйте письмо.', html: '<p>Здравствуйте, ' + safeName + '!</p><p>Ссылка для смены пароля действует 30 минут:</p><p><a href="' + resetUrl + '">Восстановить пароль Katoba</a></p><p>Если вы не запрашивали восстановление, проигнорируйте письмо.</p>' }) });
       if (!sent.ok) return fail('Не удалось отправить письмо. Проверьте настройки почтового сервиса.', 502);
     }
     return json({ message: 'Если аккаунт с таким email существует, письмо для восстановления отправлено.' });
