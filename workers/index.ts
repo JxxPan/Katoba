@@ -1,5 +1,6 @@
 import { onRequestPost as authPost } from '../functions/api/auth';
 import { onRequestPost as adminStoragePost } from '../functions/api/admin-storage';
+import { onRequestGet as contentGet } from '../functions/api/content';
 
 interface Env {
   USERS_DB: D1Database;
@@ -13,6 +14,10 @@ interface Env {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const path = new URL(request.url).pathname;
+    if (path === '/api/content') {
+      if (request.method !== 'GET') return new Response(JSON.stringify({ error: 'Метод не поддерживается.' }), { status: 405, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+      return contentGet({ request, env });
+    }
     if (path === '/api/auth') {
       if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'Метод не поддерживается.' }), { status: 405, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
       return authPost({ request, env });

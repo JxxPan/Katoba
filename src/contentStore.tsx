@@ -38,6 +38,30 @@ export const useContent = () => { const { c } = useContext(ContentCtx); return {
 export function ContentProvider({ children }: { children: ReactNode }) {
   const [c, setC] = useState<ContentData>(loadContent);
   const latest = useRef(c); latest.current = c; const dirty = useRef(false);
+  // Публичные клиенты получают глобально опубликованные материалы из KV.
+  // В админской сессии оставляем локальный черновик, чтобы загрузка не затирала правки.
+  useEffect(() => {
+    let alive = true;
+    const loadPublished = async () => {
+      let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
+      if (token) {
+        try {
+          const session = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'session' }) });
+          const sessionData = await session.json().catch(() => ({}));
+          if (session.ok && sessionData?.user?.role === 'администратор') return;
+        } catch { /* загрузка публичного содержимого остаётся доступной */ }
+      }
+      try {
+        const response = await fetch('/api/content', { cache: 'no-store' });
+        if (!response.ok) return;
+        const result = await response.json().catch(() => ({}));
+        if (alive && result?.content && typeof result.content === 'object') setC(normalizeContent(result.content));
+      } catch { /* при отсутствии сети используем локальный контент */ }
+    };
+    void loadPublished();
+    return () => { alive = false; };
+  }, []);
+
   const flush = () => { if (dirty.current) { kv.set(KEYS.content, JSON.stringify({ schema: 2, ...latest.current })); dirty.current = false; } };
   useEffect(() => { dirty.current = true; const t = setTimeout(flush, 150); return () => clearTimeout(t); }, [c]);
   useEffect(() => {

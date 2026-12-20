@@ -1,15 +1,16 @@
 interface D1Result<T = unknown> { results?: T[]; success: boolean }
 interface D1Stmt { bind(...values: unknown[]): D1Stmt; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<D1Result> }
 interface D1Database { prepare(sql: string): D1Stmt }
-interface Env { USERS_DB: D1Database; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string }
-interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null }
-type UserPublic = { id: string; email: string; name: string }
+interface Env { USERS_DB: D1Database; ADMIN_KV?: { get(key: string): Promise<string | null>; put(key: string, value: string): Promise<void> }; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string; ADMIN_EMAIL?: string }
+interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null; role: string }
+type UserPublic = { id: string; email: string; name: string; role: string }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 const fail = (message: string, status = 400) => json({ error: message }, status);
 const enc = new TextEncoder();
 const b64u = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 const fromB64u = (value: string) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
-const publicUser = (u: UserRow): UserPublic => ({ id: u.id, email: u.email, name: u.name });
+const roleRu = (role: string): string => ({ student: 'ученик', editor: 'редактор', admin: 'администратор' }[role] ?? role);
+const publicUser = (u: UserRow, env?: Env): UserPublic => ({ id: u.id, email: u.email, name: u.name, role: env?.ADMIN_EMAIL && u.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'администратор' : roleRu(u.role) });
 async function passwordHash(password: string, salt?: Uint8Array) {
   const s = salt ?? crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
@@ -61,11 +62,11 @@ async function authUser(request: Request, env: Env): Promise<UserRow | null> {
   if (!header.startsWith('Bearer ')) return null;
   const claims = await verifyToken(header.slice(7), env.AUTH_SECRET);
   if (!claims) return null;
-  return env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(claims.sub).first<UserRow>();
+  return env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(claims.sub).first<UserRow>();
 }
 async function issue(user: UserRow, env: Env) {
   const now = Math.floor(Date.now() / 1000);
-  return { token: await sign({ sub: user.id, iat: now, exp: now + 60 * 60 * 24 * 14 }, env.AUTH_SECRET), user: publicUser(user), profile: user.profile_json ? JSON.parse(user.profile_json) : null };
+  return { token: await sign({ sub: user.id, iat: now, exp: now + 60 * 60 * 24 * 14 }, env.AUTH_SECRET), user: publicUser(user, env), profile: user.profile_json ? JSON.parse(user.profile_json) : null };
 }
 async function handle(request: Request, env: Env): Promise<Response> {
   if (!env.USERS_DB || !env.AUTH_SECRET) return fail('Сервер авторизации ещё не настроен (D1, AUTH_SECRET).', 503);
@@ -85,14 +86,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const profile = body.profile && typeof body.profile === 'object' && JSON.stringify(body.profile).length <= 500000 ? JSON.stringify(body.profile) : null;
     try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,password_hash,profile_json) VALUES (?,?,?,?,?)').bind(id,email,name,hashed,profile).run(); }
     catch { return fail('Аккаунт с таким email уже существует.', 409); }
-    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(id).first<UserRow>();
+    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(id).first<UserRow>();
     if (!user) return fail('Не удалось создать аккаунт.', 500);
     return json(await issue(user, env), 201);
   }
   if (action === 'login') {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
-    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE email = ?').bind(email).first<UserRow>();
+    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE email = ?').bind(email).first<UserRow>();
     if (!user?.password_hash || !(await verifyPassword(password, user.password_hash))) return fail('Неверный email или пароль.', 401);
     return json(await issue(user, env));
   }
@@ -137,26 +138,73 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const claims: any = await response.json();
     if (claims.aud !== env.GOOGLE_CLIENT_ID || !['accounts.google.com','https://accounts.google.com'].includes(claims.iss) || claims.email_verified !== 'true' || !claims.sub || !claims.email) return fail('Токен Google не прошёл проверку.', 401);
     const email = String(claims.email).toLowerCase(); const name = String(claims.name || claims.email).slice(0,80);
-    let user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE google_sub = ?').bind(String(claims.sub)).first<UserRow>();
+    let user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE google_sub = ?').bind(String(claims.sub)).first<UserRow>();
     let created = false;
     if (!user) {
-      const byEmail = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE email = ?').bind(email).first<UserRow>();
+      const byEmail = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE email = ?').bind(email).first<UserRow>();
       if (byEmail) {
         await env.USERS_DB.prepare('UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL').bind(String(claims.sub),byEmail.id).run();
-        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(byEmail.id).first<UserRow>();
+        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(byEmail.id).first<UserRow>();
       } else {
         const id = crypto.randomUUID(); const profile = body.profile && typeof body.profile === 'object' && JSON.stringify(body.profile).length <= 500000 ? JSON.stringify(body.profile) : null;
         try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,google_sub,profile_json) VALUES (?,?,?,?,?)').bind(id,email,name,String(claims.sub),profile).run(); created = true; }
         catch { return fail('Аккаунт с таким email уже существует. Войдите по email и паролю.',409); }
-        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json FROM users WHERE id = ?').bind(id).first<UserRow>();
+        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(id).first<UserRow>();
       }
     }
     if (!user) return fail('Не удалось войти через Google.',500);
     return json({ ...(await issue(user, env)), created });
   }
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish') {
+    if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
+    const actor = await authUser(request, env);
+    if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
+    const isOwner = actor.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase();
+    const actorRole = roleRu(actor.role);
+    const isAdministrator = isOwner || actorRole === 'администратор';
+    const isEditor = isAdministrator || actorRole === 'редактор';
+    if ((action === 'admin-users-list' || action === 'admin-audit-list' || action === 'admin-user-role') && !isAdministrator) return fail('Для этого действия нужна роль администратора.', 403);
+    if ((action === 'admin-content-load' || action === 'admin-content-publish') && !isEditor) return fail('Для публикации материалов нужна роль редактора или администратора.', 403);
+    if (action === 'admin-user-role' && !isOwner) return fail('Назначать роли может только владелец Katoba.', 403);
+    if (action === 'admin-content-load') {
+      if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
+      const stored = await env.ADMIN_KV.get('katoba:published-content');
+      if (!stored) return json({ content: null });
+      try { return json({ content: JSON.parse(stored) }); } catch { return fail('Опубликованное содержимое в KV повреждено.', 500); }
+    }
+    if (action === 'admin-content-publish') {
+      if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
+      const content = body.content;
+      if (!content || typeof content !== 'object' || Array.isArray(content) || !Array.isArray(content.courses) || !Array.isArray(content.levels) || !Array.isArray(content.lessons) || !Array.isArray(content.questions)) return fail('Структура содержимого не прошла проверку.');
+      const serialized = JSON.stringify(content);
+      if (serialized.length > 1_000_000) return fail('Размер содержимого превышает лимит 1 МБ.', 413);
+      await env.ADMIN_KV.put('katoba:published-content', serialized);
+      await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'content_published','katoba:published-content','Общий контент Katoba',null,'published').run();
+      return json({ saved: true, bytes: serialized.length, savedAt: new Date().toISOString() });
+    }
+    if (action === 'admin-users-list') {
+      const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
+      const users = (rows.results ?? []).map((user: any) => ({ ...user, role: roleRu(String(user.role ?? 'ученик')) }));
+      return json({ users, total: users.length });
+    }
+    if (action === 'admin-audit-list') {
+      const rows = await env.USERS_DB.prepare('SELECT id,actor_email,action,target_id,target_email,old_role,new_role,created_at FROM admin_audit_log ORDER BY created_at DESC LIMIT 300').bind().run();
+      return json({ entries: rows.results ?? [], total: (rows.results ?? []).length });
+    }
+    const id = typeof body.userId === 'string' ? body.userId.trim() : '';
+    const role = body.role;
+    if (!id || !['ученик','редактор','администратор'].includes(role)) return fail('Укажите пользователя и допустимую роль.');
+    const target = await env.USERS_DB.prepare('SELECT id,email FROM users WHERE id = ?').bind(id).first<{id:string;email:string}>();
+    if (!target) return fail('Пользователь не найден.', 404);
+    if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() && role !== 'администратор') return fail('Нельзя снять роль владельца системы.', 403);
+    const previous = await env.USERS_DB.prepare('SELECT role FROM users WHERE id = ?').bind(id).first<{role:string}>();
+    await env.USERS_DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(role, id).run();
+    await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'user_role_changed',target.id,target.email,previous ? roleRu(previous.role) : null,role).run();
+    return json({ saved: true, userId: id, role });
+  }
   if (action === 'session' || action === 'profile-get') {
     const user = await authUser(request, env); if (!user) return fail('Сессия истекла. Войдите снова.',401);
-    return json({ user: publicUser(user), profile: user.profile_json ? JSON.parse(user.profile_json) : null });
+    return json({ user: publicUser(user, env), profile: user.profile_json ? JSON.parse(user.profile_json) : null });
   }
   if (action === 'profile-save') {
     const user = await authUser(request, env); if (!user) return fail('Сессия истекла. Войдите снова.',401);
