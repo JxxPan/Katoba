@@ -1,11 +1,13 @@
 import { onRequestPost as authPost } from '../functions/api/auth';
 import { onRequestPost as adminStoragePost } from '../functions/api/admin-storage';
+import { onRequest as adminContent } from '../functions/api/admin-content';
 
 interface Env {
   USERS_DB: D1Database;
   ADMIN_KV: KVNamespace;
   AUTH_SECRET: string;
   ADMIN_SECRET: string;
+  ADMIN_EMAIL: string;
   GOOGLE_CLIENT_ID: string;
   ASSETS: Fetcher;
 }
@@ -18,6 +20,7 @@ export default {
       return authPost({ request, env });
     }
     if (path === '/api/admin-storage') return adminStoragePost({ request, env });
+    if (path === '/api/admin/content' || path === '/api/admin/content/audit') return adminContent({ request, env });
     return env.ASSETS.fetch(request);
   },
 };
