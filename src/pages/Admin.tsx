@@ -273,6 +273,37 @@ function AdminAudit({ setTab }: { setTab: (tab: string) => void }) {
   </div>;
 }
 
+/* ---------- Публикация содержимого в Cloudflare KV ---------- */
+function AdminCloudContent() {
+  const { c, replace } = useContentApi();
+  const [status, setStatus] = useState('Черновики пока остаются локальными. Публикация обновит общие материалы Katoba.');
+  const [busy, setBusy] = useState(false);
+  const request = async (action: 'admin-content-load' | 'admin-content-publish', content?: unknown) => {
+    let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
+    if (!token) throw new Error('Войдите под администраторским аккаунтом.');
+    const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, ...(content === undefined ? {} : { content }) }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `Ошибка сервера: ${response.status}`);
+    return result;
+  };
+  const publish = async () => {
+    setBusy(true); setStatus('Публикуем материалы в KV…');
+    try { const result = await request('admin-content-publish', c); setStatus(`Опубликовано в Cloudflare KV. Размер: ${result.bytes} байт · ${new Date(result.savedAt).toLocaleString('ru-RU')}.`); }
+    catch (e) { setStatus(e instanceof Error ? e.message : 'Не удалось опубликовать.'); }
+    finally { setBusy(false); }
+  };
+  const load = async () => {
+    setBusy(true); setStatus('Загружаем общую опубликованную версию…');
+    try { const result = await request('admin-content-load'); if (!result.content) { setStatus('В KV ещё нет опубликованной версии.'); return; } replace(result.content); setStatus('Общая версия из KV загружена в редактор.'); }
+    catch (e) { setStatus(e instanceof Error ? e.message : 'Не удалось загрузить.'); }
+    finally { setBusy(false); }
+  };
+  return <section className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-950">
+    <div className="min-w-0 flex-1"><b className="block text-sm">Общая публикация контента</b><p className="text-xs">{status}</p></div>
+    <Btn kind="ghost" onClick={() => void load()} disabled={busy}>Загрузить из облака</Btn><Btn onClick={() => void publish()} disabled={busy}>{busy ? 'Подождите…' : 'Опубликовать в KV'}</Btn>
+  </section>;
+}
+
 /* ---------- Экран админ-панели ---------- */
 const A_TABS: [string, string][] = [['home', 'Главная'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['workspace', 'Визуальный редактор'], ['audit', 'Проверка контента'], ['data', 'Резервные копии и защита']];
 export default function Admin() {
@@ -284,6 +315,7 @@ export default function Admin() {
     <header className="katoba-admin-topbar"><button className="katoba-admin-brand" onClick={() => setTab('home')}><span className="katoba-admin-brand-mark">花</span><span><b>Katoba</b><small>Админ-панель</small></span></button><div className="katoba-admin-topbar-spacer"/><span className="katoba-admin-live"><i/>Содержимое доступно</span><button className="katoba-admin-theme-toggle" onClick={toggleTheme} aria-label="Переключить тему">{dark ? '☀' : '☾'}</button><button className="katoba-admin-topbar-action" onClick={() => go('home')}>Открыть сайт ↗</button></header>
     <div className="katoba-admin-frame"><aside className="katoba-admin-sidebar"><div className="katoba-admin-sidebar-caption">УПРАВЛЕНИЕ</div>{A_TABS.map(([id, ru]) => <button key={id} onClick={() => setTab(id)} className={id === tab ? 'katoba-admin-nav-item active' : 'katoba-admin-nav-item'}><span>{({'home':'⌂','courses':'▤','lessons':'▷','questions':'?','prep':'✦','levels':'五','exam':'◷','workspace':'▧','audit':'✓','data':'⚙'} as Record<string,string>)[id]}</span>{ru}</button>)}<div className="katoba-admin-sidebar-bottom"><button onClick={() => {setOpen(false);setOk(false);}}>⟵ Заблокировать панель</button></div></aside>
       <main className="katoba-admin-main"><div className="katoba-admin-page-heading"><div><span className="katoba-admin-eyebrow">KATOBA / ADMIN</span><h1>{A_TABS.find(([id]) => id === tab)?.[1] ?? 'Главная'}</h1></div><span className="katoba-admin-page-date">{new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</span></div>
+        {['courses','lessons','questions','prep','levels','exam'].includes(tab) && <AdminCloudContent />}
         {tab === 'home' && <AdminDashboard c={c} setTab={setTab}/>}
         {tab === 'lessons' && <AdminLessons />}{tab === 'courses' && <AdminCourses />}{tab === 'questions' && <AdminQuestions />}{tab === 'prep' && <AdminPrep />}{tab === 'levels' && <AdminLevels />}{tab === 'exam' && <AdminExam />}
         {tab === 'workspace' && <AdminWorkspace pageKey="admin" />}{tab === 'audit' && <AdminAudit setTab={setTab} />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}
