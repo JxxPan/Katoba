@@ -28,7 +28,7 @@ async function cloudRequest(secret: string, action: 'read' | 'write', key: strin
 }
 
 export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
-  const [tab, setTab] = useState<'files' | 'users' | 'changes' | 'notes' | 'audit'>('files');
+  const [tab, setTab] = useState<'files' | 'users' | 'changes' | 'notes' | 'audit' | 'notifications'>('files');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(files[0]?.path ?? '');
   const [draft, setDraft] = useState(files[0]?.content ?? '');
@@ -43,6 +43,11 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
   const [auditStatus, setAuditStatus] = useState('Откройте вкладку для просмотра истории действий.');
   const [auditLoading, setAuditLoading] = useState(false);
+  const [announcementTitle, setAnnouncementTitle] = useState('');
+  const [announcementMessage, setAnnouncementMessage] = useState('');
+  const [announcementActive, setAnnouncementActive] = useState(true);
+  const [announcementStatus, setAnnouncementStatus] = useState('Объявление можно опубликовать для всех посетителей сайта.');
+  const [announcementLoading, setAnnouncementLoading] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [noteTags, setNoteTags] = useState('');
   const [noteFilter, setNoteFilter] = useState('');
@@ -113,6 +118,38 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
     } catch (e) { setAuditStatus(e instanceof Error ? e.message : 'Не удалось получить журнал.'); setAuditEntries([]); }
     finally { setAuditLoading(false); }
   };
+  const announcementRequest = async (action: 'admin-announcement-get' | 'admin-announcement-save' | 'admin-announcement-clear', data?: { title: string; message: string; active: boolean }) => {
+    let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
+    if (!token) throw new Error('Войдите под администраторским аккаунтом.');
+    const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, ...(data ?? {}) }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || `Ошибка сервера: ${response.status}`);
+    return result;
+  };
+  const loadAnnouncement = async () => {
+    setAnnouncementLoading(true); setAnnouncementStatus('Загружаем объявление из KV…');
+    try {
+      const result = await announcementRequest('admin-announcement-get');
+      const item = result.announcement;
+      setAnnouncementTitle(typeof item?.title === 'string' ? item.title : '');
+      setAnnouncementMessage(typeof item?.message === 'string' ? item.message : '');
+      setAnnouncementActive(item?.active === true);
+      setAnnouncementStatus(item ? `Объявление сохранено ${new Date(item.updatedAt).toLocaleString('ru-RU')}.` : 'В облаке пока нет объявления.');
+    } catch (e) { setAnnouncementStatus(e instanceof Error ? e.message : 'Не удалось загрузить объявление.'); }
+    finally { setAnnouncementLoading(false); }
+  };
+  const saveAnnouncement = async () => {
+    setAnnouncementLoading(true); setAnnouncementStatus('Сохраняем оповещение…');
+    try { const result = await announcementRequest('admin-announcement-save', { title: announcementTitle, message: announcementMessage, active: announcementActive }); setAnnouncementStatus(announcementActive ? 'Объявление опубликовано для посетителей сайта.' : 'Объявление сохранено, но отключено.'); setAnnouncementTitle(result.announcement.title); }
+    catch (e) { setAnnouncementStatus(e instanceof Error ? e.message : 'Не удалось сохранить объявление.'); }
+    finally { setAnnouncementLoading(false); }
+  };
+  const clearAnnouncement = async () => {
+    setAnnouncementLoading(true); setAnnouncementStatus('Удаляем оповещение из облака…');
+    try { await announcementRequest('admin-announcement-clear'); setAnnouncementTitle(''); setAnnouncementMessage(''); setAnnouncementActive(false); setAnnouncementStatus('Объявление удалено.'); }
+    catch (e) { setAnnouncementStatus(e instanceof Error ? e.message : 'Не удалось удалить объявление.'); }
+    finally { setAnnouncementLoading(false); }
+  };
   const changeUserRole = async (userId: string, role: UserRole) => {
     let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
     if (!token) { setUsersStatus('Войдите под администраторским аккаунтом.'); return; }
@@ -153,7 +190,7 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
   };
   const addNote = () => { if (!noteText.trim()) return; setNotesPersist([{ id: crypto.randomUUID(), page: pageKey, text: noteText.trim(), tags: noteTags.split(',').map(t => t.trim()).filter(Boolean), done: false, updatedAt: new Date().toISOString() }, ...notes]); setNoteText(''); setNoteTags(''); setStatus('Заметка сохранена локально.'); };
   return <section className="space-y-4 rounded-2xl border bg-white p-4 text-slate-900">
-    <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto text-xl font-bold">Рабочая область администратора</h2><button className={buttonClass} onClick={exportBackup}>Скачать резервную копию</button><button className={buttonClass} onClick={importBackup}>Восстановить копию</button>{(['files','users','changes','notes','audit'] as const).map(t => <button key={t} className={buttonClass} onClick={() => { setTab(t); if (t === 'users') void loadUsers(); if (t === 'audit') void loadAudit(); }}>{({files:'Файлы',users:'Пользователи',changes:'Изменения',notes:'Заметки',audit:'Журнал действий'})[t]}</button>)}</div>
+    <div className="flex flex-wrap items-center gap-2"><h2 className="mr-auto text-xl font-bold">Рабочая область администратора</h2><button className={buttonClass} onClick={exportBackup}>Скачать резервную копию</button><button className={buttonClass} onClick={importBackup}>Восстановить копию</button>{(['files','users','changes','notes','audit','notifications'] as const).map(t => <button key={t} className={buttonClass} onClick={() => { setTab(t); if (t === 'users') void loadUsers(); if (t === 'audit') void loadAudit(); if (t === 'notifications') void loadAnnouncement(); }}>{({files:'Файлы',users:'Пользователи',changes:'Изменения',notes:'Заметки',audit:'Журнал действий',notifications:'Оповещения'})[t]}</button>)}</div>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Файлов проекта</p><b className="text-lg">{files.length}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Черновиков</p><b className="text-lg">{draftCount}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Заметок в работе</p><b className="text-lg">{pendingNotes}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Аккаунтов из D1</p><b className="text-lg">{users.length}</b></div></div>
     <div className="grid gap-2 md:grid-cols-[1fr_auto]"><label className="text-xs text-slate-500">ADMIN_SECRET (сохраняется только в сессии)<input type="password" className={fieldClass} value={secret} onChange={e => { setSecret(e.target.value); try { sessionStorage.setItem('katoba:admin:secret', e.target.value); } catch { /* секрет только в состоянии */ } }} /></label><p className="self-end rounded-lg bg-slate-50 p-2 text-xs">{status}</p></div>
     {tab === 'files' && <div className="grid gap-3 md:grid-cols-[minmax(12rem,0.8fr)_minmax(0,2fr)]">
@@ -166,6 +203,15 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Аккаунт</th><th className="p-2">Email</th><th className="p-2">Роль</th><th className="p-2">Создан</th></tr></thead><tbody>{users.filter(u => (roleFilter === 'все' || u.role === roleFilter) && `${u.id} ${u.name} ${u.email}`.toLowerCase().includes(query.toLowerCase())).map(u => <tr key={u.id} className="border-t"><td className="p-2"><b>{u.name}</b><span className="block text-xs text-slate-500">{u.id}</span></td><td className="p-2">{u.email}</td><td className="p-2"><select className="rounded border p-1" value={u.role} onChange={e => void changeUserRole(u.id, e.target.value as UserRole)}><option value="ученик">Ученик</option><option value="редактор">Редактор</option><option value="администратор">Администратор</option></select></td><td className="p-2">{u.created_at ? new Date(u.created_at).toLocaleDateString('ru-RU') : '—'}</td></tr>)}</tbody></table>{!usersLoading && users.length === 0 && <p className="p-4 text-sm text-slate-500">Список пуст или нет прав доступа.</p>}</div>
     </div>}
     {tab === 'changes' && <div className="space-y-2"><div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={() => void publishChanges(changes.filter(c => c.status === 'draft').map(c => c.id))}>Загрузить все черновики в облако</button><button className={buttonClass} onClick={() => selectedChange && void publishChanges([selectedChange])}>Опубликовать выбранное</button></div>{changes.map(c => <article key={c.id} className="rounded-lg border p-3"><div className="flex flex-wrap gap-2"><button className="font-semibold" onClick={() => setSelectedChange(c.id)}>{c.description}</button><span className="ml-auto text-xs">{c.status === 'draft' ? 'Не выложено в облако' : 'Выложено в облако'}</span></div><p className="text-xs text-slate-500">{new Date(c.createdAt).toLocaleString('ru-RU')} · {c.author} · {c.section}</p>{selectedChange === c.id && <><pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs">{c.snapshot}</pre><button className={buttonClass} onClick={() => { if (c.section === 'Файлы') { setSelected(c.description.replace('Черновик ','')); setDraft(c.snapshot); setTab('files'); } setStatus('Снимок показан в редакторе; откат применяется после сохранения файла.'); }}>Восстановить снимок</button></>}</article>)}</div>}
+    {tab === 'notifications' && <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto font-semibold">Объявление для посетителей Katoba</h3><button className={buttonClass} onClick={() => void loadAnnouncement()} disabled={announcementLoading}>{announcementLoading ? 'Загрузка…' : 'Загрузить из облака'}</button></div>
+      <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{announcementStatus}</p>
+      <label className="block text-sm font-medium">Заголовок<input className={fieldClass + ' mt-1'} maxLength={120} value={announcementTitle} onChange={e => setAnnouncementTitle(e.target.value)} placeholder="Например: Новые материалы N4" /></label>
+      <label className="block text-sm font-medium">Текст объявления<textarea className={fieldClass + ' mt-1 min-h-36'} maxLength={2000} value={announcementMessage} onChange={e => setAnnouncementMessage(e.target.value)} placeholder="Сообщение, которое увидят посетители сайта" /></label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={announcementActive} onChange={e => setAnnouncementActive(e.target.checked)} />Опубликовать сразу</label>
+      <div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={() => void saveAnnouncement()} disabled={announcementLoading || !announcementTitle.trim() || !announcementMessage.trim()}>{announcementLoading ? 'Сохранение…' : announcementActive ? 'Опубликовать объявление' : 'Сохранить отключённое'}</button><button className={buttonClass} onClick={() => void clearAnnouncement()} disabled={announcementLoading}>Удалить из облака</button></div>
+      <p className="text-xs text-slate-500">Оповещение хранится в Cloudflare KV, отображается в верхней части сайта и может быть скрыто посетителем. Изменения фиксируются в журнале администратора.</p>
+    </div>}
     {tab === 'audit' && <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto font-semibold">История административных действий</h3><button className={buttonClass} onClick={() => void loadAudit()} disabled={auditLoading}>{auditLoading ? 'Загрузка…' : 'Обновить журнал'}</button></div>
       <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{auditStatus}</p>
