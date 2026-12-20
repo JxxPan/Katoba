@@ -43,11 +43,12 @@ All actions are POST JSON to `/api/auth`:
 - `google`: Google Identity Services credential.
 - `session`: validate current bearer session and retrieve user/profile.
 - `profile-save`: persist the signed-in user’s profile to D1.
-- `admin-users-list`: list up to 500 accounts; available only to the account matching the server-side `ADMIN_EMAIL` secret.
-- `admin-user-role`: update an account role (`ученик`, `редактор`, `администратор`); available only to the configured administrator.
+- `admin-users-list`: list up to 500 accounts; available to the owner and accounts with the administrator role.
+- `admin-user-role`: update an account role (`ученик`, `редактор`, `администратор`); available only to the owner account matching `ADMIN_EMAIL`.
+- `admin-content-load` / `admin-content-publish`: load or publish shared learning content in Cloudflare KV; available to editors and administrators.
 
 The auth endpoint is same-origin relative to the frontend. If the frontend is hosted on a different domain from this Worker, configure a same-origin proxy or update the API URL and CORS policy deliberately; do not broadly enable wildcard CORS for authenticated requests.
 
 ## Security notes
 
-Passwords are never stored as plaintext. Administrative user-list and role-change actions validate the signed-in session and compare its account email against the server-side `ADMIN_EMAIL` secret. The configured owner cannot be demoted through this API. Role values are stored in D1; a role assignment does not itself grant privileged access to unrelated APIs unless those APIs explicitly enforce it. Email verification, MFA, and per-IP rate limiting remain future hardening tasks; use Cloudflare Turnstile/rate limiting and an email provider for production.
+Passwords are never stored as plaintext. Administrative actions validate the signed-in session and enforce role permissions server-side. The configured owner can assign roles; administrator accounts can manage users and read the audit log; editors and administrators can publish shared learning content. The configured owner cannot be demoted through this API. Role values are stored in D1; privileges apply only to API actions that explicitly enforce them. Email verification, MFA, and per-IP rate limiting remain future hardening tasks; use Cloudflare Turnstile/rate limiting and an email provider for production.
