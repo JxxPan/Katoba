@@ -178,7 +178,7 @@ function AdminData({ onLock }: { onLock: () => void }) {
   const [msg, setMsg] = useState(''); const [pin, setPin] = useState(''); const [perr, setPerr] = useState(''); const [g, setG] = useState<Guard>(readGuard);
   const savePin = async () => { if (pin.length < 4 || pin.length > 12) return setPerr('PIN-код должен содержать от 4 до 12 символов.'); const next: Guard = { mode: 'pin', hash: await hashPin(pin) }; kv.set(KEYS.admin, JSON.stringify(next)); setG(next); setPin(''); setPerr('Новый PIN-код сохранён.'); };
   return <div className="space-y-4"><H sub="Резервные копии и защита панели">Данные и защита</H>
-    <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Правки хранятся только в этом браузере и видны только вам: у обычных пользователей сайт остаётся прежним. Чтобы изменения увидели все, выгрузите содержимое в JSON и добавьте его в исходные данные сайта (`src/data`) либо подключите сервер.</p>
+    <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Содержимое сохраняется локально как резервная копия и публикуется в Cloudflare KV для всех посетителей, если настроена серверная роль администратора. Используйте JSON-экспорт как дополнительную резервную копию.</p>
     <JsonBox title="Содержимое сайта (курсы, уроки, вопросы, подготовка, уровни, экзамен)" file="katoba-content.json" hint="Загрузка заменит всё текущее содержимое сайта."
       getText={() => JSON.stringify(envelope('content', c), null, 1)} onImport={t => { const d = parseEnvelope(t, 'content'); replace(d); return 'Содержимое сайта загружено.'; }} />
     <JsonBox title="Полная копия (содержимое сайта и профиль пользователя)" file="katoba-backup.json" hint="Загрузка заменит содержимое сайта и ваш профиль на этом устройстве."
@@ -318,8 +318,20 @@ function AdminAudit({ setTab }: { setTab: (tab: string) => void }) {
 const A_TABS: [string, string][] = [['home', 'Главная'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['workspace', 'Визуальный редактор'], ['audit', 'Проверка контента'], ['data', 'Резервные копии и защита'], ['users', 'Пользователи'], ['actionlog', 'Журнал действий']];
 export default function Admin() {
   const { go } = useApp(); const { c } = useContentApi(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('home');
+  const [serverRole, setServerRole] = useState<'loading'|'admin'|'denied'>('loading');
+  useEffect(() => {
+    let alive = true; let token = '';
+    try { token = localStorage.getItem('katoba:auth:token') || ''; } catch {}
+    if (!token) { setServerRole('denied'); return () => { alive=false; }; }
+    fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'session'})})
+      .then(async response => { const data=await response.json().catch(()=>({})); if(!response.ok || data?.user?.role!=='admin') throw new Error('admin'); if(alive)setServerRole('admin'); })
+      .catch(()=>{if(alive)setServerRole('denied');});
+    return () => { alive=false; };
+  }, []);
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
   const toggleTheme = () => { const next = !dark; setDark(next); document.documentElement.dataset.theme = next ? 'dark' : 'light'; };
+  if (serverRole === 'loading') return <Card className="mx-auto max-w-md"><H sub="Проверяем права доступа на сервере.">Проверка администратора…</H><p className="text-sm text-slate-500">Пожалуйста, подождите.</p></Card>;
+  if (serverRole === 'denied') return <Card className="mx-auto max-w-md"><H sub="Для входа необходим аккаунт с ролью администратора Katoba.">Доступ к админ-панели закрыт</H><p className="mb-3 text-sm text-slate-500">Войдите под разрешённой учётной записью. PIN-код браузера не предоставляет административные права.</p><Btn onClick={() => go('auth')}>Войти в аккаунт</Btn><Btn kind="ghost" className="ml-2" onClick={() => go('home')}>На главную</Btn></Card>;
   if (!ok) return <AdminGate onOk={() => setOk(true)} />;
   return <div className="katoba-admin-shell katoba-admin-layout">
     <header className="katoba-admin-topbar"><button className="katoba-admin-brand" onClick={() => setTab('home')}><span className="katoba-admin-brand-mark">花</span><span><b>Katoba</b><small>Админ-панель</small></span></button><div className="katoba-admin-topbar-spacer"/><span className="katoba-admin-live"><i/>Содержимое доступно</span><button className="katoba-admin-theme-toggle" onClick={toggleTheme} aria-label="Переключить тему">{dark ? '☀' : '☾'}</button><button className="katoba-admin-topbar-action" onClick={() => go('home')}>Открыть сайт ↗</button></header>
