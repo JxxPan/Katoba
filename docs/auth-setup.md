@@ -22,6 +22,8 @@ The D1 database and initial schema have already been created for this account.
 3. In Google Cloud Console, create an OAuth 2.0 Client ID of type **Web application**. Add the deployed Katoba website origin to **Authorized JavaScript origins**.
 4. Set the Google Web Client ID in Worker variable `GOOGLE_CLIENT_ID` and the frontend build variable `VITE_GOOGLE_CLIENT_ID` to the same value. The Client ID is public; do not use a client secret in the frontend.
 5. The Worker bindings in `wrangler.jsonc` map the existing admin KV and the new D1 database. Keep the existing secret `ADMIN_SECRET` configured on Worker `katoba`.
+6. Set the secret `ADMIN_EMAIL` to the exact email address of the Katoba account that owns administrative access. In Wrangler, run `npx wrangler secret put ADMIN_EMAIL` and enter the email at the prompt. Never put this value in the repository or frontend.
+7. Deploy with Wrangler. The `0003_user_roles.sql` D1 migration adds persistent roles; verify that migrations were applied to the production database (`npx wrangler d1 migrations list katoba-users`).
 
 ## Deploy Worker code
 
@@ -41,9 +43,11 @@ All actions are POST JSON to `/api/auth`:
 - `google`: Google Identity Services credential.
 - `session`: validate current bearer session and retrieve user/profile.
 - `profile-save`: persist the signed-in user’s profile to D1.
+- `admin-users-list`: list up to 500 accounts; available only to the account matching the server-side `ADMIN_EMAIL` secret.
+- `admin-user-role`: update an account role (`ученик`, `редактор`, `администратор`); available only to the configured administrator.
 
 The auth endpoint is same-origin relative to the frontend. If the frontend is hosted on a different domain from this Worker, configure a same-origin proxy or update the API URL and CORS policy deliberately; do not broadly enable wildcard CORS for authenticated requests.
 
 ## Security notes
 
-Passwords are never stored as plaintext. This initial implementation does not yet include email verification, password reset, MFA, or per-IP rate limiting; these should be added before treating the service as a fully production-grade identity system. Use Cloudflare Turnstile/rate limiting and an email provider for those flows.
+Passwords are never stored as plaintext. Administrative user-list and role-change actions validate the signed-in session and compare its account email against the server-side `ADMIN_EMAIL` secret. The configured owner cannot be demoted through this API. Role values are stored in D1; a role assignment does not itself grant privileged access to unrelated APIs unless those APIs explicitly enforce it. Email verification, MFA, and per-IP rate limiting remain future hardening tasks; use Cloudflare Turnstile/rate limiting and an email provider for production.
