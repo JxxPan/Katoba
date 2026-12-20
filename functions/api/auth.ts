@@ -157,7 +157,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
-    if (!actor || actor.email.toLowerCase() !== env.ADMIN_EMAIL.toLowerCase()) return fail('Недостаточно прав для управления пользователями.', 403);
+    if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
+    const isOwner = actor.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase();
+    const isAdministrator = isOwner || actor.role === 'администратор';
+    const isEditor = isAdministrator || actor.role === 'редактор';
+    if ((action === 'admin-users-list' || action === 'admin-audit-list' || action === 'admin-user-role') && !isAdministrator) return fail('Для этого действия нужна роль администратора.', 403);
+    if ((action === 'admin-content-load' || action === 'admin-content-publish') && !isEditor) return fail('Для публикации материалов нужна роль редактора или администратора.', 403);
+    if (action === 'admin-user-role' && !isOwner) return fail('Назначать роли может только владелец Katoba.', 403);
     if (action === 'admin-content-load') {
       if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
       const stored = await env.ADMIN_KV.get('katoba:published-content');
