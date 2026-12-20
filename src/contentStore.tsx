@@ -37,9 +37,48 @@ export const useContent = () => { const { c } = useContext(ContentCtx); return {
 
 export function ContentProvider({ children }: { children: ReactNode }) {
   const [c, setC] = useState<ContentData>(loadContent);
+  const [remoteReady, setRemoteReady] = useState(false);
   const latest = useRef(c); latest.current = c; const dirty = useRef(false);
+  const adminRole = useRef<{token:string;allowed:boolean}|null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/admin/content', { cache: 'no-store' }).then(async response => {
+      if (!response.ok) return null;
+      const result = await response.json().catch(() => null);
+      return result?.content ?? null;
+    }).then(remote => {
+      if (!alive) return;
+      if (remote) setC(normalizeContent(remote));
+      setRemoteReady(true);
+    }).catch(() => { if (alive) setRemoteReady(true); });
+    return () => { alive = false; };
+  }, []);
   const flush = () => { if (dirty.current) { kv.set(KEYS.content, JSON.stringify({ schema: 2, ...latest.current })); dirty.current = false; } };
-  useEffect(() => { dirty.current = true; const t = setTimeout(flush, 150); return () => clearTimeout(t); }, [c]);
+  useEffect(() => {
+    dirty.current = true; const t = setTimeout(flush, 150); return () => clearTimeout(t);
+  }, [c]);
+  useEffect(() => {
+    if (!remoteReady) return;
+    let cancelled = false;
+    const publish = async () => {
+      let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch {}
+      if (!token) return;
+      if (adminRole.current === null || adminRole.current.token !== token) {
+        try {
+          const response = await fetch('/api/auth', { method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+token}, body:JSON.stringify({action:'session'}) });
+          const session = await response.json().catch(()=>({}));
+          adminRole.current = { token, allowed: response.ok && session?.user?.role === 'admin' };
+        } catch { adminRole.current = { token, allowed:false }; }
+      }
+      if (cancelled || adminRole.current?.allowed !== true) return;
+      try {
+        const response = await fetch('/api/admin/content', { method:'PUT', headers:{'Content-Type':'application/json',Authorization:'Bearer '+token}, body:JSON.stringify({content:latest.current}) });
+        if (!response.ok) console.warn('Katoba: публикация содержимого отклонена сервером', response.status);
+      } catch { console.warn('Katoba: не удалось синхронизировать содержимое с сервером.'); }
+    };
+    const t = setTimeout(() => { void publish(); }, 600);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [c, remoteReady]);
   useEffect(() => {
     const hide = () => { if (document.visibilityState === 'hidden') flush(); };
     window.addEventListener('pagehide', flush); document.addEventListener('visibilitychange', hide);
