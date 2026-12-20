@@ -49,7 +49,7 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || (echo "::error::Add CLOUDFLARE_API_TOKEN to GitHub Actions secrets." && exit 1)
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "::error::Add CLOUDFLARE_ACCOUNT_ID to GitHub Actions secrets." && exit 1)
-      - name: Deploy Worker and static assets
+      - name: Apply additive D1 migrations\n        uses: cloudflare/wrangler-action@v3\n        with:\n          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}\n          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}\n          command: d1 migrations apply katoba-users --remote --config wrangler.jsonc\n      - name: Deploy Worker and static assets
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
