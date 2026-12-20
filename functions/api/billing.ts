@@ -24,7 +24,9 @@ async function authenticate(request: Request, env: Env) {
     if (!await crypto.subtle.verify('HMAC', key, decode(signature), enc.encode(head + '.' + body))) return null;
     const claims = JSON.parse(new TextDecoder().decode(decode(body)));
     if (typeof claims.sub !== 'string' || typeof claims.exp !== 'number' || typeof claims.ver !== 'number' || claims.exp <= Math.floor(Date.now() / 1000)) return null;
-    return await env.USERS_DB.prepare('SELECT id,email,auth_version FROM users WHERE id = ?').bind(claims.sub).first<{id:string;email:string;auth_version:number}>();
+    const user = await env.USERS_DB.prepare('SELECT id,email,auth_version FROM users WHERE id = ?').bind(claims.sub).first<{id:string;email:string;auth_version:number}>();
+    if (!user || Number(user.auth_version) !== claims.ver) return null;
+    return user;
   } catch { return null; }
 }
 const planDetails = {
