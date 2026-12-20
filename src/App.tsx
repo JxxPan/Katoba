@@ -57,7 +57,7 @@ function Menu({ onLogout }: { onLogout: () => void }) {
       <div className="my-1 border-t" />
       {row('Minna no Nihongo', 'learn.course.minna')}{row('Программа обучения', 'learn', 'HOT')}{row('Игры со словами', 'stub.vocabgames', 'NEW')}{row('Инструменты', 'tools')}
       <div className="my-1 border-t" />
-      {row('Перейти на VIP', 'stub.vip', 'VIP')}{s.account ? <button key="logout" onClick={() => { setOpen(false); onLogout(); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50"><span>Выход</span></button> : row('Вход / Регистрация', 'auth')}</div>}
+      {row('Katoba Premium', 'premium', '✦')}{s.account ? <button key="logout" onClick={() => { setOpen(false); onLogout(); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50"><span>Выход</span></button> : row('Вход / Регистрация', 'auth')}</div>}
   </div>;
 }
 
