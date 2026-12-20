@@ -91,7 +91,8 @@ export default function Review({ sub }: { sub?: string }) {
         <p className="mb-3 text-xs text-slate-500">Интервалы адаптируются к ответу: «Забыл», «Трудно», «Помню» и «Легко». Уверенные ответы увеличивают интервал, а ошибки возвращают карточку на ближайшее повторение.</p>
         <div className="mb-4 flex flex-wrap gap-2">{KINDS.map(x => <Chip key={x.id} on={k === x.id} onClick={() => { setK(x.id); setShown(false); }}>{x.ru} · {s.review.filter(r => r.kind === x.id).length}</Chip>)}</div>
         {items.length === 0 ? <EmptyState title="Список пуст" text="Нажмите «Изучить урок» в конце урока, и слова, иероглифы и грамматика попадут сюда." action={<Btn onClick={() => go('learn')}>К урокам</Btn>} />
-          : next ? <div className="rounded-xl border p-5 text-center sm:p-6">
+          : next && !s.account?.premium && (s.reviewed[today] ?? 0) >= 20 ? <EmptyState title="Дневной лимит достигнут" text="В бесплатном доступе можно повторить 20 карточек в день. Katoba Premium открывает неограниченное интервальное повторение." action={<Btn onClick={() => go('premium')}>Открыть Premium ✦</Btn>} />
+        : next ? <div className="rounded-xl border p-5 text-center sm:p-6">
             <div className="mb-2 text-xs text-slate-500">КАРТОЧКА · {KINDS.find(x => x.id === next.kind)?.ru.toUpperCase()}</div>
             <div className="text-3xl font-semibold leading-relaxed">{next.front ?? next.title}</div>
             {shown ? <>
