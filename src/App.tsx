@@ -80,6 +80,16 @@ function Shell() {
     return () => { alive = false; };
   }, []);
   const { s, patch, go } = useApp(); const taps = useRef<number[]>([]);
+  const [announcement, setAnnouncement] = useState<{ title: string; message: string } | null>(null);
+  const [announcementHidden, setAnnouncementHidden] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/announcement', { cache: 'no-store' }).then(response => response.ok ? response.json() : null).then(result => {
+      const item = result?.announcement;
+      if (alive && item && typeof item.title === 'string' && typeof item.message === 'string') setAnnouncement({ title: item.title, message: item.message });
+    }).catch(() => { /* оповещения необязательны для работы сайта */ });
+    return () => { alive = false; };
+  }, []);
   const logout = () => {
     try { localStorage.removeItem('katoba:auth:token'); } catch { /* браузерное хранилище недоступно */ }
     patch({ account: null });
@@ -101,7 +111,7 @@ function Shell() {
         <button onClick={() => go(s.account ? 'profile' : 'auth')} className="katoba-btn-primary rounded-lg px-3 py-1.5 text-sm font-semibold">{s.account ? <span className="max-w-[6rem] truncate">{s.account.name}</span> : <><span className="sm:hidden">Вход</span><span className="hidden sm:inline">Вход / Регистрация</span></>}</button>
         {s.account && <button type="button" onClick={logout} className="katoba-btn-secondary rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="Выйти из аккаунта">Выйти</button>}
         <Menu onLogout={logout} /></div></div></header>
-    <main className="mx-auto max-w-5xl px-4 pb-16 pt-6"><Router /></main>
+    <main className="mx-auto max-w-5xl px-4 pb-16 pt-6">{announcement && !announcementHidden && <section role="status" className="mb-5 flex flex-wrap items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-950"><div className="min-w-0 flex-1"><h2 className="font-bold">{announcement.title}</h2><p className="mt-1 whitespace-pre-wrap text-sm">{announcement.message}</p></div><button type="button" className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold hover:bg-amber-100" onClick={() => setAnnouncementHidden(true)}>Скрыть</button></section>}<Router /></main>
     <Footer />
     <PageEditor pageKey={s.view || 'home'} />
     <nav aria-label="Основная навигация" className="fixed inset-x-3 z-10 flex gap-1 rounded-2xl border bg-white p-1.5 shadow-lg md:hidden" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)' }}>{TABS.map(t => <button key={t.id} onClick={() => go(t.id)} className={`flex-1 rounded-xl py-2.5 text-[13px] font-semibold transition ${s.tab === t.id ? 'bg-rose-600 text-white shadow' : 'text-slate-600 active:bg-slate-100'}`}>{t.ru}</button>)}</nav>
