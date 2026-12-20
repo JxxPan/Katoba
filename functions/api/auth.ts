@@ -1,7 +1,7 @@
 interface D1Result<T = unknown> { results?: T[]; success: boolean }
 interface D1Stmt { bind(...values: unknown[]): D1Stmt; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<D1Result> }
 interface D1Database { prepare(sql: string): D1Stmt }
-interface Env { USERS_DB: D1Database; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string; ADMIN_EMAIL?: string }
+interface Env { USERS_DB: D1Database; ADMIN_KV?: { get(key: string): Promise<string | null>; put(key: string, value: string): Promise<void> }; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string; ADMIN_EMAIL?: string }
 interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null; role: string }
 type UserPublic = { id: string; email: string; name: string; role: string }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -154,10 +154,25 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!user) return fail('Не удалось войти через Google.',500);
     return json({ ...(await issue(user, env)), created });
   }
-  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list') {
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
     if (!actor || actor.email.toLowerCase() !== env.ADMIN_EMAIL.toLowerCase()) return fail('Недостаточно прав для управления пользователями.', 403);
+    if (action === 'admin-content-load') {
+      if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
+      const stored = await env.ADMIN_KV.get('katoba:published-content');
+      if (!stored) return json({ content: null });
+      try { return json({ content: JSON.parse(stored) }); } catch { return fail('Опубликованное содержимое в KV повреждено.', 500); }
+    }
+    if (action === 'admin-content-publish') {
+      if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
+      const content = body.content;
+      if (!content || typeof content !== 'object' || Array.isArray(content) || !Array.isArray(content.courses) || !Array.isArray(content.levels) || !Array.isArray(content.lessons) || !Array.isArray(content.questions)) return fail('Структура содержимого не прошла проверку.');
+      const serialized = JSON.stringify(content);
+      if (serialized.length > 1_000_000) return fail('Размер содержимого превышает лимит 1 МБ.', 413);
+      await env.ADMIN_KV.put('katoba:published-content', serialized);
+      return json({ saved: true, bytes: serialized.length, savedAt: new Date().toISOString() });
+    }
     if (action === 'admin-users-list') {
       const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
       return json({ users: rows.results ?? [], total: (rows.results ?? []).length });
