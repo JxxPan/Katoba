@@ -16,8 +16,12 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const authorization = request.headers.get('Authorization') ?? '';
   const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
   if (!token || !(await equalSecret(token, env.ADMIN_SECRET))) return json({ error: 'Доступ запрещён.' }, 401);
+  const declaredLength = Number(request.headers.get('Content-Length') || 0);
+  if (declaredLength > 1_100_000) return json({ error: 'Размер запроса превышает лимит.' }, 413);
   let body: { action?: string; key?: string; value?: unknown };
   try { body = await request.json() as typeof body; } catch { return json({ error: 'Некорректный JSON.' }, 400); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Тело запроса должно быть JSON-объектом.' }, 400);
+  if (JSON.stringify(body).length > 1_100_000) return json({ error: 'Размер запроса превышает лимит.' }, 413);
   if (typeof body.key !== 'string' || !/^katoba:(admin:changes|repo-file:[\w./-]{1,180})$/.test(body.key)) return json({ error: 'Недопустимый ключ.' }, 400);
   if (body.action === 'read') {
     const value = await env.ADMIN_KV.get(body.key);

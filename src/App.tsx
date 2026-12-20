@@ -70,11 +70,15 @@ function Shell() {
       try {
         const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'session' }) });
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error('Сессия недействительна');
+        if (response.status === 401) {
+          try { localStorage.removeItem('katoba:auth:token'); } catch { /* браузерное хранилище недоступно */ }
+          if (alive) patch({ account: null });
+          return;
+        }
+        if (!response.ok) return; // transient server error must not destroy a valid local session
         if (alive) patch({ ...(result.profile && typeof result.profile === 'object' ? result.profile : {}), account: result.user });
       } catch {
-        try { localStorage.removeItem('katoba:auth:token'); } catch { /* браузерное хранилище недоступно */ }
-        if (alive) patch({ account: null });
+        // Network/offline errors are transient; preserve the stored token and account state.
       }
     })();
     return () => { alive = false; };
