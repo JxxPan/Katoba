@@ -2,15 +2,15 @@ interface D1Result<T = unknown> { results?: T[]; success: boolean }
 interface D1Stmt { bind(...values: unknown[]): D1Stmt; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<D1Result> }
 interface D1Database { prepare(sql: string): D1Stmt }
 interface Env { USERS_DB: D1Database; ADMIN_KV?: { get(key: string): Promise<string | null>; put(key: string, value: string): Promise<void>; delete(key: string): Promise<void> }; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string; ADMIN_EMAIL?: string }
-interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null; role: string; auth_version: number }
-type UserPublic = { id: string; email: string; name: string; role: string }
+interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null; role: string; auth_version: number; premium_until: number | null; premium_lifetime: number }
+type UserPublic = { id: string; email: string; name: string; role: string; premium: boolean; premiumUntil: number | null; premiumLifetime: boolean }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 const fail = (message: string, status = 400) => json({ error: message }, status);
 const enc = new TextEncoder();
 const b64u = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 const fromB64u = (value: string) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
 const roleRu = (role: string): string => ({ student: 'ученик', editor: 'редактор', admin: 'администратор' }[role] ?? role);
-const publicUser = (u: UserRow, env?: Env): UserPublic => ({ id: u.id, email: u.email, name: u.name, role: env?.ADMIN_EMAIL && u.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'администратор' : roleRu(u.role) });
+const publicUser = (u: UserRow, env?: Env): UserPublic => { const premiumLifetime = Number(u.premium_lifetime ?? 0) === 1; const premiumUntil = u.premium_until == null ? null : Number(u.premium_until); const premium = premiumLifetime || (premiumUntil !== null && premiumUntil > Math.floor(Date.now() / 1000)); return { id: u.id, email: u.email, name: u.name, role: env?.ADMIN_EMAIL && u.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'администратор' : roleRu(u.role), premium, premiumUntil, premiumLifetime }; };
 async function passwordHash(password: string, salt?: Uint8Array) {
   const s = salt ?? crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
@@ -62,7 +62,7 @@ async function authUser(request: Request, env: Env): Promise<UserRow | null> {
   if (!header.startsWith('Bearer ')) return null;
   const claims = await verifyToken(header.slice(7), env.AUTH_SECRET);
   if (!claims) return null;
-  const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version FROM users WHERE id = ?').bind(claims.sub).first<UserRow>();
+  const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version,premium_until,premium_lifetime FROM users WHERE id = ?').bind(claims.sub).first<UserRow>();
   if (!user || Number(user.auth_version) !== claims.ver) return null;
   return user;
 }
@@ -93,14 +93,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const profile = body.profile && typeof body.profile === 'object' && JSON.stringify(body.profile).length <= 500000 ? JSON.stringify(body.profile) : null;
     try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,password_hash,profile_json) VALUES (?,?,?,?,?)').bind(id,email,name,hashed,profile).run(); }
     catch { return fail('Аккаунт с таким email уже существует.', 409); }
-    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version FROM users WHERE id = ?').bind(id).first<UserRow>();
+    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version,premium_until,premium_lifetime FROM users WHERE id = ?').bind(id).first<UserRow>();
     if (!user) return fail('Не удалось создать аккаунт.', 500);
     return json(await issue(user, env), 201);
   }
   if (action === 'login') {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
-    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version FROM users WHERE email = ?').bind(email).first<UserRow>();
+    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version,premium_until,premium_lifetime FROM users WHERE email = ?').bind(email).first<UserRow>();
     if (!user?.password_hash || !(await verifyPassword(password, user.password_hash))) return fail('Неверный email или пароль.', 401);
     return json(await issue(user, env));
   }
@@ -145,10 +145,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const claims: any = await response.json();
     if (claims.aud !== env.GOOGLE_CLIENT_ID || !['accounts.google.com','https://accounts.google.com'].includes(claims.iss) || claims.email_verified !== 'true' || !claims.sub || !claims.email) return fail('Токен Google не прошёл проверку.', 401);
     const email = String(claims.email).toLowerCase(); const name = String(claims.name || claims.email).slice(0,80);
-    let user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version FROM users WHERE google_sub = ?').bind(String(claims.sub)).first<UserRow>();
+    let user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version,premium_until,premium_lifetime FROM users WHERE google_sub = ?').bind(String(claims.sub)).first<UserRow>();
     let created = false;
     if (!user) {
-      const byEmail = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE email = ?').bind(email).first<UserRow>();
+      const byEmail = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,premium_until,premium_lifetime FROM users WHERE email = ?').bind(email).first<UserRow>();
       if (byEmail) {
         // Never attach a Google identity to an existing account solely by matching email.
         // This prevents account takeover where the existing account is password-based or owner/admin.
@@ -157,13 +157,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
         const id = crypto.randomUUID(); const profile = body.profile && typeof body.profile === 'object' && JSON.stringify(body.profile).length <= 500000 ? JSON.stringify(body.profile) : null;
         try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,google_sub,profile_json) VALUES (?,?,?,?,?)').bind(id,email,name,String(claims.sub),profile).run(); created = true; }
         catch { return fail('Аккаунт с таким email уже существует. Войдите по email и паролю.',409); }
-        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(id).first<UserRow>();
+        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,premium_until,premium_lifetime FROM users WHERE id = ?').bind(id).first<UserRow>();
       }
     }
     if (!user) return fail('Не удалось войти через Google.',500);
     return json({ ...(await issue(user, env)), created });
   }
-  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear') {
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
@@ -171,7 +171,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const actorRole = roleRu(actor.role);
     const isAdministrator = isOwner || actorRole === 'администратор';
     const isEditor = isAdministrator || actorRole === 'редактор';
-    if ((action === 'admin-users-list' || action === 'admin-audit-list' || action === 'admin-user-role' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear') && !isAdministrator) return fail('Для этого действия нужна роль администратора.', 403);
+    if ((action === 'admin-users-list' || action === 'admin-audit-list' || action === 'admin-user-role' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set') && !isAdministrator) return fail('Для этого действия нужна роль администратора.', 403);
     if ((action === 'admin-content-load' || action === 'admin-content-publish') && !isEditor) return fail('Для публикации материалов нужна роль редактора или администратора.', 403);
     if (action === 'admin-user-role' && !isOwner) return fail('Назначать роли может только владелец Katoba.', 403);
     if (action === 'admin-content-load') {
@@ -222,6 +222,33 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (action === 'admin-audit-list') {
       const rows = await env.USERS_DB.prepare('SELECT id,actor_email,action,target_id,target_email,old_role,new_role,created_at FROM admin_audit_log ORDER BY created_at DESC LIMIT 300').bind().run();
       return json({ entries: rows.results ?? [], total: (rows.results ?? []).length });
+    }
+    if (action === 'admin-premium-set') {
+      const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
+      const premiumAction = body.premiumAction;
+      if (!userId || !['grant','lifetime','revoke'].includes(premiumAction)) return fail('Укажите аккаунт и допустимое действие Premium.');
+      const target = await env.USERS_DB.prepare('SELECT id,email FROM users WHERE id = ?').bind(userId).first<{id:string;email:string}>();
+      if (!target) return fail('Пользователь не найден.',404);
+      const now = Math.floor(Date.now() / 1000);
+      if (premiumAction === 'grant') {
+        const days = Number(body.days);
+        if (!Number.isInteger(days) || days < 1 || days > 3650) return fail('Срок Premium должен быть от 1 до 3650 дней.');
+        const current = await env.USERS_DB.prepare('SELECT premium_until,premium_lifetime FROM users WHERE id = ?').bind(userId).first<{premium_until:number|null;premium_lifetime:number}>();
+        if (Number(current?.premium_lifetime ?? 0) === 1) return fail('У пользователя уже действует бессрочный Premium. Сначала отзовите его.',409);
+        const base = Math.max(now, Number(current?.premium_until ?? 0));
+        const until = base + days * 86400;
+        await env.USERS_DB.prepare('UPDATE users SET premium_until = ?, premium_lifetime = 0 WHERE id = ?').bind(until,userId).run();
+        await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'premium_granted',target.id,target.email,null,String(days)+' дней').run();
+        return json({saved:true,premium:true,premiumUntil:until,premiumLifetime:false});
+      }
+      if (premiumAction === 'lifetime') {
+        await env.USERS_DB.prepare('UPDATE users SET premium_until = NULL, premium_lifetime = 1 WHERE id = ?').bind(userId).run();
+        await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'premium_lifetime_granted',target.id,target.email,null,'бессрочно').run();
+        return json({saved:true,premium:true,premiumUntil:null,premiumLifetime:true});
+      }
+      await env.USERS_DB.prepare('UPDATE users SET premium_until = NULL, premium_lifetime = 0 WHERE id = ?').bind(userId).run();
+      await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'premium_revoked',target.id,target.email,null,'отозван').run();
+      return json({saved:true,premium:false,premiumUntil:null,premiumLifetime:false});
     }
     const id = typeof body.userId === 'string' ? body.userId.trim() : '';
     const role = body.role;
