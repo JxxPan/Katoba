@@ -16,7 +16,7 @@ async function claims(request: Request, env: Env): Promise<{sub:string;exp:numbe
   } catch { return null; }
 }
 async function admin(request: Request, env: Env): Promise<{id:string;email:string}|null> {
-  if (!env.ADMIN_EMAIL?.trim()) return null;
+  if (!env.AUTH_SECRET) return null;
   const c = await claims(request, env); if (!c) return null;
   const user = await env.USERS_DB.prepare('SELECT id,email FROM users WHERE id = ?').bind(c.sub).first<{id:string;email:string}>();
   return user && user.email.toLowerCase() === env.ADMIN_EMAIL.trim().toLowerCase() ? user : null;
