@@ -9,7 +9,7 @@ import QuestionCard from '../components/QuestionCard';
 const FAQ: [string, string][] = [
   ['Что такое JLPT?', 'Официальный экзамен по японскому языку (Japanese-Language Proficiency Test), его проводят Japan Foundation и JEES. Пять уровней: от N5 (начальный) до N1 (продвинутый).'],
   ['Чем отличаются режимы практики?', 'Быстрая практика — разминка с мгновенным итогом. Режим обучения — свой темп, пауза и разбор. Реальный экзамен — таймер, секции и аудио один раз, как на тесте.'],
-  ['Это бесплатно?', 'Каркас открыт без регистрации. Расширенные возможности (VIP) пока обозначены слотами, цены не заданы.'],
+  ['Это бесплатно?', 'Каркас открыт без регистрации. Расширенные возможности Premium пока развиваются; онлайн-оплата и цены ещё не подключены.'],
   ['Где посмотреть свои ответы и ошибки?', 'В Профиле: история попыток, статистика и работа над ошибками.'],
 ];
 const BENEFITS: [string, string][] = [
@@ -74,7 +74,7 @@ export default function Home() {
     {note && <section><H sub="Пример заметки преподавателя из Урока 1 (Minna no Nihongo, N5)">Живой пример урока</H><Card className="bg-amber-50"><p className="text-sm">{note.teacherNote}</p><Btn className="mt-3" onClick={() => go('learn.lesson.minna.N5.1')}>Открыть Урок 1 →</Btn></Card></section>}
     <section><H sub="Начните бесплатно, расширяйте по мере необходимости">Тарифы</H>
       <div className="grid gap-4 md:grid-cols-2"><Card><b>Бесплатно</b><p className="text-2xl font-bold">0 ₽</p><ul className="mt-2 list-disc pl-5 text-sm"><li>Быстрая практика и режим обучения</li><li>Уроки, словарь и грамматика с разбором</li><li>Smart Review до 20 карточек в день</li></ul><Btn className="mt-3" onClick={() => go('practice')}>Начать бесплатно</Btn></Card>
-        <Card className="border-rose-300"><b>VIP (расширенный режим)</b><p className="text-2xl font-bold">Цена уточняется</p><ul className="mt-2 list-disc pl-5 text-sm"><li>Полные экзамены и реальный режим без ограничений</li><li>Подробный анализ слабых мест</li><li>Безлимитный Smart Review</li></ul><Btn className="mt-3" onClick={() => go('stub.vip')}>Узнать о VIP</Btn></Card></div></section>
+        <Card className="border-rose-300"><b>Katoba Premium ✦</b><p className="text-2xl font-bold">Доступ по статусу</p><ul className="mt-2 list-disc pl-5 text-sm"><li>Полные экзамены и реальный режим без ограничений</li><li>Подробный анализ слабых мест</li><li>Безлимитный Smart Review</li></ul><Btn className="mt-3" onClick={() => go('premium')}>Подробнее о Premium</Btn></Card></div></section>
     <section><H>Частые вопросы</H><div className="space-y-2">{FAQ.map(([q, a], i) => <div key={q} className="rounded-xl border bg-white"><button onClick={() => setFaq(faq === i ? null : i)} className="flex w-full justify-between px-4 py-3 text-left font-medium">{q}<span>{faq === i ? '−' : '+'}</span></button>{faq === i && <p className="px-4 pb-3 text-sm text-slate-600">{a}</p>}</div>)}</div></section>
     <Card className="text-center"><h2 className="text-xl font-bold">Начните первый урок — бесплатно</h2><p className="text-sm text-slate-500">Выберите уровень и любой учебник. Карта не нужна.</p>
       <div className="mt-3 flex flex-wrap justify-center gap-2"><Btn onClick={() => go('learn.lesson.minna.N5.1')}>Начать Урок 1</Btn><Btn kind="ghost" onClick={() => go('learn')}>Все курсы</Btn></div></Card>
