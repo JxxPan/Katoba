@@ -114,7 +114,7 @@ function Shell() {
       <nav aria-label="Основная навигация" className="ml-4 hidden gap-1 rounded-xl bg-slate-100 p-1 md:flex">{TABS.map(t => link(t.id, t.ru))}{link('tools', 'Инструменты')}</nav>
       <div className="ml-auto flex items-center gap-2">
         {s.account && <span title="Серия дней занятий" className="katoba-tag-pine hidden rounded-full px-2.5 py-1 text-sm sm:inline">Серия {streakOf(s.days)}</span>}
-        {s.account?.premium && <button type="button" onClick={() => go('premium')} title={s.account.premiumLifetime ? 'Premium действует бессрочно' : 'Premium активен'} className="rounded-full border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 px-2.5 py-1 text-xs font-extrabold text-amber-800 shadow-sm">✦ Premium</button>
+        {s.account?.premium && <button type="button" onClick={() => go('premium')} title={s.account.premiumLifetime ? 'Premium действует бессрочно' : 'Premium активен'} className="rounded-full border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 px-2.5 py-1 text-xs font-extrabold text-amber-800 shadow-sm">✦ Premium</button>}
         <button onClick={() => go(s.account ? 'profile' : 'auth')} className="katoba-btn-primary rounded-lg px-3 py-1.5 text-sm font-semibold">{s.account ? <span className="max-w-[6rem] truncate">{s.account.name}</span> : <><span className="sm:hidden">Вход</span><span className="hidden sm:inline">Вход / Регистрация</span></>}</button>
         {s.account && <button type="button" onClick={logout} className="katoba-btn-secondary rounded-lg px-2.5 py-1.5 text-xs font-semibold" title="Выйти из аккаунта">Выйти</button>}
         <Menu onLogout={logout} /></div></div></header>
