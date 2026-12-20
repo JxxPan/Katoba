@@ -6,7 +6,7 @@ export const KEYS = { user: 'katoba:v2:user', content: 'katoba:v2:content', admi
 
 export interface State {
   schema: number; updatedAt: string; level: LevelId; tab: string; view: string;
-  account: { name: string; email: string; role?: string } | null;
+  account: { name: string; email: string; role?: string; premium?: boolean; premiumUntil?: number | null; premiumLifetime?: boolean } | null;
   days: string[]; done: string[]; review: ReviewItem[]; mistakes: MistakeItem[]; attempts: Attempt[];
   furigana: boolean; compact: boolean; reviewed: Record<string, number>;
 }
@@ -30,7 +30,7 @@ export function migrateUser(raw: any): State {
   return {
     schema: SCHEMA, updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : '',
     level: LEVELS_OK.includes(r.level) ? r.level : 'N5', tab: typeof r.tab === 'string' ? r.tab : 'home', view: typeof r.view === 'string' ? r.view : 'home',
-    account: r.account && typeof r.account.email === 'string' ? { name: String(r.account.name ?? ''), email: r.account.email, ...(typeof r.account.role === 'string' ? { role: r.account.role } : {}) } : null,
+    account: r.account && typeof r.account.email === 'string' ? { name: String(r.account.name ?? ''), email: r.account.email, ...(typeof r.account.role === 'string' ? { role: r.account.role } : {}), ...(typeof r.account.premium === 'boolean' ? { premium: r.account.premium } : {}), ...(typeof r.account.premiumUntil === 'number' || r.account.premiumUntil === null ? { premiumUntil: r.account.premiumUntil } : {}), ...(typeof r.account.premiumLifetime === 'boolean' ? { premiumLifetime: r.account.premiumLifetime } : {}) } : null,
     days: list(r.days).filter(d => typeof d === 'string'), done: list(r.done).filter(d => typeof d === 'string'),
     review: list(r.review).filter(x => x && x.id).map((x): ReviewItem => ({ id: String(x.id), kind: ['word', 'kanji', 'grammar'].includes(x.kind) ? x.kind : 'word', title: String(x.title ?? ''), due: String(x.due ?? ''), front: x.front, back: x.back, step: num(x.step, 0), reps: num(x.reps, 0), ok: num(x.ok, 0), fail: num(x.fail, 0), upd: typeof x.upd === 'string' ? x.upd : '', intervalDays: num(x.intervalDays, [1, 3, 7, 14, 30, 60][Math.min(Math.max(num(x.step, 0), 0), 5)]), easeFactor: Math.min(3.5, Math.max(1.3, num(x.easeFactor, 2.5))), lapses: num(x.lapses, num(x.fail, 0)), introducedAt: typeof x.introducedAt === 'string' ? x.introducedAt : '', lastReviewed: typeof x.lastReviewed === 'string' ? x.lastReviewed : '' })),
     mistakes: list(r.mistakes).filter(x => x && x.id).map((x): MistakeItem => ({ id: String(x.id), questionId: String(x.questionId ?? ''), picked: typeof x.picked === 'number' ? x.picked : null, correct: typeof x.correct === 'number' ? x.correct : undefined, at: String(x.at ?? '') })),
