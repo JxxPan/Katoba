@@ -1,7 +1,7 @@
 interface D1Result<T = unknown> { results?: T[]; success: boolean }
 interface D1Stmt { bind(...values: unknown[]): D1Stmt; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<D1Result> }
 interface D1Database { prepare(sql: string): D1Stmt }
-interface Env { USERS_DB: D1Database; ADMIN_KV?: { get(key: string): Promise<string | null>; put(key: string, value: string): Promise<void> }; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string; ADMIN_EMAIL?: string }
+interface Env { USERS_DB: D1Database; ADMIN_KV?: { get(key: string): Promise<string | null>; put(key: string, value: string): Promise<void>; delete(key: string): Promise<void> }; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string; ADMIN_EMAIL?: string }
 interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null; role: string }
 type UserPublic = { id: string; email: string; name: string; role: string }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -155,7 +155,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!user) return fail('Не удалось войти через Google.',500);
     return json({ ...(await issue(user, env)), created });
   }
-  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish') {
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
@@ -163,7 +163,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const actorRole = roleRu(actor.role);
     const isAdministrator = isOwner || actorRole === 'администратор';
     const isEditor = isAdministrator || actorRole === 'редактор';
-    if ((action === 'admin-users-list' || action === 'admin-audit-list' || action === 'admin-user-role') && !isAdministrator) return fail('Для этого действия нужна роль администратора.', 403);
+    if ((action === 'admin-users-list' || action === 'admin-audit-list' || action === 'admin-user-role' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear') && !isAdministrator) return fail('Для этого действия нужна роль администратора.', 403);
     if ((action === 'admin-content-load' || action === 'admin-content-publish') && !isEditor) return fail('Для публикации материалов нужна роль редактора или администратора.', 403);
     if (action === 'admin-user-role' && !isOwner) return fail('Назначать роли может только владелец Katoba.', 403);
     if (action === 'admin-content-load') {
@@ -181,6 +181,30 @@ async function handle(request: Request, env: Env): Promise<Response> {
       await env.ADMIN_KV.put('katoba:published-content', serialized);
       await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'content_published','katoba:published-content','Общий контент Katoba',null,'published').run();
       return json({ saved: true, bytes: serialized.length, savedAt: new Date().toISOString() });
+    }
+    if (action === 'admin-announcement-get') {
+      if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
+      const stored = await env.ADMIN_KV.get('katoba:announcement');
+      if (!stored) return json({ announcement: null });
+      try { return json({ announcement: JSON.parse(stored) }); } catch { return fail('Объявление в KV повреждено.', 500); }
+    }
+    if (action === 'admin-announcement-save') {
+      if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
+      const title = typeof body.title === 'string' ? body.title.trim() : '';
+      const message = typeof body.message === 'string' ? body.message.trim() : '';
+      const active = body.active === true;
+      if (title.length < 1 || title.length > 120) return fail('Заголовок должен содержать от 1 до 120 символов.');
+      if (message.length < 1 || message.length > 2000) return fail('Текст объявления должен содержать от 1 до 2000 символов.');
+      const announcement = { title, message, active, updatedAt: new Date().toISOString(), updatedBy: actor.email };
+      await env.ADMIN_KV.put('katoba:announcement', JSON.stringify(announcement));
+      await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,active?'announcement_published':'announcement_deactivated','katoba:announcement','Объявление Katoba',null,active?'active':'inactive').run();
+      return json({ saved: true, announcement });
+    }
+    if (action === 'admin-announcement-clear') {
+      if (!env.ADMIN_KV || !env.ADMIN_KV.delete) return fail('Облачное хранилище не подключено.', 503);
+      await env.ADMIN_KV.delete('katoba:announcement');
+      await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'announcement_deleted','katoba:announcement','Объявление Katoba',null,'deleted').run();
+      return json({ saved: true });
     }
     if (action === 'admin-users-list') {
       const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at FROM users ORDER BY created_at DESC LIMIT 500').bind().run();

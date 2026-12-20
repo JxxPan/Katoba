@@ -46,6 +46,8 @@ All actions are POST JSON to `/api/auth`:
 - `admin-users-list`: list up to 500 accounts; available to the owner and accounts with the administrator role.
 - `admin-user-role`: update an account role (`ученик`, `редактор`, `администратор`); available only to the owner account matching `ADMIN_EMAIL`.
 - `admin-content-load` / `admin-content-publish`: load or publish shared learning content in Cloudflare KV; available to editors and administrators.
+- `admin-announcement-get` / `admin-announcement-save` / `admin-announcement-clear`: manage the public announcement; available to administrators.
+- `GET /api/announcement`: returns the active public announcement, if one is set.
 
 The auth endpoint is same-origin relative to the frontend. If the frontend is hosted on a different domain from this Worker, configure a same-origin proxy or update the API URL and CORS policy deliberately; do not broadly enable wildcard CORS for authenticated requests.
 
