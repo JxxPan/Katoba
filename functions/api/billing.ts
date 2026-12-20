@@ -35,14 +35,15 @@ const planDetails = {
   lifetime: { priceKey: 'STRIPE_PRICE_LIFETIME', days: 0, label: 'Katoba Premium · бессрочно' },
 } as const;
 type Plan = keyof typeof planDetails;
+const isPlan = (value: unknown): value is Plan => typeof value === 'string' && Object.prototype.hasOwnProperty.call(planDetails, value);
 export async function checkoutPost({ request, env }: { request: Request; env: Env }) {
   if (request.method !== 'POST') return fail('Метод не поддерживается.',405);
   if (!env.STRIPE_SECRET_KEY) return fail('Оплата пока не настроена: отсутствует STRIPE_SECRET_KEY.',503);
   const user = await authenticate(request, env);
   if (!user) return fail('Войдите в аккаунт для покупки Premium.',401);
   let body: any; try { body = await request.json(); } catch { return fail('Некорректный JSON.'); }
-  const plan = body?.plan as Plan;
-  if (!(plan in planDetails)) return fail('Выберите доступный тариф Premium.');
+  const plan = body?.plan;
+  if (!isPlan(plan)) return fail('Выберите доступный тариф Premium.');
   const details = planDetails[plan];
   const priceId = env[details.priceKey];
   if (!priceId) return fail('Для выбранного тарифа не настроен Stripe Price ID.',503);
@@ -85,8 +86,8 @@ export async function webhookPost({ request, env }: { request: Request; env: Env
   const session = event.data?.object;
   if (session?.mode !== 'payment' || session?.payment_status !== 'paid') return json({received:true,ignored:true});
   const userId = session.metadata?.userId || session.client_reference_id;
-  const plan = session.metadata?.plan as Plan;
-  if (typeof userId !== 'string' || !(plan in planDetails) || typeof session.id !== 'string' || typeof event.id !== 'string') return fail('Данные оплаченной сессии неполны.',400);
+  const plan = session.metadata?.plan;
+  if (typeof userId !== 'string' || !isPlan(plan) || typeof session.id !== 'string' || typeof event.id !== 'string') return fail('Данные оплаченной сессии неполны.',400);
   const now = Math.floor(Date.now()/1000);
   const ledgerInsert = env.USERS_DB.prepare('INSERT OR IGNORE INTO billing_events (event_id,checkout_id,user_id,plan,paid_at) VALUES (?,?,?,?,?)').bind(event.id,session.id,userId,plan,now);
   // D1 batch runs transactionally. The entitlement update is conditional on the
