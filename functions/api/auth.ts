@@ -159,7 +159,6 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const actor = await authUser(request, env);
     if (!actor || actor.email.toLowerCase() !== env.ADMIN_EMAIL.toLowerCase()) return fail('Недостаточно прав для управления пользователями.', 403);
     if (action === 'admin-users-list') {
-      const result = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at FROM users ORDER BY created_at DESC LIMIT 500').bind().first<any>();
       const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
       return json({ users: rows.results ?? [], total: (rows.results ?? []).length });
     }
