@@ -71,7 +71,11 @@ async function issue(user: UserRow, env: Env) {
 async function handle(request: Request, env: Env): Promise<Response> {
   if (!env.USERS_DB || !env.AUTH_SECRET) return fail('Сервер авторизации ещё не настроен (D1, AUTH_SECRET).', 503);
   if (request.method !== 'POST') return fail('Метод не поддерживается.', 405);
+  const declaredLength = Number(request.headers.get('Content-Length') || 0);
+  if (declaredLength > 600_000) return fail('Размер запроса слишком велик.', 413);
   let body: any; try { body = await request.json(); } catch { return fail('Некорректный JSON.'); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return fail('Тело запроса должно быть JSON-объектом.');
+  if (JSON.stringify(body).length > 600_000) return fail('Размер запроса слишком велик.', 413);
   const action = body?.action;
   if (action === 'register') {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -79,6 +83,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const password = typeof body.password === 'string' ? body.password : '';
     if (name.length < 2 || name.length > 80) return fail('Имя должно содержать от 2 до 80 символов.');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return fail('Введите корректный email.');
+    if (env.ADMIN_EMAIL && email === env.ADMIN_EMAIL.trim().toLowerCase()) return fail('Регистрация владельца доступна только через заранее созданный защищённый аккаунт.', 403);
     if (password.length < 8 || password.length > 128) return fail('Пароль должен содержать от 8 до 128 символов.');
     const exists = await env.USERS_DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
     if (exists) return fail('Аккаунт с таким email уже существует.', 409);
@@ -143,8 +148,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!user) {
       const byEmail = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE email = ?').bind(email).first<UserRow>();
       if (byEmail) {
-        await env.USERS_DB.prepare('UPDATE users SET google_sub = ? WHERE id = ? AND google_sub IS NULL').bind(String(claims.sub),byEmail.id).run();
-        user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(byEmail.id).first<UserRow>();
+        // Never attach a Google identity to an existing account solely by matching email.
+        // This prevents account takeover where the existing account is password-based or owner/admin.
+        return fail('Этот email уже зарегистрирован. Войдите в существующий аккаунт; привязка Google пока не поддерживается.', 409);
       } else {
         const id = crypto.randomUUID(); const profile = body.profile && typeof body.profile === 'object' && JSON.stringify(body.profile).length <= 500000 ? JSON.stringify(body.profile) : null;
         try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,google_sub,profile_json) VALUES (?,?,?,?,?)').bind(id,email,name,String(claims.sub),profile).run(); created = true; }
