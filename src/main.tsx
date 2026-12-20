@@ -2,6 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
+import './styles/katoba-builder-polish-v2.css';
+import './styles/admin-unified-polish.css';
 import './styles/katoba-theme.css';
 import './styles/admin-builder-polish.css';
 import './styles/katoba-builder-workspace.css';
