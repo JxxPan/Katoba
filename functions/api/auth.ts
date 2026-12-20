@@ -1,15 +1,15 @@
 interface D1Result<T = unknown> { results?: T[]; success: boolean }
 interface D1Stmt { bind(...values: unknown[]): D1Stmt; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<D1Result> }
 interface D1Database { prepare(sql: string): D1Stmt }
-interface Env { USERS_DB: D1Database; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string }
+interface Env { USERS_DB: D1Database; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string; ADMIN_EMAIL?: string }
 interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null }
-type UserPublic = { id: string; email: string; name: string }
+type UserPublic = { id: string; email: string; name: string; role: 'admin' | 'student' }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 const fail = (message: string, status = 400) => json({ error: message }, status);
 const enc = new TextEncoder();
 const b64u = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 const fromB64u = (value: string) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
-const publicUser = (u: UserRow): UserPublic => ({ id: u.id, email: u.email, name: u.name });
+const publicUser = (u: UserRow, env: Env): UserPublic => ({ id: u.id, email: u.email, name: u.name, role: env.ADMIN_EMAIL?.trim().toLowerCase() === u.email.toLowerCase() ? 'admin' : 'student' });
 async function passwordHash(password: string, salt?: Uint8Array) {
   const s = salt ?? crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
@@ -65,7 +65,7 @@ async function authUser(request: Request, env: Env): Promise<UserRow | null> {
 }
 async function issue(user: UserRow, env: Env) {
   const now = Math.floor(Date.now() / 1000);
-  return { token: await sign({ sub: user.id, iat: now, exp: now + 60 * 60 * 24 * 14 }, env.AUTH_SECRET), user: publicUser(user), profile: user.profile_json ? JSON.parse(user.profile_json) : null };
+  return { token: await sign({ sub: user.id, iat: now, exp: now + 60 * 60 * 24 * 14 }, env.AUTH_SECRET), user: publicUser(user, env), profile: user.profile_json ? JSON.parse(user.profile_json) : null };
 }
 async function handle(request: Request, env: Env): Promise<Response> {
   if (!env.USERS_DB || !env.AUTH_SECRET) return fail('Сервер авторизации ещё не настроен (D1, AUTH_SECRET).', 503);
@@ -156,7 +156,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (action === 'session' || action === 'profile-get') {
     const user = await authUser(request, env); if (!user) return fail('Сессия истекла. Войдите снова.',401);
-    return json({ user: publicUser(user), profile: user.profile_json ? JSON.parse(user.profile_json) : null });
+    return json({ user: publicUser(user, env), profile: user.profile_json ? JSON.parse(user.profile_json) : null });
   }
   if (action === 'profile-save') {
     const user = await authUser(request, env); if (!user) return fail('Сессия истекла. Войдите снова.',401);
