@@ -157,3 +157,140 @@ body { background: var(--katoba-paper); color: var(--katoba-ink); transition: ba
 @media (prefers-reduced-motion: reduce) {
   body, .katoba-page, .katoba-card, .katoba-btn-primary { transition: none !important; }
 }
+
+
+/* Единая визуальная система всех разделов админ-панели Katoba. */
+.katoba-admin-main {
+  --admin-surface: var(--katoba-card);
+  --admin-surface-soft: color-mix(in srgb, var(--katoba-pine) 5%, var(--katoba-card));
+  --admin-accent-soft: color-mix(in srgb, var(--katoba-vermilion) 8%, var(--katoba-card));
+  --admin-control-bg: var(--katoba-card);
+  --admin-control-border: var(--katoba-border);
+  color: var(--katoba-ink);
+}
+.katoba-admin-main > section,
+.katoba-admin-main > .space-y-4,
+.katoba-admin-main > .space-y-3,
+.katoba-admin-main > .rounded-xl,
+.katoba-admin-main > .rounded-2xl {
+  color: var(--katoba-ink);
+}
+.katoba-admin-main .bg-white,
+.katoba-admin-main .bg-slate-50,
+.katoba-admin-main .bg-slate-100 {
+  background-color: var(--admin-surface) !important;
+}
+.katoba-admin-main .bg-rose-50,
+.katoba-admin-main .bg-red-50 {
+  background-color: var(--admin-accent-soft) !important;
+}
+.katoba-admin-main .bg-emerald-50,
+.katoba-admin-main .bg-green-50 {
+  background-color: color-mix(in srgb, var(--katoba-pine) 10%, var(--admin-surface)) !important;
+}
+.katoba-admin-main .bg-amber-50,
+.katoba-admin-main .bg-yellow-50 {
+  background-color: color-mix(in srgb, var(--katoba-sand) 22%, var(--admin-surface)) !important;
+}
+.katoba-admin-main .text-slate-900,
+.katoba-admin-main .text-slate-800,
+.katoba-admin-main .text-slate-700,
+.katoba-admin-main .text-slate-600 { color: var(--katoba-ink) !important; }
+.katoba-admin-main .text-slate-500,
+.katoba-admin-main .text-slate-400 { color: var(--katoba-muted) !important; }
+.katoba-admin-main .border,
+.katoba-admin-main .border-t,
+.katoba-admin-main .border-b,
+.katoba-admin-main .border-slate-100,
+.katoba-admin-main .border-slate-200,
+.katoba-admin-main .border-slate-300 {
+  border-color: var(--katoba-border) !important;
+}
+.katoba-admin-main button:not(.katoba-admin-nav-item):not(.katoba-admin-brand):not(.katoba-admin-theme-toggle):not(.katoba-admin-topbar-action):not(.katoba-admin-sidebar-bottom button) {
+  border-radius: .7rem;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
+}
+.katoba-admin-main button:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--katoba-vermilion) 38%, var(--katoba-border));
+}
+.katoba-admin-main button:disabled {
+  opacity: .58;
+  cursor: not-allowed;
+}
+.katoba-admin-main input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.katoba-admin-main select,
+.katoba-admin-main textarea {
+  border: 1px solid var(--admin-control-border) !important;
+  border-radius: .7rem;
+  background: var(--admin-control-bg) !important;
+  color: var(--katoba-ink) !important;
+  box-shadow: none;
+}
+.katoba-admin-main input::placeholder,
+.katoba-admin-main textarea::placeholder { color: var(--katoba-muted); opacity: .78; }
+.katoba-admin-main input:focus,
+.katoba-admin-main select:focus,
+.katoba-admin-main textarea:focus {
+  outline: 2px solid color-mix(in srgb, var(--katoba-vermilion) 45%, transparent);
+  outline-offset: 1px;
+  border-color: var(--katoba-vermilion) !important;
+}
+.katoba-admin-main input[type="checkbox"],
+.katoba-admin-main input[type="radio"] { accent-color: var(--katoba-vermilion); }
+.katoba-admin-main table { border-collapse: separate; border-spacing: 0; color: var(--katoba-ink); }
+.katoba-admin-main table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--admin-surface-soft);
+  color: var(--katoba-muted);
+  font-size: .72rem;
+  font-weight: 750;
+  letter-spacing: .025em;
+  border-bottom: 1px solid var(--katoba-border);
+}
+.katoba-admin-main table tbody tr:hover { background: var(--admin-surface-soft); }
+.katoba-admin-main article,
+.katoba-admin-main .rounded-lg.border,
+.katoba-admin-main .rounded-xl.border {
+  border-color: var(--katoba-border);
+  background-color: var(--admin-surface);
+}
+.katoba-admin-main pre,
+.katoba-admin-main code {
+  color: var(--katoba-ink);
+  background-color: var(--admin-surface-soft);
+}
+.katoba-admin-main .rounded-lg.bg-slate-50,
+.katoba-admin-main .rounded-xl.bg-slate-50 {
+  border: 1px solid var(--katoba-border);
+  background: var(--admin-surface-soft) !important;
+}
+.katoba-admin-main .katoba-admin-panel,
+.katoba-admin-main .katoba-admin-stat {
+  background: var(--katoba-card);
+  border-color: var(--katoba-border);
+}
+.katoba-admin-main .katoba-admin-panel > header { border-color: var(--katoba-border); }
+.katoba-admin-main .katoba-admin-panel h3,
+.katoba-admin-main .katoba-admin-stat strong { color: var(--katoba-ink); }
+.katoba-admin-main .katoba-admin-panel-hint,
+.katoba-admin-main .katoba-admin-note { color: var(--katoba-muted); }
+.katoba-admin-main .katoba-admin-quick-action {
+  border: 1px solid var(--katoba-border);
+  background: var(--admin-surface-soft);
+  color: var(--katoba-ink);
+}
+.katoba-admin-main .katoba-admin-quick-action:hover { background: var(--admin-accent-soft); }
+.katoba-admin-main .katoba-admin-levels button {
+  border-color: var(--katoba-border);
+  background: var(--admin-surface-soft);
+}
+.katoba-admin-main .katoba-admin-system-rows div { border-color: var(--katoba-border); }
+.katoba-admin-main .katoba-admin-system-rows span { color: var(--katoba-muted); }
+.katoba-admin-main .katoba-admin-system-rows b { color: var(--katoba-ink); }
+@media (max-width: 640px) {
+  .katoba-admin-main > section,
+  .katoba-admin-main .space-y-4.rounded-2xl { padding: .8rem; }
+  .katoba-admin-main table { min-width: 620px; }
+  .katoba-admin-main .overflow-x-auto { max-width: 100%; }
+}
