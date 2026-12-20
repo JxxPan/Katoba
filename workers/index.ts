@@ -20,7 +20,7 @@ export default {
       return authPost({ request, env });
     }
     if (path === '/api/admin-storage') return adminStoragePost({ request, env });
-    if (path === '/api/admin/content' || path === '/api/admin/content/audit') return adminContent({ request, env });
+    if (path === '/api/admin/content' || path.startsWith('/api/admin/content/') return adminContent({ request, env });
     return env.ASSETS.fetch(request);
   },
 };
