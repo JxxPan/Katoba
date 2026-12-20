@@ -171,6 +171,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const serialized = JSON.stringify(content);
       if (serialized.length > 1_000_000) return fail('Размер содержимого превышает лимит 1 МБ.', 413);
       await env.ADMIN_KV.put('katoba:published-content', serialized);
+      await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'content_published','katoba:published-content','Общий контент Katoba',null,'published').run();
       return json({ saved: true, bytes: serialized.length, savedAt: new Date().toISOString() });
     }
     if (action === 'admin-users-list') {
