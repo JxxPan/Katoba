@@ -2,7 +2,7 @@ interface D1Result<T = unknown> { results?: T[]; success: boolean }
 interface D1Stmt { bind(...values: unknown[]): D1Stmt; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<D1Result> }
 interface D1Database { prepare(sql: string): D1Stmt }
 interface Env { USERS_DB: D1Database; ADMIN_KV?: { get(key: string): Promise<string | null>; put(key: string, value: string): Promise<void>; delete(key: string): Promise<void> }; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string; ADMIN_EMAIL?: string }
-interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null; role: string }
+interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null; role: string; auth_version: number }
 type UserPublic = { id: string; email: string; name: string; role: string }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 const fail = (message: string, status = 400) => json({ error: message }, status);
@@ -46,14 +46,14 @@ async function sign(payload: Record<string, unknown>, secret: string) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return `${data}.${b64u(new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(data))))}`;
 }
-async function verifyToken(token: string, secret: string): Promise<{ sub: string; exp: number } | null> {
+async function verifyToken(token: string, secret: string): Promise<{ sub: string; exp: number; ver: number } | null> {
   try {
     const [head, body, signature] = token.split('.');
     if (!head || !body || !signature) return null;
     const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
     if (!(await crypto.subtle.verify('HMAC', key, fromB64u(signature), enc.encode(`${head}.${body}`)))) return null;
     const payload = JSON.parse(new TextDecoder().decode(fromB64u(body)));
-    if (typeof payload.sub !== 'string' || typeof payload.exp !== 'number' || payload.exp < Math.floor(Date.now() / 1000)) return null;
+    if (typeof payload.sub !== 'string' || typeof payload.exp !== 'number' || typeof payload.ver !== 'number' || payload.exp < Math.floor(Date.now() / 1000)) return null;
     return payload;
   } catch { return null; }
 }
@@ -62,11 +62,11 @@ async function authUser(request: Request, env: Env): Promise<UserRow | null> {
   if (!header.startsWith('Bearer ')) return null;
   const claims = await verifyToken(header.slice(7), env.AUTH_SECRET);
   if (!claims) return null;
-  return env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(claims.sub).first<UserRow>();
+  const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version FROM users WHERE id = ?').bind(claims.sub).first<UserRow>();\n  if (!user || Number(user.auth_version) !== claims.ver) return null;\n  return user;
 }
 async function issue(user: UserRow, env: Env) {
   const now = Math.floor(Date.now() / 1000);
-  return { token: await sign({ sub: user.id, iat: now, exp: now + 60 * 60 * 24 * 14 }, env.AUTH_SECRET), user: publicUser(user, env), profile: user.profile_json ? JSON.parse(user.profile_json) : null };
+  return { token: await sign({ sub: user.id, ver: Number(user.auth_version ?? 0), iat: now, exp: now + 60 * 60 * 24 * 14 }, env.AUTH_SECRET), user: publicUser(user, env), profile: user.profile_json ? JSON.parse(user.profile_json) : null };
 }
 async function handle(request: Request, env: Env): Promise<Response> {
   if (!env.USERS_DB || !env.AUTH_SECRET) return fail('Сервер авторизации ещё не настроен (D1, AUTH_SECRET).', 503);
@@ -91,14 +91,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const profile = body.profile && typeof body.profile === 'object' && JSON.stringify(body.profile).length <= 500000 ? JSON.stringify(body.profile) : null;
     try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,password_hash,profile_json) VALUES (?,?,?,?,?)').bind(id,email,name,hashed,profile).run(); }
     catch { return fail('Аккаунт с таким email уже существует.', 409); }
-    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE id = ?').bind(id).first<UserRow>();
+    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version FROM users WHERE id = ?').bind(id).first<UserRow>();
     if (!user) return fail('Не удалось создать аккаунт.', 500);
     return json(await issue(user, env), 201);
   }
   if (action === 'login') {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const password = typeof body.password === 'string' ? body.password : '';
-    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE email = ?').bind(email).first<UserRow>();
+    const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version FROM users WHERE email = ?').bind(email).first<UserRow>();
     if (!user?.password_hash || !(await verifyPassword(password, user.password_hash))) return fail('Неверный email или пароль.', 401);
     return json(await issue(user, env));
   }
@@ -131,7 +131,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const user = await env.USERS_DB.prepare('SELECT id FROM users WHERE reset_token_hash = ? AND reset_expires_at > ?').bind(tokenHash, Math.floor(Date.now() / 1000)).first<{id:string}>();
     if (!user) return fail('Ссылка восстановления некорректна или истекла.', 400);
     const hashed = await passwordHash(password);
-    await env.USERS_DB.prepare('UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?').bind(hashed, user.id).run();
+    await env.USERS_DB.prepare('UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL, auth_version = auth_version + 1 WHERE id = ?').bind(hashed, user.id).run();
     return json({ message: 'Пароль изменён. Теперь войдите с новым паролем.' });
   }
   if (action === 'google') {
@@ -143,7 +143,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const claims: any = await response.json();
     if (claims.aud !== env.GOOGLE_CLIENT_ID || !['accounts.google.com','https://accounts.google.com'].includes(claims.iss) || claims.email_verified !== 'true' || !claims.sub || !claims.email) return fail('Токен Google не прошёл проверку.', 401);
     const email = String(claims.email).toLowerCase(); const name = String(claims.name || claims.email).slice(0,80);
-    let user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE google_sub = ?').bind(String(claims.sub)).first<UserRow>();
+    let user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version FROM users WHERE google_sub = ?').bind(String(claims.sub)).first<UserRow>();
     let created = false;
     if (!user) {
       const byEmail = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role FROM users WHERE email = ?').bind(email).first<UserRow>();
