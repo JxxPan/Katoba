@@ -27,7 +27,7 @@ function normalizeLessonVocabulary(lessons: Lesson[]): Lesson[] {
   const repeatedServiceWordLessons: Record<string, number> = { 勉強: 8, 学校: 1, 友達: 5, 時間: 11 };
   return lessons.map(lesson => {
     const excluded = vocabularyExclusions[lesson.id];
-    const lessonNumber = Number(lesson.id.match(/^minna-N5-(\\d+)$/)?.[1] ?? 0);
+    const lessonNumber = Number(lesson.id.split('-').pop() ?? 0);
     const removeRepeatedServiceWords = lessonNumber >= 10 && lessonNumber <= 25;
     if (!excluded && !removeRepeatedServiceWords) return lesson;
     const source = LESSONS.find(item => item.id === lesson.id);
@@ -38,7 +38,7 @@ function normalizeLessonVocabulary(lessons: Lesson[]): Lesson[] {
         const actualLesson = repeatedServiceWordLessons[word.jp] ?? repeatedServiceWordLessons[word.kana];
         if (actualLesson && actualLesson !== lessonNumber) return false;
       }
-      const key = String(word.jp || word.kana).normalize('NFKC').replace(/[〜～]/g, '~').replace(/[［］\\[\\]]/g, '').trim();
+      const key = String(word.jp || word.kana).normalize('NFKC').replace(/[〜～]/g, '~').replace(/[［］\[\]]/g, '').trim();
       if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
