@@ -29,7 +29,7 @@ type Props = {
 const itemStyle = (item: AddedElement): React.CSSProperties => ({
   position: 'absolute', left: item.x, top: item.y, width: item.width,
   minHeight: item.type === 'divider' ? 0 : item.height,
-  height: item.type === 'divider' ? Math.max(item.borderWidth, 2) : item.height,
+  height: item.height,
   zIndex: item.zIndex, background: item.fill, color: item.color,
   border: item.type === 'divider' ? 'none' : item.borderWidth + 'px solid ' + item.borderColor,
   borderRadius: item.type === 'ellipse' ? '50%' : item.type === 'badge' ? Math.max(item.borderRadius, 999) : item.borderRadius,
