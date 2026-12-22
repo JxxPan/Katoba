@@ -60,7 +60,7 @@ export const PATH: { level: LevelId; books: { id: string; name: string }[] }[] =
 ];
 
 export const TOOLS = [
-  { id: 'reader', ru: 'Читалка новостей', jp: 'ニュースリーダー' },
+  { id: 'reader', ru: 'Читалка японского текста', jp: '日本語リーダー' },
   { id: 'furigana', ru: 'Фуригана', jp: 'ふりがな' },
   { id: 'checker', ru: 'Проверка уровня JLPT', jp: 'JLPTチェッカー' },
   { id: 'romaji', ru: 'Ромадзи', jp: 'ローマ字 (ローマじ)' },
