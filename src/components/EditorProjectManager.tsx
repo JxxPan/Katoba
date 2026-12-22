@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 type ProjectFile = { id: string; name: string; path: string; type: string; size: number; dataUrl?: string; text?: string; updatedAt: number };
 type ChangeRecord = { id: string; page: string; action: string; target: string; summary: string; at: number };
 type Props = {
+  embedded?: boolean;
   files: ProjectFile[];
   changes: ChangeRecord[];
   onAddFile: (file: ProjectFile) => void;
@@ -14,7 +15,7 @@ const inputClass = 'w-full rounded-lg border px-2 py-1.5 text-xs';
 const fmt = (time: number) => new Date(time).toLocaleString();
 export type { ProjectFile, ChangeRecord };
 
-export default function EditorProjectManager({ files, changes, onAddFile, onUpdateFile, onDeleteFile, onClearChanges }: Props) {
+export default function EditorProjectManager({ embedded = false, files, changes, onAddFile, onUpdateFile, onDeleteFile, onClearChanges }: Props) {
   const [tab, setTab] = useState<'files'|'changes'>('files');
   const [query, setQuery] = useState('');
   const [newName, setNewName] = useState('');
@@ -53,7 +54,7 @@ export default function EditorProjectManager({ files, changes, onAddFile, onUpda
   };
   const startEdit = (file: ProjectFile) => { setEditingId(file.id); setDraft(file.text||''); };
   const saveEdit = (file: ProjectFile) => { onUpdateFile(file.id,{text:draft,size:new TextEncoder().encode(draft).length,updatedAt:Date.now()}); setEditingId(null); setMessage('Изменения файла сохранены.'); };
-  return <section data-visual-editor className="fixed bottom-32 left-2 z-[103] flex max-h-[48vh] w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border bg-white text-slate-900 shadow-xl sm:bottom-4 sm:left-4 sm:max-h-[78vh] sm:w-[min(92vw,340px)]">
+  return <section data-visual-editor className={embedded ? "flex min-h-[280px] max-h-[46vh] w-full flex-col overflow-hidden rounded-xl border bg-white text-slate-900 shadow-sm" : "fixed bottom-32 left-2 z-[103] flex max-h-[48vh] w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl border bg-white text-slate-900 shadow-xl sm:bottom-4 sm:left-4 sm:max-h-[78vh] sm:w-[min(92vw,340px)]"}>
     <header className="flex items-center gap-2 bg-slate-900 px-3 py-2 text-sm font-semibold text-white"><span className="mr-auto">Проект · менеджер</span><button onClick={()=>setTab('files')} className={'rounded px-2 py-1 text-xs '+(tab==='files'?'bg-white/20':'')}>Файлы ({files.length})</button><button onClick={()=>setTab('changes')} className={'rounded px-2 py-1 text-xs '+(tab==='changes'?'bg-white/20':'')}>Изменения ({changes.length})</button></header>
     {tab==='files' ? <div className="space-y-3 overflow-y-auto p-3">
       <label className="block text-xs font-medium">Загрузка файлов и ресурсов<input className="mt-1 block w-full text-xs" type="file" multiple onChange={upload}/></label>
