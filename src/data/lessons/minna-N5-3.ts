@@ -17,13 +17,13 @@ export const lesson_minna_N5_3: Lesson = {
  {jp:'あちら',kana:'あちら',romaji:'achira',ru:'вон там/та сторона (вежливо)'},
  {jp:'どちら',kana:'どちら',romaji:'dochira',ru:'где?/какая сторона? (вежливо)'},
  {jp:'いらっしゃいませ',kana:'いらっしゃいませ',romaji:'irasshaimase',ru:'добро пожаловать (приветствие продавца)'},
- {jp:'お国',kana:'おくに',romaji:'okuni',ru:'страна (вежливо)'},
- {jp:'階',kana:'かい',romaji:'kai',ru:'этаж (счётное слово)'},
- {jp:'円',kana:'えん',romaji:'en',ru:'иена'},
+ {jp:'［お］国',kana:'［お］くに',romaji:'[o]kuni',ru:'страна (вежливо)'},
+ 
+ 
  {jp:'地下',kana:'ちか',romaji:'chika',ru:'подземный этаж'},
  {jp:'受付',kana:'うけつけ',romaji:'uketsuke',ru:'регистратура; стойка приёма'},
  {jp:'事務所',kana:'じむしょ',romaji:'jimusho',ru:'офис'},
- {jp:'トイレ',kana:'トイレ',romaji:'toire',ru:'туалет'},
+ {jp:'トイレ（お手洗い）',kana:'トイレ（おてあらい）',romaji:'toire (otearai)',ru:'туалет'},
  {jp:'エレベーター',kana:'エレベーター',romaji:'erebeetaa',ru:'лифт'},
  {jp:'教室',kana:'きょうしつ',romaji:'kyoushitsu',ru:'класс, аудитория'},
  {jp:'会社',kana:'かいしゃ',romaji:'kaisha',ru:'компания'},
