@@ -113,10 +113,16 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     const check = () => {
       try { setAdmin(sessionStorage.getItem('katoba:admin:open') === '1'); } catch { setAdmin(false); }
     };
+    const openFromAdmin = () => {
+      let authorized = false;
+      try { authorized = sessionStorage.getItem('katoba:admin:open') === '1'; } catch { /* доступ закрыт при ошибке хранилища */ }
+      if (authorized) { setAdmin(true); setEditing(true); setPreview(false); }
+    };
+    window.addEventListener('katoba:open-page-editor', openFromAdmin);
     check();
     window.addEventListener('storage', check);
     const interval = window.setInterval(check, 800);
-    return () => { window.removeEventListener('storage', check); window.clearInterval(interval); };
+    return () => { window.removeEventListener('storage', check); window.removeEventListener('katoba:open-page-editor', openFromAdmin); window.clearInterval(interval); };
   }, []);
   useEffect(() => { document.documentElement.classList.toggle('katoba-theme-disabled', themeDisabled); try { localStorage.setItem('katoba:theme:disabled', themeDisabled ? '1' : '0'); } catch { /* Выбор темы остаётся в текущем сеансе. */ } }, [themeDisabled]);
   useEffect(() => {
