@@ -22,14 +22,20 @@ const vocabularyExclusions: Record<string, Set<string>> = {
   'minna-N5-3': new Set(['デパート', 'スーパー', '今日']),
 };
 function normalizeLessonVocabulary(lessons: Lesson[]): Lesson[] {
+  // These four records were copied into every lesson 10–25 as filler, not as
+  // lesson vocabulary. Keep each word in its actual Minna lesson only.
+  const repeatedServiceWords = new Set(['勉強', '学校', '友達', '時間']);
   return lessons.map(lesson => {
     const excluded = vocabularyExclusions[lesson.id];
-    if (!excluded) return lesson;
+    const lessonNumber = Number(lesson.id.match(/^minna-N5-(\\d+)$/)?.[1] ?? 0);
+    const removeRepeatedServiceWords = lessonNumber >= 10 && lessonNumber <= 25;
+    if (!excluded && !removeRepeatedServiceWords) return lesson;
     const source = LESSONS.find(item => item.id === lesson.id);
     const seen = new Set<string>();
     const words = [...(lesson.words ?? []), ...(source?.words ?? [])].filter(word => {
-      if (excluded.has(word.jp) || excluded.has(word.kana)) return false;
-      const key = String(word.jp || word.kana).normalize('NFKC').replace(/[〜～]/g, '~').replace(/[［］\[\]]/g, '').trim();
+      if (excluded?.has(word.jp) || excluded?.has(word.kana)) return false;
+      if (removeRepeatedServiceWords && (repeatedServiceWords.has(word.jp) || repeatedServiceWords.has(word.kana))) return false;
+      const key = String(word.jp || word.kana).normalize('NFKC').replace(/[〜～]/g, '~').replace(/[［］\\[\\]]/g, '').trim();
       if (!key || seen.has(key)) return false;
       seen.add(key);
       return true;
