@@ -509,40 +509,40 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     const safePageKey = pageKey.replace(/[^\w./-]/g, '_').slice(0, 140);
     return 'katoba:repo-file:visual-editor/' + safePageKey + '.json';
   };
-    const getAdminSecret = () => {
-    try { return sessionStorage.getItem('katoba:admin:secret') || ''; } catch { return ''; }
+    const getAdminToken = () => {
+    try { return localStorage.getItem('katoba:auth:token') || ''; } catch { return ''; }
   };
   const saveToCloud = async () => {
-    const secret = getAdminSecret();
-    if (!secret.trim()) {
-      setNotice('Для облачного сохранения сначала введи ADMIN_SECRET в админ-панели во вкладке «Файлы». Секрет берётся из текущей сессии.');
+    const token = getAdminToken();
+    if (!token.trim()) {
+      setNotice('Для облачного сохранения войдите под учётной записью администратора.');
       return;
     }
     setNotice('Сохранение визуальных изменений в Cloudflare KV…');
     try {
       const response = await fetch('/api/admin-storage', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ action: 'write', key: visualEditorCloudKey(), value: data }),
       });
       const result = await response.json() as { saved?: boolean; error?: string };
-      if (!response.ok || !result.saved) throw new Error(response.status === 401 ? 'Доступ запрещён: проверь ADMIN_SECRET.' : result.error || 'Ошибка облака: ' + response.status);
+      if (!response.ok || !result.saved) throw new Error(response.status === 401 ? 'Сессия истекла. Войдите снова.' : result.error || 'Ошибка облака: ' + response.status);
       setNotice('Конструктор сохранён в Cloudflare KV для страницы «' + pageKey + '».');
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Не удалось сохранить конструктор в облако.');
     }
   };
   const loadFromCloud = async () => {
-    const secret = getAdminSecret();
-    if (!secret.trim()) {
-      setNotice('Для загрузки из облака сначала введи ADMIN_SECRET в админ-панели во вкладке «Файлы».');
+    const token = getAdminToken();
+    if (!token.trim()) {
+      setNotice('Для загрузки из облака войдите под учётной записью администратора.');
       return;
     }
     setNotice('Загрузка визуальных изменений из Cloudflare KV…');
     try {
       const response = await fetch('/api/admin-storage', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + secret },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
         body: JSON.stringify({ action: 'read', key: visualEditorCloudKey() }),
       });
       const result = await response.json() as { value?: unknown; error?: string };
@@ -689,11 +689,12 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
             </div>
             {notice && <p className="mt-2 text-xs text-slate-600">{notice}</p>}
           </div>
+          <EditorProjectManager embedded files={projectFiles} changes={changeRecords} onAddFile={file=>setProjectFiles(current=>[...current,file])} onUpdateFile={(id,patch)=>setProjectFiles(current=>current.map(file=>file.id===id?{...file,...patch}:file))} onDeleteFile={id=>setProjectFiles(current=>current.filter(file=>file.id!==id))} onClearChanges={()=>setChangeRecords([])} />
         </div>
       </>}
       {preview && <div className="p-3 text-xs text-slate-500">Предпросмотр ученика включён: рамки и инструменты выбора скрыты. Нажмите «Редактор», чтобы вернуться.</div>}
     </div>}
         {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
-    {editing && !preview && <EditorProjectManager files={projectFiles} changes={changeRecords} onAddFile={file=>setProjectFiles(current=>[...current,file])} onUpdateFile={(id,patch)=>setProjectFiles(current=>current.map(file=>file.id===id?{...file,...patch}:file))} onDeleteFile={id=>setProjectFiles(current=>current.filter(file=>file.id!==id))} onClearChanges={()=>setChangeRecords([])} />}
+
   </div>;
 }
