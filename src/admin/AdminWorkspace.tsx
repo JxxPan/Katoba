@@ -65,8 +65,11 @@ export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
     const payload = { app: 'Katoba admin', version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: Object.fromEntries(backupKeys.map(key => [key, safeRead(key, key === CACHE_KEY ? {} : [])])), fileDrafts };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'katoba-admin-backup.json'; anchor.click();
-    URL.revokeObjectURL(url); setStatus('Резервная копия скачана.');
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'katoba-admin-backup.json';
+    anchor.style.display = 'none'; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+    // Some mobile browsers start the download asynchronously; revoke only after it has consumed the Blob URL.
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus('Резервная копия скачана.');
   };
   const importBackup = () => {
     const input = document.createElement('input'); input.type = 'file'; input.accept = 'application/json';
