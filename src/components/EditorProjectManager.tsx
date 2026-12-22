@@ -26,7 +26,7 @@ export default function EditorProjectManager({ embedded = false, files, changes,
   const filtered = useMemo(() => files.filter(f => (f.name+' '+f.path+' '+f.type).toLowerCase().includes(query.toLowerCase())), [files, query]);
   const upload = (event: React.ChangeEvent<HTMLInputElement>) => {
     Array.from(event.target.files || []).forEach(file => {
-      const isText = file.type.startsWith('text/') || /\\.(txt|md|json|css|js|ts|tsx|jsx|html|xml|csv|ya?ml)$/i.test(file.name);
+      const isText = file.type.startsWith('text/') || /\.(txt|md|json|css|js|ts|tsx|jsx|html|xml|csv|ya?ml|svg)$/i.test(file.name) || /^(application\/(json|xml|javascript|x-javascript)|image\/svg\+xml)$/.test(file.type);
       const reader = new FileReader();
       reader.onload = () => {
         const data = String(reader.result || '');
