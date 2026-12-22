@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export type AddedElementType =
@@ -6,159 +6,198 @@ export type AddedElementType =
   | 'text' | 'link' | 'button' | 'checkbox' | 'image' | 'ad-slot';
 
 export type AddedElement = {
-  id: string;
-  type: AddedElementType;
-  label: string;
-  text: string;
-  href?: string;
-  src?: string;
-  alt?: string;
-  objectFit?: 'cover' | 'contain';
-  checked?: boolean;
-  disabled?: boolean;
-  x: number;
-  y: number;
-  zIndex: number;
-  width: number;
-  height: number;
-  fill: string;
-  color: string;
-  borderColor: string;
-  borderWidth: number;
-  borderRadius: number;
-  rotation: number;
-  opacity: number;
-  padding: number;
-  margin: number;
-  fontSize: number;
-  fontWeight: number;
-  lineHeight: number;
-  textAlign: 'left' | 'center' | 'right';
-  boxShadow: string;
-  hiddenMobile: boolean;
-  hiddenTablet: boolean;
-  hiddenDesktop: boolean;
+  id: string; type: AddedElementType; label: string; text: string;
+  href?: string; src?: string; alt?: string; objectFit?: 'cover' | 'contain';
+  checked?: boolean; disabled?: boolean;
+  x: number; y: number; zIndex: number; width: number; height: number;
+  fill: string; color: string; borderColor: string; borderWidth: number;
+  borderRadius: number; rotation: number; opacity: number; padding: number; margin: number;
+  fontSize: number; fontWeight: number; lineHeight: number;
+  textAlign: 'left' | 'center' | 'right'; boxShadow: string;
+  hiddenMobile: boolean; hiddenTablet: boolean; hiddenDesktop: boolean;
 };
 
+type Guide = { axis: 'x' | 'y'; position: number };
 type Props = {
-  items: AddedElement[];
-  editing: boolean;
-  preview: boolean;
-  selectedId: string | null;
-  onSelect: (id: string) => void;
-  onAdd: (type: AddedElementType) => void;
+  items: AddedElement[]; editing: boolean; preview: boolean; selectedId: string | null;
+  snapToGrid: boolean; gridSize: number; showGuides: boolean;
+  onSelect: (id: string) => void; onAdd: (type: AddedElementType) => void;
   onPatch: (id: string, patch: Partial<AddedElement>) => void;
-  onDelete: (id: string) => void;
-  onDuplicate: (id: string) => void;
+  onDelete: (id: string) => void; onDuplicate: (id: string) => void;
 };
 
 const itemStyle = (item: AddedElement): React.CSSProperties => ({
-  position: 'absolute',
-  left: item.x,
-  top: item.y,
-  width: item.width,
+  position: 'absolute', left: item.x, top: item.y, width: item.width,
   minHeight: item.type === 'divider' ? 0 : item.height,
-  height: item.type === 'divider' ? Math.max(item.borderWidth, 2) : item.height,
-  zIndex: item.zIndex,
-  background: item.fill,
-  color: item.color,
+  height: item.height,
+  zIndex: item.zIndex, background: item.fill, color: item.color,
   border: item.type === 'divider' ? 'none' : item.borderWidth + 'px solid ' + item.borderColor,
-  borderRadius: item.borderRadius,
-  transform: 'rotate(' + item.rotation + 'deg)',
-  opacity: item.opacity,
-  padding: item.padding,
-  margin: item.margin,
-  fontSize: item.fontSize,
-  fontWeight: item.fontWeight,
-  lineHeight: item.lineHeight,
-  textAlign: item.textAlign,
-  boxShadow: item.boxShadow,
-  boxSizing: 'border-box',
-  overflow: 'hidden',
-  display: 'flex',
-  alignItems: item.type === 'divider' ? 'center' : 'center',
+  borderRadius: item.type === 'ellipse' ? '50%' : item.type === 'badge' ? Math.max(item.borderRadius, 999) : item.borderRadius,
+  transform: 'rotate(' + item.rotation + 'deg)', opacity: item.opacity, padding: item.padding,
+  margin: item.margin, fontSize: item.fontSize, fontWeight: item.fontWeight, lineHeight: item.lineHeight,
+  textAlign: item.textAlign, boxShadow: item.boxShadow, boxSizing: 'border-box',
+  overflow: 'hidden', display: 'flex', alignItems: 'center',
   justifyContent: item.textAlign === 'center' ? 'center' : item.textAlign === 'right' ? 'flex-end' : 'flex-start',
   cursor: 'move',
 });
 
-function ElementView({ item, editing, preview, selected, onSelect, onPatch, onDelete, onDuplicate }: {
-  item: AddedElement; editing: boolean; preview: boolean; selected: boolean;
-  onSelect: () => void; onPatch: (patch: Partial<AddedElement>) => void; onDelete: () => void; onDuplicate: () => void;
+type DragState = {
+  pointerId: number; mode: 'move' | 'resize'; handle?: string;
+  startX: number; startY: number; x: number; y: number; width: number; height: number;
+};
+
+function snapValue(value: number, gridSize: number, enabled: boolean) {
+  return enabled ? Math.round(value / gridSize) * gridSize : Math.round(value);
+}
+
+function ElementView({ item, items, editing, preview, selected, snapToGrid, gridSize, showGuides, onSelect, onPatch, onGuidesChange, onDelete, onDuplicate }: {
+  item: AddedElement; items: AddedElement[]; editing: boolean; preview: boolean; selected: boolean;
+  snapToGrid: boolean; gridSize: number; showGuides: boolean;
+  onSelect: () => void; onPatch: (patch: Partial<AddedElement>) => void;
+  onGuidesChange: (guides: Guide[]) => void; onDelete: () => void; onDuplicate: () => void;
 }) {
-  const drag = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const drag = useRef<DragState | null>(null);
   const elRef = useRef<HTMLDivElement>(null);
 
-  const beginDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!editing || preview || event.button !== 0) return;
-    if ((event.target as HTMLElement).closest('button,input,textarea,a,[data-visual-editor]')) return;
-    event.preventDefault();
-    event.stopPropagation();
-    onSelect();
-    drag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: item.x, originY: item.y };
-    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Pointer capture can be unavailable in embedded contexts. */ }
+  const getAlignedPosition = (x: number, y: number, width: number, height: number) => {
+    let nextX = snapValue(x, gridSize, snapToGrid);
+    let nextY = snapValue(y, gridSize, snapToGrid);
+    const guides: Guide[] = [];
+    if (showGuides) {
+      const threshold = 6;
+      const ownX = [nextX, nextX + width / 2, nextX + width];
+      const ownY = [nextY, nextY + height / 2, nextY + height];
+      let bestDeltaX = threshold + 1, bestDeltaY = threshold + 1;
+      let guideX: number | undefined, guideY: number | undefined;
+      items.forEach(other => {
+        if (other.id === item.id) return;
+        const otherX = [other.x, other.x + other.width / 2, other.x + other.width];
+        const otherY = [other.y, other.y + other.height / 2, other.y + other.height];
+        ownX.forEach(value => otherX.forEach(target => {
+          const delta = target - value;
+          if (Math.abs(delta) < Math.abs(bestDeltaX)) { bestDeltaX = delta; guideX = target; }
+        }));
+        ownY.forEach(value => otherY.forEach(target => {
+          const delta = target - value;
+          if (Math.abs(delta) < Math.abs(bestDeltaY)) { bestDeltaY = delta; guideY = target; }
+        }));
+      });
+      if (Math.abs(bestDeltaX) <= threshold) { nextX += bestDeltaX; guides.push({ axis: 'x', position: guideX! }); }
+      if (Math.abs(bestDeltaY) <= threshold) { nextY += bestDeltaY; guides.push({ axis: 'y', position: guideY! }); }
+    }
+    return { x: Math.max(0, Math.round(nextX)), y: Math.max(0, Math.round(nextY)), guides };
   };
 
-  const moveDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+  const begin = (event: React.PointerEvent<HTMLDivElement>, mode: 'move' | 'resize', handle?: string) => {
+    if (!editing || preview || event.button !== 0) return;
+    if (mode === 'move' && (event.target as HTMLElement).closest('button,input,textarea,a,[data-visual-editor]')) return;
+    event.preventDefault(); event.stopPropagation(); onSelect();
+    drag.current = { pointerId: event.pointerId, mode, handle, startX: event.clientX, startY: event.clientY,
+      x: item.x, y: item.y, width: item.width, height: item.height };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* pointer capture may be unavailable */ }
+  };
+
+  const move = (event: React.PointerEvent<HTMLDivElement>) => {
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
     event.preventDefault();
+    const dx = event.clientX - active.startX, dy = event.clientY - active.startY;
     const node = elRef.current;
     if (!node) return;
-    node.style.left = Math.max(0, active.originX + event.clientX - active.startX) + 'px';
-    node.style.top = Math.max(0, active.originY + event.clientY - active.startY) + 'px';
+    if (active.mode === 'move') {
+      const position = getAlignedPosition(active.x + dx, active.y + dy, active.width, active.height);
+      node.style.left = position.x + 'px'; node.style.top = position.y + 'px';
+      onGuidesChange(position.guides);
+      return;
+    }
+    const handle = active.handle || 'se';
+    let x = active.x, y = active.y, width = active.width, height = active.height;
+    if (handle.includes('e')) width = Math.max(16, active.width + dx);
+    if (handle.includes('s')) height = Math.max(12, active.height + dy);
+    if (handle.includes('w')) { width = Math.max(16, active.width - dx); x = active.x + active.width - width; }
+    if (handle.includes('n')) { height = Math.max(12, active.height - dy); y = active.y + active.height - height; }
+    width = Math.max(16, snapValue(width, gridSize, snapToGrid));
+    height = Math.max(12, snapValue(height, gridSize, snapToGrid));
+    if (handle.includes('w')) x = active.x + active.width - width;
+    if (handle.includes('n')) y = active.y + active.height - height;
+    node.style.left = x + 'px'; node.style.top = y + 'px';
+    node.style.width = width + 'px'; node.style.height = height + 'px';
+    onGuidesChange([]);
   };
 
-  const finishDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+  const finish = (event: React.PointerEvent<HTMLDivElement>) => {
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
-    const dx = event.clientX - active.startX;
-    const dy = event.clientY - active.startY;
-    drag.current = null;
+    const dx = event.clientX - active.startX, dy = event.clientY - active.startY;
+    drag.current = null; onGuidesChange([]);
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-    onPatch({
-      x: Math.max(0, Math.round(active.originX + dx)),
-      y: Math.max(0, Math.round(active.originY + dy)),
-    });
+    if (active.mode === 'move') {
+      const position = getAlignedPosition(active.x + dx, active.y + dy, active.width, active.height);
+      onPatch({ x: position.x, y: position.y });
+      return;
+    }
+    const handle = active.handle || 'se';
+    let width = active.width, height = active.height, x = active.x, y = active.y;
+    if (handle.includes('e')) width = Math.max(16, active.width + dx);
+    if (handle.includes('s')) height = Math.max(12, active.height + dy);
+    if (handle.includes('w')) { width = Math.max(16, active.width - dx); x = active.x + active.width - width; }
+    if (handle.includes('n')) { height = Math.max(12, active.height - dy); y = active.y + active.height - height; }
+    width = Math.max(16, snapValue(width, gridSize, snapToGrid));
+    height = Math.max(12, snapValue(height, gridSize, snapToGrid));
+    if (handle.includes('w')) x = active.x + active.width - width;
+    if (handle.includes('n')) y = active.y + active.height - height;
+    onPatch({ x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)), width, height });
   };
 
-  const cancelDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+  const cancel = (event: React.PointerEvent<HTMLDivElement>) => {
     const active = drag.current;
     if (!active || active.pointerId !== event.pointerId) return;
-    drag.current = null;
+    drag.current = null; onGuidesChange([]);
     const node = elRef.current;
-    if (node) { node.style.left = item.x + 'px'; node.style.top = item.y + 'px'; }
+    if (node) { node.style.left = item.x + 'px'; node.style.top = item.y + 'px'; node.style.width = item.width + 'px'; node.style.height = item.height + 'px'; }
   };
 
+  const handles = ['nw','n','ne','e','se','s','sw','w'];
+  const handleStyle = (handle: string): React.CSSProperties => ({
+    position: 'absolute', width: 9, height: 9, borderRadius: 3, background: '#fff',
+    border: '1.5px solid #b83a2d', zIndex: 5, touchAction: 'none',
+    left: handle.includes('w') ? -5 : handle.includes('e') ? 'calc(100% - 4px)' : 'calc(50% - 4px)',
+    top: handle.includes('n') ? -5 : handle.includes('s') ? 'calc(100% - 4px)' : 'calc(50% - 4px)',
+    cursor: handle === 'n' || handle === 's' ? 'ns-resize' : handle === 'e' || handle === 'w' ? 'ew-resize' : handle === 'ne' || handle === 'sw' ? 'nesw-resize' : 'nwse-resize',
+  });
   const style = itemStyle(item);
-  if (item.type === 'ellipse') style.borderRadius = '50%';
-  if (item.type === 'badge') style.borderRadius = Math.max(item.borderRadius, 999);
   if (item.type === 'divider') style.background = item.fill || item.borderColor;
+  if (editing && !preview && selected) style.overflow = 'visible';
 
-  return <div ref={elRef} data-katoba-added-element={item.id} className={item.hiddenTablet ? 'katoba-added-hidden-tablet' : undefined} style={{
-    ...style,
-    outline: editing && !preview && selected ? '2px solid #e11d48' : 'none',
-    outlineOffset: 2,
-    touchAction: editing && !preview ? 'none' : 'auto',
-  }} onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={cancelDrag} onClick={event => {
-    if (editing && !preview) { event.preventDefault(); event.stopPropagation(); onSelect(); }
-  }}>
+  return <div ref={elRef} data-katoba-added-element={item.id} className={item.hiddenTablet ? 'katoba-added-hidden-tablet' : undefined}
+    style={{ ...style, outline: editing && !preview && selected ? '2px solid #b83a2d' : 'none', outlineOffset: 2,
+      touchAction: editing && !preview ? 'none' : 'auto' }}
+    onPointerDown={event => begin(event, 'move')} onPointerMove={move} onPointerUp={finish} onPointerCancel={cancel}
+    onClick={event => { if (editing && !preview) { event.preventDefault(); event.stopPropagation(); onSelect(); } }}>
     {item.type === 'image' && item.src ? <img src={item.src} alt={item.alt} style={{ width: '100%', height: '100%', objectFit: item.objectFit || 'cover', borderRadius: item.borderRadius }} /> : null}
     {item.type === 'link' ? <a href={item.href || '#'} style={{ color: item.color, textDecoration: 'underline' }}>{item.text}</a> : null}
     {item.type === 'button' ? <button type="button" disabled={item.disabled} onClick={() => { if ((!editing || preview) && item.href) window.location.assign(item.href); }} style={{ background: item.fill, color: item.color, border: item.borderWidth + 'px solid ' + item.borderColor, borderRadius: item.borderRadius, width: '100%', height: '100%', font: 'inherit' }}>{item.text}</button> : null}
     {item.type === 'checkbox' ? <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={!!item.checked} disabled={editing && !preview} onChange={event => onPatch({ checked: event.target.checked })} />{item.text}</label> : null}
     {item.type === 'ad-slot' ? <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', border: '1px dashed currentColor' }}>{item.text || 'Рекламный слот'}</div> : null}
     {['rectangle','ellipse','divider','badge','text'].includes(item.type) ? item.text : null}
-    {editing && !preview && selected ? <div data-visual-editor className="absolute -right-1 -top-7 flex gap-1">
-      <button type="button" title="Дублировать элемент" aria-label="Дублировать элемент" onClick={event => { event.stopPropagation(); onDuplicate(); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">⧉</button>
-      <button type="button" title="На передний план" aria-label="На передний план" onClick={event => { event.stopPropagation(); onPatch({ zIndex: item.zIndex + 1 }); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">↑</button>
-      <button type="button" title="На задний план" aria-label="На задний план" onClick={event => { event.stopPropagation(); onPatch({ zIndex: Math.max(0, item.zIndex - 1) }); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">↓</button>
-      <button type="button" title="Удалить" aria-label="Удалить элемент" onClick={event => { event.stopPropagation(); onDelete(); }} className="rounded bg-rose-600 px-1.5 py-0.5 text-xs text-white">×</button>
-    </div> : null}
+    {editing && !preview && selected ? <>
+      <div data-visual-editor style={{ position: 'absolute', right: -2, top: -30, display: 'flex', gap: 4, zIndex: 8 }}>
+        <button type="button" title="Дублировать элемент" aria-label="Дублировать элемент" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onDuplicate(); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">⧉</button>
+        <button type="button" title="На передний план" aria-label="На передний план" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onPatch({ zIndex: item.zIndex + 1 }); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">↑</button>
+        <button type="button" title="На задний план" aria-label="На задний план" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onPatch({ zIndex: Math.max(0, item.zIndex - 1) }); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">↓</button>
+        <button type="button" title="Удалить" aria-label="Удалить элемент" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onDelete(); }} className="rounded bg-rose-600 px-1.5 py-0.5 text-xs text-white">×</button>
+      </div>
+      {handles.map(handle => <div key={handle} data-visual-editor role="presentation" aria-label={'Изменить размер ' + handle}
+        onPointerDown={event => begin(event, 'resize', handle)} onPointerMove={move} onPointerUp={finish} onPointerCancel={cancel}
+        style={handleStyle(handle)} />)}
+    </> : null}
   </div>;
 }
 
-export default function EditorElements({ items, editing, preview, selectedId, onSelect, onAdd, onPatch, onDelete, onDuplicate }: Props) {
+export default function EditorElements({ items, editing, preview, selectedId, snapToGrid, gridSize, showGuides, onSelect, onAdd, onPatch, onDelete, onDuplicate }: Props) {
   const target = document.querySelector('main');
+  const [guides, setGuides] = useState<Guide[]>([]);
+  useEffect(() => { if (!editing || preview) setGuides([]); }, [editing, preview]);
   if (!target) return null;
   if (target instanceof HTMLElement && window.getComputedStyle(target).position === 'static') target.style.position = 'relative';
   const responsiveRules = items.map(item => {
@@ -170,11 +209,20 @@ export default function EditorElements({ items, editing, preview, selectedId, on
     return rules.join('');
   }).join('');
   if (items.length === 0 && !editing) return null;
-  return createPortal(<div data-katoba-elements-layer style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 30 }}>
+  return createPortal(<div data-katoba-elements-layer style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 30,
+    backgroundImage: editing && !preview && snapToGrid ? 'radial-gradient(circle, rgba(120,105,85,.22) .7px, transparent .8px)' : undefined,
+    backgroundSize: editing && !preview && snapToGrid ? gridSize + 'px ' + gridSize + 'px' : undefined }}>
     <style>{responsiveRules}</style>
+    {editing && !preview && guides.map((guide, index) => <div key={index} aria-hidden="true" style={{
+      position: 'absolute', pointerEvents: 'none', zIndex: 9999,
+      ...(guide.axis === 'x' ? { left: guide.position, top: 0, bottom: 0, width: 1, borderLeft: '1px dashed #e11d48' } :
+        { top: guide.position, left: 0, right: 0, height: 1, borderTop: '1px dashed #e11d48' }),
+    }} />)}
     {items.map(item => <div key={item.id} className={'katoba-editor-element-' + item.id.replace(/[^a-zA-Z0-9_-]/g, '')} style={{ pointerEvents: 'auto' }}>
-      <ElementView item={item} editing={editing} preview={preview} selected={selectedId === item.id}
-        onSelect={() => onSelect(item.id)} onPatch={patch => onPatch(item.id, patch)} onDelete={() => onDelete(item.id)} onDuplicate={() => onDuplicate(item.id)} />
+      <ElementView item={item} items={items} editing={editing} preview={preview} selected={selectedId === item.id}
+        snapToGrid={snapToGrid} gridSize={gridSize} showGuides={showGuides}
+        onSelect={() => onSelect(item.id)} onPatch={patch => onPatch(item.id, patch)}
+        onGuidesChange={setGuides} onDelete={() => onDelete(item.id)} onDuplicate={() => onDuplicate(item.id)} />
     </div>)}
   </div>, target);
 }
