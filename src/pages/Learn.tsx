@@ -8,16 +8,18 @@ import QuestionCard from '../components/QuestionCard';
 import Jp from '../components/Jp';
 
 const total = (c: CourseT) => c.levels.reduce((a, l) => a + (l.lessons ?? 0), 0);
+const readyCountForCourse = (lessons: { courseId: string }[], courseId: string) => lessons.filter(l => l.courseId === courseId).length;
 
 export function Learn() {
-  const { courses: COURSES, levels: LEVELS } = useContent();
+  const { courses: COURSES, levels: LEVELS, lessons: LESSONS } = useContent();
   const { go } = useApp(); const [lv, setLv] = useState<LevelId | null>(null);
   const show = (c: CourseT) => !lv || c.levels.some(l => l.level === lv);
+  const readyCount = (c: CourseT) => LESSONS.filter(l => l.courseId === c.id).length;
   const card = (c: CourseT, big = false) => <button key={c.id} onClick={() => go(`learn.course.${c.id}`)} className="rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-rose-400">
     <div className="font-semibold">{c.title}</div><div className="text-xs text-slate-500">{c.jp}</div>
     {big && FLAGSHIP[c.id] && <p className="mt-2 text-sm text-slate-600">{FLAGSHIP[c.id]}</p>}
-    <div className="mt-2 flex flex-wrap gap-1">{c.levels.map(l => <span key={l.level} className="rounded bg-slate-100 px-2 py-0.5 text-xs">{l.label ?? l.level} · {l.lessons ?? '—'}</span>)}</div>
-    <div className="mt-2 text-xs text-rose-600">{total(c) || '—'} уроков →</div></button>;
+    <div className="mt-2 flex flex-wrap gap-1">{c.levels.map(l => { const available = LESSONS.filter(x => x.courseId === c.id && x.level === l.level).length; return <span key={l.level} className="rounded bg-slate-100 px-2 py-0.5 text-xs">{l.label ?? l.level} · {available}/{l.lessons ?? '—'} доступно</span>; })}</div>
+    <div className="mt-2 text-xs text-rose-600">Материалы: {readyCount(c)} из {total(c) || '—'} уроков · открыть курс →</div></button>;
   const grid = (g: 'book' | 'pj') => { const l = COURSES.filter(c => c.group === g && show(c)); return l.length ? <div className="grid gap-3 md:grid-cols-3">{l.map(c => card(c))}</div> : <EmptyState title="Для этого уровня курсов нет" action={<Btn onClick={() => setLv(null)}>Показать все</Btn>} />; };
   const tile = (id: string, a: string, b: string, to: string) => <button key={id} onClick={() => go(to)} className="rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-rose-400"><div className="font-semibold">{a}</div><div className="text-xs text-slate-500">{b}</div></button>;
   return <div className="space-y-8">
@@ -26,37 +28,41 @@ export function Learn() {
       <p className="mt-3 text-xs text-slate-500">Или выберите уровень JLPT:</p>
       <div className="mt-1 flex flex-wrap gap-2"><Chip on={lv === null} onClick={() => setLv(null)}>Все</Chip>{LEVELS.map(l => <Chip key={l.id} on={lv === l.id} onClick={() => setLv(l.id)}>JLPT {l.id}</Chip>)}</div></Card>
     <section><H sub="Выберите навык">Подготовка к JLPT</H><div className="grid grid-cols-2 gap-3 md:grid-cols-3">{SKILLS.map(k => tile(k.id, k.ru, k.jp, k.id === 'vocabgames' ? 'stub.vocabgames' : `prep.${k.id}`))}</div></section>
-    <section><H sub="Полные уроки с тестами — их чаще всего выбирают первыми">Флагманские курсы</H><div className="grid gap-3 md:grid-cols-3">{COURSES.filter(c => FLAGSHIP[c.id] && show(c)).map(c => card(c, true))}</div></section>
+    <section><H sub="Выделенные учебные направления">Флагманские курсы</H><div className="grid gap-3 md:grid-cols-3">{COURSES.filter(c => FLAGSHIP[c.id] && show(c)).map(c => card(c, true))}</div></section>
     <section><H sub="Каталог по учебникам и сериям">Курсы и учебники</H>{grid('book')}</section>
     <section><H sub="Пошаговые дневные треки: одна цель в день">Курсы Katoba</H>{grid('pj')}</section>
   </div>;
 }
 
 export function Course({ id }: { id: string }) {
-  const { courses: COURSES, lessons: LESSONS } = useContent();
+  const { courses: COURSES, lessons: LESSONS, questions: QUESTIONS } = useContent();
   const { s, go, patch } = useApp(); const c = COURSES.find(x => x.id === id);
   const [lv, setLv] = useState<LevelId | null>(c?.levels[0].level ?? null);
   if (!c) return <EmptyState title="Курс не найден" action={<Btn onClick={() => go('learn')}>К каталогу</Btn>} />;
-  const first = (l: LevelId) => (c.id === 'minna' && l === 'N4' ? 26 : 1); const open = (l: LevelId, n: number) => go(`learn.lesson.${c.id}.${l}.${n}`);
-  const cur = c.levels.find(l => l.level === lv); const done = LESSONS.filter(l => l.courseId === c.id).length;
+  const first = (l: LevelId) => (c.id === 'minna' && l === 'N4' ? 26 : 1);
+  const availableFor = (l: LevelId) => LESSONS.filter(x => x.courseId === c.id && x.level === l).sort((a, b) => a.number - b.number);
+  const firstAvailable = (l: LevelId) => availableFor(l)[0];
+  const open = (l: LevelId, n: number) => go(`learn.lesson.${c.id}.${l}.${n}`);
+  const cur = c.levels.find(l => l.level === lv); const available = readyCountForCourse(LESSONS, c.id);
+  const planned = total(c); const passed = LESSONS.filter(l => l.courseId === c.id && s.done.includes(l.id)).length;
   const stat = (v: string | number, l: string) => <div className="rounded-xl bg-white/70 p-2"><div className="text-lg font-bold">{v}</div><div className="text-[11px] text-slate-500">{l}</div></div>;
   return <div className="space-y-4"><Btn kind="ghost" onClick={() => go('learn')}>← Все курсы</Btn>
     <Card className="bg-gradient-to-br from-rose-50 to-white"><p className="text-xs font-semibold text-rose-600">КУРС</p><h1 className="text-2xl font-bold">{c.title}</h1><p className="text-sm text-slate-500">{c.jp}</p>
       {FLAGSHIP[c.id] && <p className="mt-2 text-sm">{FLAGSHIP[c.id]}</p>}
-      <div className="mt-3 grid grid-cols-4 gap-2 text-center">{stat(total(c) || '—', 'уроков')}{stat(done, 'готово')}{stat(LESSONS.filter(l => l.courseId === c.id && s.done.includes(l.id)).length, 'пройдено')}{stat(streakOf(s.days), 'дн. подряд')}</div>
-      {c.levels[0].lessons ? <div className="mt-4"><Btn onClick={() => open(c.levels[0].level, first(c.levels[0].level))}>Начать Урок {first(c.levels[0].level)} →</Btn></div> : null}</Card>
+      <div className="mt-3 grid grid-cols-4 gap-2 text-center">{stat(planned || '—', 'по плану')}{stat(available, 'доступно')}{stat(passed, 'пройдено')}{stat(streakOf(s.days), 'дн. подряд')}</div>
+      {c.levels[0].lessons ? <div className="mt-4">{firstAvailable(c.levels[0].level) ? <Btn onClick={() => open(c.levels[0].level, firstAvailable(c.levels[0].level)!.number)}>Начать доступный урок →</Btn> : <Btn disabled>Материалы готовятся</Btn>}</div> : null}</Card>
     <Card><H sub="Выберите уровень и начните с нужного урока">Где начать</H>
       <div className="grid gap-3 md:grid-cols-2">{c.levels.map(l => <div key={l.level} className={`rounded-xl border p-4 ${lv === l.level ? 'border-rose-400 bg-rose-50' : ''}`}>
         <div className="font-bold">{c.id === 'minna' ? (l.level === 'N5' ? 'Том I · ' : 'Том II · ') : ''}JLPT {l.level}</div>
-        <div className="text-xs text-slate-500">{l.lessons ? `Уроки ${first(l.level)}–${first(l.level) + l.lessons - 1}` : 'Число уроков уточняется'}</div>
-        <div className="mt-3 flex flex-wrap gap-2">{l.lessons ? <Btn onClick={() => { setLv(l.level); open(l.level, first(l.level)); }}>Урок {first(l.level)} →</Btn> : null}
-          <Btn kind="ghost" onClick={() => { patch({ level: l.level }); go('practice'); }}>Тесты JLPT {l.level}</Btn><Btn kind="ghost" onClick={() => setLv(l.level)}>Оглавление</Btn></div></div>)}</div></Card>
-    <Card><H sub={`Нажмите на урок, чтобы открыть · готово ${done}`}>Оглавление</H>
+        <div className="text-xs text-slate-500">{l.lessons ? `По плану: ${first(l.level)}–${first(l.level) + l.lessons - 1}` : 'Число уроков уточняется'} · доступно: {availableFor(l.level).length}</div>
+        <div className="mt-3 flex flex-wrap gap-2">{firstAvailable(l.level) ? <Btn onClick={() => { setLv(l.level); open(l.level, firstAvailable(l.level)!.number); }}>Начать доступный урок →</Btn> : <Btn disabled>Материалы готовятся</Btn>}
+          {QUESTIONS.some(q => q.level === l.level) ? <Btn kind="ghost" onClick={() => { patch({ level: l.level }); go('practice'); }}>Практика JLPT {l.level}</Btn> : <Btn kind="ghost" disabled>Тесты готовятся</Btn>}<Btn kind="ghost" onClick={() => setLv(l.level)}>Оглавление</Btn></div></div>)}</div></Card>
+    <Card><H sub={`Доступно ${availableFor(lv ?? c.levels[0].level).length} из ${cur?.lessons ?? '—'} уроков по плану`}>Оглавление</H>
       <div className="mb-4 flex flex-wrap gap-2">{c.levels.map(l => <Chip key={l.level} on={lv === l.level} onClick={() => setLv(l.level)}>{l.level} · {l.lessons ?? '—'} ур.</Chip>)}</div>
       {cur?.lessons ? <div className="grid gap-2 sm:grid-cols-2">{Array.from({ length: cur.lessons }, (_, i) => i + first(cur.level)).map(num => {
         const les = LESSONS.find(l => l.courseId === c.id && l.level === lv && l.number === num);
-        return <button key={num} onClick={() => open(cur.level, num)} className={`rounded-xl border p-3 text-left hover:border-rose-400 ${les ? 'bg-emerald-50' : 'bg-white'}`}>
-          <div className="text-xs text-slate-500">{String(num).padStart(2, '0')}</div><div className="font-medium">{les ? les.jp.replace(/^第\d+課\s*/, '') : `Урок ${num}`}</div><div className="text-xs text-slate-500">{les ? les.title : 'Скоро'}</div>{les && s.done.includes(les.id) && <div className="text-xs font-semibold text-emerald-700">Пройден</div>}</button>; })}</div>
+        return <button key={num} type="button" disabled={!les} onClick={() => les && open(cur.level, num)} className={`rounded-xl border p-3 text-left ${les ? 'bg-emerald-50 hover:border-rose-400' : 'cursor-not-allowed bg-slate-50 text-slate-400'}`}>
+          <div className="text-xs text-slate-500">{String(num).padStart(2, '0')}</div><div className="font-medium">{les ? les.jp.replace(/^第\d+課\s*/, '') : `Урок ${num}`}</div><div className="text-xs text-slate-500">{les ? les.title : 'Материал готовится'}</div>{les && s.done.includes(les.id) && <div className="text-xs font-semibold text-emerald-700">Пройден</div>}</button>; })}</div>
         : <EmptyState title="Число уроков уточняется" text="Число уроков для этого уровня будет добавлено позже." />}
     </Card></div>;
 }
