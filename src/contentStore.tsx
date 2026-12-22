@@ -19,7 +19,7 @@ function addNew<T extends { id: string }>(cur: T[], base: T[], known: string[]):
 const vocabularyExclusions: Record<string, Set<string>> = {
   'minna-N5-1': new Set(['そうです', 'ちがいます', 'はたち', '友達', 'すみません']),
   'minna-N5-2': new Set(['傘立て', '鍵束', '財布', '切符', '時計店', '本屋', '靴屋', '靴', 'これからも', '誰', 'いくら', 'どれ', 'ええ', 'ちょっと']),
-  'minna-N5-3': new Set(['デパート', 'スーパー', '今日']),
+  'minna-N5-3': new Set(['デパート', 'スーパー', '今日', '階', '円']),
 };
 function normalizeLessonVocabulary(lessons: Lesson[]): Lesson[] {
   return lessons.map(lesson => {
