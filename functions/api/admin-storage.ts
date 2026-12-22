@@ -22,7 +22,8 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   try { body = await request.json() as typeof body; } catch { return json({ error: 'Некорректный JSON.' }, 400); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'Тело запроса должно быть JSON-объектом.' }, 400);
   if (JSON.stringify(body).length > 1_100_000) return json({ error: 'Размер запроса превышает лимит.' }, 413);
-  if (typeof body.key !== 'string' || !/^katoba:(admin:changes|repo-file:[\w./-]{1,180})$/.test(body.key)) return json({ error: 'Недопустимый ключ.' }, 400);
+  // Keep the allowlist strict while permitting the exact KV key used by the cloud-backup UI.
+  if (typeof body.key !== 'string' || !/^katoba:(admin:changes|admin:backup:latest|repo-file:[\w./-]{1,180})$/.test(body.key)) return json({ error: 'Недопустимый ключ.' }, 400);
   if (body.action === 'read') {
     const value = await env.ADMIN_KV.get(body.key);
     if (value === null) return json({ value: null });
