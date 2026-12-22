@@ -45,7 +45,6 @@ export function Course({ id }: { id: string }) {
   const open = (l: LevelId, n: number) => go(`learn.lesson.${c.id}.${l}.${n}`);
   const cur = c.levels.find(l => l.level === lv); const available = readyCountForCourse(LESSONS, c.id);
   const planned = total(c); const passed = LESSONS.filter(l => l.courseId === c.id && s.done.includes(l.id)).length;
-  const questionCount = QUESTIONS.filter(q => c.levels.some(l => l.level === q.level)).length;
   const stat = (v: string | number, l: string) => <div className="rounded-xl bg-white/70 p-2"><div className="text-lg font-bold">{v}</div><div className="text-[11px] text-slate-500">{l}</div></div>;
   return <div className="space-y-4"><Btn kind="ghost" onClick={() => go('learn')}>← Все курсы</Btn>
     <Card className="bg-gradient-to-br from-rose-50 to-white"><p className="text-xs font-semibold text-rose-600">КУРС</p><h1 className="text-2xl font-bold">{c.title}</h1><p className="text-sm text-slate-500">{c.jp}</p>
