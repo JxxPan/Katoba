@@ -23,9 +23,11 @@ import PageEditor from './components/PageEditor';
 import Premium from './pages/Premium';
 import WordGames from './pages/WordGames';
 import ProjectPages from './pages/ProjectPages';
+import Dictionary from './pages/Dictionary';
 
 function Router() {
   const { s } = useApp(); const [a, b, c, d, e] = s.view.split('.');
+  if (a === 'dictionary') return <Dictionary />;
   if (a === 'learn') return b === 'course' ? <Course id={c} /> : b === 'lesson' ? <LessonView course={c} level={d} n={Number(e)} /> : <Learn />;
   if (a === 'practice') return b === 'results' ? <PracticeResult /> : b === 'run' ? <Runner key={c + s.level} mode={c as 'quick' | 'study' | 'real'} /> : b === 'compare' ? <PracticeCompare /> : b === 'archive' ? <PracticeArchive /> : b === 'sprint' ? <PracticeSprint /> : <Practice />;
   if (a === 'stub' && b === 'vocabgames') return <WordGames />;
@@ -69,7 +71,7 @@ function Menu({ onLogout }: { onLogout: () => void }) {
           {head('УЧЕБНИКИ')}{list(l.id, 'book').map(c => row(`${c.title} · ${cnt(c, l.id)} ур.`, `learn.course.${c.id}`))}
           {head('КУРСЫ KATOBA')}{list(l.id, 'pj').map(c => row(`${c.title} · ${cnt(c, l.id)} ур.`, `learn.course.${c.id}`))}</div>}</div>)}
       <div className="my-1 border-t" />
-      {row('Minna no Nihongo', 'learn.course.minna')}{row('Программа обучения', 'learn', 'HOT')}{row('Игры со словами', 'stub.vocabgames', 'NEW')}{row('Инструменты', 'tools')}
+      {row('Словарь и поиск слов', 'dictionary')}{row('Minna no Nihongo', 'learn.course.minna')}{row('Программа обучения', 'learn', 'HOT')}{row('Игры со словами', 'stub.vocabgames', 'NEW')}{row('Инструменты', 'tools')}
       <div className="my-1 border-t" />
       {row('Katoba Premium', 'premium', '✦')}{s.account ? <button key="logout" onClick={() => { setOpen(false); onLogout(); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-50"><span>Выход</span></button> : row('Вход / Регистрация', 'auth')}</div>}
   </div>;
