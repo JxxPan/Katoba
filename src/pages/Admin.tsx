@@ -318,7 +318,7 @@ export default function Admin() {
     try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
     if (!token) { setServerRole('denied'); return () => { alive = false; }; }
     fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'session' }) })
-      .then(async response => { const data = await response.json().catch(() => ({})); if (!response.ok || data?.user?.role !== 'admin') throw new Error('admin'); if (alive) setServerRole('admin'); })
+      .then(async response => { const data = await response.json().catch(() => ({})); if (!response.ok || data?.user?.role !== 'администратор') throw new Error('admin'); if (alive) setServerRole('admin'); })
       .catch(() => { if (alive) setServerRole('denied'); });
     return () => { alive = false; };
   }, []);
