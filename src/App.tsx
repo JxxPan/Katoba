@@ -110,9 +110,9 @@ function Shell() {
   const link = (id: string, ru: string) => <button key={id} onClick={() => go(id)} className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${s.tab === id ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>{ru}</button>;
   return <div className={`katoba-page min-h-screen bg-slate-50 text-slate-900 ${s.compact ? 'text-sm' : ''}`}>
     <header className="sticky top-0 z-10 border-b bg-white katoba-card"><div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-3 py-2 sm:px-4 sm:py-3">
-      <button onClick={logo} className="text-lg font-bold text-rose-600">Katoba <span className="hidden text-xs font-normal text-slate-400 sm:inline">かとば</span></button>
-      <nav aria-label="Основная навигация" className="ml-4 hidden gap-1 rounded-xl bg-slate-100 p-1 md:flex">{TABS.map(t => link(t.id, t.ru))}{link('tools', 'Инструменты')}</nav>
-      <div className="ml-auto flex items-center gap-2">
+      <button onClick={logo} className="shrink-0 text-lg font-bold text-rose-600">Katoba <span className="hidden text-xs font-normal text-slate-400 sm:inline">かとば</span></button>
+      <nav aria-label="Основная навигация" className="ml-2 hidden min-w-0 flex-1 gap-1 overflow-x-auto whitespace-nowrap rounded-xl bg-slate-100 p-1 lg:ml-4 md:flex">{TABS.map(t => link(t.id, t.ru))}{link('tools', 'Инструменты')}</nav>
+      <div className="ml-auto flex w-full max-w-full items-center gap-1.5 overflow-x-auto whitespace-nowrap py-1 md:w-auto md:gap-2 md:py-0">
         {s.account && <span title="Серия дней занятий" className="katoba-tag-pine hidden rounded-full px-2.5 py-1 text-sm sm:inline">Серия {streakOf(s.days)}</span>}
         {s.account?.premium && <button type="button" onClick={() => go('premium')} title={s.account.premiumLifetime ? 'Premium действует бессрочно' : 'Premium активен'} className="rounded-full border border-amber-300 bg-gradient-to-r from-amber-100 to-yellow-50 px-2.5 py-1 text-xs font-extrabold text-amber-800 shadow-sm">✦ Premium</button>}
         <button onClick={() => go(s.account ? 'profile' : 'auth')} className="katoba-btn-primary rounded-lg px-3 py-1.5 text-sm font-semibold">{s.account ? <span className="max-w-[6rem] truncate">{s.account.name}</span> : <><span className="sm:hidden">Вход</span><span className="hidden sm:inline">Вход / Регистрация</span></>}</button>
