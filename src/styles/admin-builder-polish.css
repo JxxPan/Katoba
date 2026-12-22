@@ -218,3 +218,41 @@
     -webkit-backdrop-filter: none !important;
   }
 }
+
+
+/* Mobile admin: keep the global Katoba header, admin brand bar and admin section menu together as a coordinated sticky stack. The page content remains the only scrolling region. */
+@media (max-width: 760px) {
+  .katoba-admin-route > header {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 60 !important;
+  }
+  .katoba-admin-shell .katoba-admin-topbar {
+    position: sticky !important;
+    top: 48px !important;
+    z-index: 50 !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+  }
+  .katoba-admin-shell .katoba-admin-sidebar {
+    position: sticky !important;
+    top: 142px !important;
+    z-index: 45 !important;
+    flex: 0 0 auto;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    background: var(--admin-sidebar, #252b25);
+  }
+  .katoba-admin-shell .katoba-admin-frame {
+    align-items: stretch;
+  }
+  .katoba-admin-shell .katoba-admin-main {
+    min-height: calc(100dvh - 190px);
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 480px) {
+  .katoba-admin-shell .katoba-admin-topbar { top: 46px !important; }
+  .katoba-admin-shell .katoba-admin-sidebar { top: 136px !important; }
+}
