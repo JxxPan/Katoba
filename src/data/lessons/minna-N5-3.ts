@@ -57,8 +57,7 @@ export const lesson_minna_N5_3: Lesson = {
  {jp:"ジャカルタ",kana:"ジャカルタ",romaji:"jakaruta",ru:"Джакарта"},
  {jp:"バンコク",kana:"バンコク",romaji:"bankoku",ru:"Бангкок"},
  {jp:"ベルリン",kana:"ベルリン",romaji:"berurin",ru:"Берлин"},
- {jp:"新大阪",kana:"しんおおさか",romaji:"shin-Osaka",ru:"Син-Осака (станция)"}
- 
+ {jp:"新大阪",kana:"しんおおさか",romaji:"shin-Osaka",ru:"Син-Осака (станция)"},
  {jp:"［～を］見せてください",kana:"［～を］みせてください",romaji:"[~o] misete kudasai",ru:"покажите, пожалуйста […]"},
  {jp:"［～を］ください",kana:"［～を］ください",romaji:"[~o] kudasai",ru:"дайте, пожалуйста […]"},],
  grammar: [
