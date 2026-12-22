@@ -195,3 +195,13 @@
     max-height: 65vh;
   }
 }
+
+
+/* Mobile admin route: prevent public editor shortcut and learner navigation from overlapping the admin UI. */
+.katoba-admin-route > nav[aria-label="Основная навигация"] { display: none !important; }
+.katoba-admin-route > footer { display: none !important; }
+.katoba-admin-route [data-visual-editor] > button.fixed.right-3.top-3 { display: none !important; }
+@media (max-width: 640px) {
+  .katoba-admin-route > header { position: relative; z-index: 20; }
+  .katoba-admin-route > main { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+}
