@@ -27,8 +27,8 @@ async function cloudRequest(secret: string, action: 'read' | 'write', key: strin
   return response.json() as Promise<{ value?: unknown }>;
 }
 
-export default function AdminWorkspace({ pageKey }: { pageKey: string }) {
-  const [tab, setTab] = useState<'files' | 'users' | 'changes' | 'notes' | 'audit' | 'notifications'>('files');
+export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { pageKey: string; initialTab?: 'files' | 'users' | 'changes' | 'notes' | 'audit' | 'notifications' }) {
+  const [tab, setTab] = useState<'files' | 'users' | 'changes' | 'notes' | 'audit' | 'notifications'>(initialTab);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(files[0]?.path ?? '');
   const [draft, setDraft] = useState(files[0]?.content ?? '');
