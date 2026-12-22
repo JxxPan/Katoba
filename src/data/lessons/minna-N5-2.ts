@@ -226,7 +226,7 @@ export const lesson_minna_N5_2: Lesson = {
   {
    "jp": "テレホンカード",
    "kana": "テレホンカード",
-   "romaji": "tere honkaado",
+   "romaji": "terehonkaado",
    "ru": "телефонная карта"
   },
   {
