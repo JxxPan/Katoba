@@ -4,7 +4,7 @@ import { iso, useApp } from '../store';
 import { useContent } from '../contentStore';
 import { Btn, Card, Chip, EmptyState, H } from '../components/ui';
 
-const KINDS: { id: ReviewItem['kind']; ru: string }[] = [{ id: 'word', ru: 'Слова' }, { id: 'kanji', ru: 'Кандзи' }, { id: 'grammar', ru: 'Грамматика' }];
+const KINDS: { id: ReviewItem['kind']; ru: string }[] = [{ id: 'word', ru: 'Слова' }, { id: 'kanji', ru: 'Кандзи' }, { id: 'grammar', ru: 'Грамматика' }, { id: 'question', ru: 'Ошибки тестов' }];
 type Grade = 'again' | 'hard' | 'good' | 'easy';
 const plusDays = (days: number) => { const x = new Date(); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() + days); return iso(x); };
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -90,7 +90,7 @@ export default function Review({ sub }: { sub?: string }) {
       <Card><H sub={`В коллекции: ${s.review.length} · к повторению сегодня: ${dueAll}`}>Умное повторение</H>
         <p className="mb-3 text-xs text-slate-500">Интервалы адаптируются к ответу: «Забыл», «Трудно», «Помню» и «Легко». Уверенные ответы увеличивают интервал, а ошибки возвращают карточку на ближайшее повторение.</p>
         <div className="mb-4 flex flex-wrap gap-2">{KINDS.map(x => <Chip key={x.id} on={k === x.id} onClick={() => { setK(x.id); setShown(false); }}>{x.ru} · {s.review.filter(r => r.kind === x.id).length}</Chip>)}</div>
-        {items.length === 0 ? <EmptyState title="Список пуст" text="Нажмите «Изучить урок» в конце урока, и слова, иероглифы и грамматика попадут сюда." action={<Btn onClick={() => go('learn')}>К урокам</Btn>} />
+        {items.length === 0 ? <EmptyState title="Список пуст" text="Слова, кандзи и грамматика добавляются из уроков. Неверные ответы из тестов автоматически попадают во вкладку «Ошибки тестов»." action={<Btn onClick={() => go('learn')}>К урокам</Btn>} />
           : next && !s.account?.premium && (s.reviewed[today] ?? 0) >= 20 ? <EmptyState title="Дневной лимит достигнут" text="В бесплатном доступе можно повторить 20 карточек в день. Katoba Premium открывает неограниченное интервальное повторение." action={<Btn onClick={() => go('premium')}>Открыть Premium ✦</Btn>} />
         : next ? <div className="rounded-xl border p-5 text-center sm:p-6">
             <div className="mb-2 text-xs text-slate-500">КАРТОЧКА · {KINDS.find(x => x.id === next.kind)?.ru.toUpperCase()}</div>

@@ -17,7 +17,7 @@ export interface ExamSchedule { auto: boolean; dates: string[] }
 export interface Passage { title: string; jp: string; reading: string; ru: string }
 export interface Lesson { id: string; courseId: string; level: LevelId; number: number; title: string; jp: string; jpRead: string; subtitle: string; tags: string[]; teacherNote: string; words: Word[]; grammar: Grammar[]; dialogues: Dialogue[]; passages: Passage[]; kanji: KanjiItem[]; glossary: [string, string][]; listening?: Listening }
 export interface Question { id: string; lesson?: string; level: LevelId; section: string; prompt: string; options: string[]; correct: number; why: string; whyNot: string[]; tip: string }
-export interface ReviewItem { id: string; kind: 'word' | 'kanji' | 'grammar'; title: string; due: string; front?: string; back?: string; step?: number; reps?: number; ok?: number; fail?: number; upd?: string; intervalDays?: number; easeFactor?: number; lapses?: number; introducedAt?: string; lastReviewed?: string }
+export interface ReviewItem { id: string; kind: 'word' | 'kanji' | 'grammar' | 'question'; title: string; due: string; front?: string; back?: string; step?: number; reps?: number; ok?: number; fail?: number; upd?: string; intervalDays?: number; easeFactor?: number; lapses?: number; introducedAt?: string; lastReviewed?: string }
 export interface MistakeItem { id: string; questionId: string; picked: number | null; correct?: number; at: string }
 export interface Attempt { id: string; mode: Mode; level: LevelId; score: number; total: number; at: string }
 export interface Course { id: string; title: string; jp: string; group: 'book' | 'pj'; also?: LevelId[]; levels: { level: LevelId; lessons: number | null; label?: string }[] }
