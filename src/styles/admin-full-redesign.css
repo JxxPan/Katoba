@@ -1,0 +1,44 @@
+/* Katoba admin full redesign — consistent controls, content panes and responsive workspace. */
+.katoba-admin-shell{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Noto Sans JP",sans-serif;letter-spacing:-.008em}
+.katoba-admin-frame{display:grid;grid-template-columns:clamp(205px,19vw,258px) minmax(0,1fr);align-items:start}
+.katoba-admin-sidebar{display:flex;flex-direction:column;gap:3px}
+.katoba-admin-main{width:100%;max-width:1600px;margin-inline:auto}
+.katoba-admin-main>div:not(.katoba-admin-page-heading),.katoba-admin-main>section{min-width:0}
+.katoba-admin-main .rounded-xl.border,.katoba-admin-main .rounded-lg.border{border-color:#e8e1d7;border-radius:15px}
+.katoba-admin-main .bg-white{background:#fff}
+.katoba-admin-main .text-slate-500,.katoba-admin-main .text-stone-500{color:#78716c}
+.katoba-admin-main button:not(.katoba-admin-nav-item):not(.katoba-admin-brand){border-radius:11px}
+.katoba-admin-main button:focus-visible,.katoba-admin-sidebar button:focus-visible,.katoba-admin-topbar button:focus-visible{outline:3px solid #b83a2d55;outline-offset:2px}
+.katoba-admin-main input:not([type=checkbox]):not([type=radio]),.katoba-admin-main select,.katoba-admin-main textarea{width:100%;max-width:100%;min-width:0;box-sizing:border-box;border-radius:12px;padding:10px 12px}
+.katoba-admin-main textarea{min-height:96px;resize:vertical}
+.katoba-admin-main .space-y-2>*,.katoba-admin-main .space-y-3>*{min-width:0}
+.katoba-admin-main .grid{min-width:0}
+.katoba-admin-main .max-h-96,.katoba-admin-main .max-h-\[28rem\]{scrollbar-width:thin;scrollbar-color:#d6c9b8 transparent}
+.katoba-admin-main .katoba-admin-panel{border-color:#e8e1d7}
+.katoba-admin-workspace-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.katoba-admin-workspace-title h2{margin-top:5px;font-size:clamp(22px,2.4vw,30px);font-weight:850;letter-spacing:-.045em;line-height:1.15}
+.katoba-admin-workspace-title p{margin-top:7px;color:#78716c;font-size:13px;line-height:1.55}
+.katoba-admin-workspace-actions{display:flex;flex-wrap:wrap;gap:8px}
+.katoba-admin-workspace-tabs{display:flex;gap:5px;overflow-x:auto;max-width:100%;padding:5px;margin-bottom:17px;border:1px solid #e8e1d7;border-radius:16px;background:#fff;scrollbar-width:thin}
+.katoba-admin-workspace-tabs button{flex:0 0 auto;border:1px solid transparent;border-radius:11px;padding:9px 13px;color:#78716c;font-size:12px;font-weight:700;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
+.katoba-admin-workspace-tabs button:hover{background:#f7f3ec;color:#292524}
+.katoba-admin-workspace-tabs button.active{border-color:#b83a2d1f;background:#b83a2d;color:white;box-shadow:0 3px 9px #b83a2d20}
+.katoba-admin-workspace-tabs button:focus-visible{outline:3px solid #b83a2d55;outline-offset:1px}
+.katoba-admin-workspace .grid.grid-cols-2>div{border:1px solid #e8e1d7;border-radius:15px;background:#fff;padding:14px}
+.katoba-admin-workspace .rounded-lg,.katoba-admin-workspace .rounded-xl{border-radius:12px}
+.katoba-admin-workspace .overflow-auto,.katoba-admin-workspace .overflow-y-auto{scrollbar-width:thin;scrollbar-color:#d6c9b8 transparent}
+.katoba-admin-workspace .text-xs{line-height:1.5}
+.katoba-admin-gate{border:1px solid #e8e1d7!important;border-radius:24px!important;background:#fff!important;box-shadow:0 20px 55px #1c191810!important;padding:clamp(20px,4vw,32px)!important}
+.katoba-admin-main details>div{background:#fff}
+.katoba-admin-main .katoba-admin-cloud-content{border-radius:16px}
+:root[data-theme="dark"] .katoba-admin-workspace-tabs{background:#22201e;border-color:#ffffff12}
+:root[data-theme="dark"] .katoba-admin-workspace-tabs button{color:#c7c0b7}
+:root[data-theme="dark"] .katoba-admin-workspace-tabs button:hover{background:#302d29;color:#f5f0e8}
+:root[data-theme="dark"] .katoba-admin-workspace-tabs button.active{background:#b83a2d;color:#fff}
+:root[data-theme="dark"] .katoba-admin-workspace .grid.grid-cols-2>div,:root[data-theme="dark"] .katoba-admin-main details>div{background:#22201e;border-color:#ffffff12}
+:root[data-theme="dark"] .katoba-admin-workspace-title p{color:#b4aaa0}
+:root[data-theme="dark"] .katoba-admin-gate{background:#22201e!important;border-color:#ffffff12!important;color:#f5f0e8}
+@media(max-width:900px){.katoba-admin-frame{grid-template-columns:190px minmax(0,1fr)}.katoba-admin-workspace-head{flex-direction:column}.katoba-admin-workspace-actions{width:100%}}
+@media(max-width:760px){.katoba-admin-frame{display:flex;flex-direction:column}.katoba-admin-sidebar{width:100%;box-sizing:border-box}.katoba-admin-main{width:100%;padding:4px 2px}.katoba-admin-workspace-head{gap:12px}.katoba-admin-workspace-actions button{flex:1}.katoba-admin-workspace-tabs{margin-inline:0}.katoba-admin-main .grid.gap-4.md\:grid-cols-\[17rem_1fr\]{grid-template-columns:minmax(0,1fr)}.katoba-admin-main .max-h-96{max-height:14rem}}
+@media(max-width:480px){.katoba-admin-workspace-title h2{font-size:22px}.katoba-admin-workspace-actions button{font-size:11px;padding:8px}.katoba-admin-workspace-tabs button{padding:8px 11px;font-size:11px}.katoba-admin-page-heading{gap:8px}.katoba-admin-main .katoba-admin-panel{padding:13px}}
+@media(prefers-reduced-motion:reduce){.katoba-admin-full-redesign *{transition:none!important}}

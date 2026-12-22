@@ -4,6 +4,7 @@ import App from './App';
 import './index.css';
 import './styles/katoba-builder-polish-v2.css';
 import './styles/admin-unified-polish.css';
+import './styles/admin-full-redesign.css';
 import './styles/katoba-theme.css';
 import './styles/admin-builder-polish.css';
 import './styles/katoba-builder-workspace.css';
