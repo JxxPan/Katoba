@@ -163,7 +163,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!user) return fail('Не удалось войти через Google.',500);
     return json({ ...(await issue(user, env)), created });
   }
-  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set') {
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
@@ -171,7 +171,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const actorRole = roleRu(actor.role);
     const isAdministrator = isOwner || actorRole === 'администратор';
     const isEditor = isAdministrator || actorRole === 'редактор';
-    if ((action === 'admin-users-list' || action === 'admin-audit-list' || action === 'admin-user-role' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set') && !isAdministrator) return fail('Для этого действия нужна роль администратора.', 403);
+    if ((action === 'admin-users-list' || action === 'admin-audit-list' || action === 'admin-user-role' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset') && !isAdministrator) return fail('Для этого действия нужна роль администратора.', 403);
     if ((action === 'admin-content-load' || action === 'admin-content-publish') && !isEditor) return fail('Для публикации материалов нужна роль редактора или администратора.', 403);
     if (action === 'admin-user-role' && !isOwner) return fail('Назначать роли может только владелец Katoba.', 403);
     if (action === 'admin-content-load') {
@@ -218,6 +218,16 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at,premium_until,premium_lifetime FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
       const users = (rows.results ?? []).map((user: any) => ({ ...user, role: roleRu(String(user.role ?? 'ученик')), premium: Number(user.premium_lifetime ?? 0) === 1 || Number(user.premium_until ?? 0) > Math.floor(Date.now() / 1000) }));
       return json({ users, total: users.length });
+    }
+    if (action === 'admin-user-sessions-reset') {
+      const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
+      if (!userId) return fail('Укажите аккаунт для сброса сессий.');
+      const target = await env.USERS_DB.prepare('SELECT id,email FROM users WHERE id = ?').bind(userId).first<{id:string;email:string}>();
+      if (!target) return fail('Пользователь не найден.',404);
+      if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() && !isOwner) return fail('Сбросить сессии владельца может только владелец системы.',403);
+      await env.USERS_DB.prepare('UPDATE users SET auth_version = auth_version + 1 WHERE id = ?').bind(userId).run();
+      await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'user_sessions_reset',target.id,target.email,null,'sessions_invalidated').run();
+      return json({saved:true,userId,sessionsInvalidated:true});
     }
     if (action === 'admin-audit-list') {
       const rows = await env.USERS_DB.prepare('SELECT id,actor_email,action,target_id,target_email,old_role,new_role,created_at FROM admin_audit_log ORDER BY created_at DESC LIMIT 300').bind().run();
