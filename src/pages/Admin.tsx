@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Course, Lesson, LevelId, Question } from '../data/catalog';
 import { SECTIONS } from '../data/catalog';
 import { useApp, nextExam } from '../store';
@@ -9,7 +9,6 @@ import { Btn, Card, Chip, H } from '../components/ui';
 import { Confirm, Field, Fields, blank } from '../admin/Form';
 import JsonBox from '../admin/JsonBox';
 import AdminWorkspace from '../admin/AdminWorkspace';
-import AdminInsights from '../admin/AdminInsights';
 
 /* ---------- Схемы форм ---------- */
 const fd = (k: string, t: string, type: Field['type'] = 'text', extra: Partial<Field> = {}): Field => ({ k, t, type, ...extra });
@@ -179,7 +178,7 @@ function AdminData({ onLock }: { onLock: () => void }) {
   const [msg, setMsg] = useState(''); const [pin, setPin] = useState(''); const [perr, setPerr] = useState(''); const [g, setG] = useState<Guard>(readGuard);
   const savePin = async () => { if (pin.length < 4 || pin.length > 12) return setPerr('PIN-код должен содержать от 4 до 12 символов.'); const next: Guard = { mode: 'pin', hash: await hashPin(pin) }; kv.set(KEYS.admin, JSON.stringify(next)); setG(next); setPin(''); setPerr('Новый PIN-код сохранён.'); };
   return <div className="space-y-4"><H sub="Резервные копии и защита панели">Данные и защита</H>
-    <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Правки хранятся только в этом браузере и видны только вам: у обычных пользователей сайт остаётся прежним. Чтобы изменения увидели все, выгрузите содержимое в JSON и добавьте его в исходные данные сайта (`src/data`) либо подключите сервер.</p>
+    <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Содержимое сохраняется локально как резервная копия и публикуется в Cloudflare KV для всех посетителей, если настроена серверная роль администратора. Используйте JSON-экспорт как дополнительную резервную копию.</p>
     <JsonBox title="Содержимое сайта (курсы, уроки, вопросы, подготовка, уровни, экзамен)" file="katoba-content.json" hint="Загрузка заменит всё текущее содержимое сайта."
       getText={() => JSON.stringify(envelope('content', c), null, 1)} onImport={t => { const d = parseEnvelope(t, 'content'); replace(d); return 'Содержимое сайта загружено.'; }} />
     <JsonBox title="Полная копия (содержимое сайта и профиль пользователя)" file="katoba-backup.json" hint="Загрузка заменит содержимое сайта и ваш профиль на этом устройстве."
@@ -196,8 +195,49 @@ function AdminData({ onLock }: { onLock: () => void }) {
       <div className="mt-3"><Btn kind="ghost" onClick={onLock}>Заблокировать панель</Btn></div></Card></div>;
 }
 
+/* ---------- Пользователи и роли ---------- */
+function AdminUsers() {
+  const [users, setUsers] = useState<{id:string;email:string;name:string;role:string;created_at:string}[]>([]);
+  const [busy, setBusy] = useState<string|null>(null); const [msg,setMsg] = useState(''); const [error,setError] = useState('');
+  const token = () => { try { return localStorage.getItem('katoba:auth:token') || ''; } catch { return ''; } };
+  const load = async () => {
+    setError('');
+    try { const response=await fetch('/api/admin/content/users',{headers:{Authorization:'Bearer '+token()},cache:'no-store'}); const data=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(data.error || 'Не удалось загрузить список пользователей.');
+      setUsers(Array.isArray(data.users)?data.users:[]);
+    } catch(e:any) { setError(e.message || 'Ошибка соединения.'); }
+  };
+  useEffect(()=>{void load();},[]);
+  const setRole = async (user:{id:string;email:string;role:string}, role:string) => {
+    setBusy(user.id);setMsg('');setError('');
+    try { const response=await fetch('/api/admin/content/users',{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},body:JSON.stringify({action:'set-role',userId:user.id,role})});
+      const data=await response.json().catch(()=>({})); if(!response.ok) throw new Error(data.error || 'Не удалось изменить роль.');
+      setMsg('Роль пользователя '+user.email+' изменена.'); await load();
+    } catch(e:any) { setError(e.message || 'Ошибка соединения.'); } finally {setBusy(null);}
+  };
+  return <div className="space-y-4"><Card><H sub="Роли проверяются на сервере. Доступ к управлению имеют только администраторы.">Пользователи</H>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><span className="text-sm text-slate-500">Учетные записи: {users.length} (показаны последние 500)</span><Btn kind="ghost" onClick={()=>void load()}>Обновить</Btn></div>
+    {error&&<p className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{msg&&<p className="mb-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{msg}</p>}
+    <div className="overflow-x-auto"><table className="w-full min-w-[35rem] text-left text-sm"><thead><tr className="border-b text-xs text-slate-500"><th className="p-2">Имя / email</th><th className="p-2">Дата регистрации</th><th className="p-2">Роль</th><th className="p-2">Действие</th></tr></thead><tbody>
+      {users.map(user=><tr key={user.id} className="border-b last:border-0"><td className="p-2"><b>{user.name}</b><div className="text-xs text-slate-500">{user.email}</div></td><td className="p-2 text-xs">{user.created_at ? new Date(user.created_at).toLocaleDateString('ru-RU') : '—'}</td><td className="p-2">{user.role==='admin'?'Администратор':'Ученик'}</td><td className="p-2"><select disabled={busy===user.id} value={user.role==='admin'?'admin':'student'} onChange={e=>void setRole(user,e.target.value)} className="rounded-lg border px-2 py-1"><option value="student">Ученик</option><option value="admin">Администратор</option></select></td></tr>)}
+      {!users.length&&!error&&<tr><td colSpan={4} className="p-4 text-center text-slate-500">Пользователей пока нет или список загружается.</td></tr>}
+    </tbody></table></div></Card></div>;
+}
+
+/* ---------- Журнал административных действий ---------- */
+function AdminActionLog() {
+  const [entries,setEntries]=useState<{id:string;at:string;actor:string;action:string;summary:string}[]>([]);
+  const [error,setError]=useState('');
+  const load=async()=>{try{const token=localStorage.getItem('katoba:auth:token')||'';const response=await fetch('/api/admin/content/audit',{headers:{Authorization:'Bearer '+token},cache:'no-store'});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Не удалось загрузить журнал.');setEntries(Array.isArray(data.entries)?data.entries:[]);setError('');}catch(e:any){setError(e.message||'Ошибка соединения.');}};
+  useEffect(()=>{void load();},[]);
+  return <Card><div className="mb-3 flex items-center justify-between gap-2"><H sub="Записи о публикации контента и изменении ролей, хранится до 200 событий.">Журнал действий</H><Btn kind="ghost" onClick={()=>void load()}>Обновить</Btn></div>
+    {error&&<p className="mb-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+    {entries.length? <div className="space-y-2">{entries.map(item=><div key={item.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2 text-xs text-slate-500"><b>{item.actor}</b><span>{item.at?new Date(item.at).toLocaleString('ru-RU'):'—'}</span></div><p className="mt-1 text-sm">{item.summary}</p></div>)}</div>:!error&&<p className="text-sm text-slate-500">Записей пока нет.</p>}
+  </Card>;
+}
+
 /* ---------- Обзор админ-панели ---------- */
-function AdminDashboard({ c, setTab, setWorkspaceTab }: { c: ReturnType<typeof useContentApi>['c']; setTab: (tab: string) => void; setWorkspaceTab: (tab: 'files'|'users'|'changes'|'notes'|'audit'|'notifications') => void }) {
+function AdminDashboard({ c, setTab }: { c: ReturnType<typeof useContentApi>['c']; setTab: (tab: string) => void }) {
   const next = nextExam(new Date(), c.exam);
   const days = Math.max(0, Math.ceil((next.getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000));
   const prepGroups = Object.values(c.prep).reduce<number>((total, skill: any) => total + Object.values(skill).reduce((n: number, level: any) => n + (Array.isArray(level) ? level.length : 0), 0), 0);
@@ -214,7 +254,6 @@ function AdminDashboard({ c, setTab, setWorkspaceTab }: { c: ReturnType<typeof u
       <section className="katoba-admin-panel"><header><span className="katoba-admin-panel-icon">▥</span><h3>Быстрые действия</h3></header><div className="katoba-admin-quick-actions">{actions.map(([tab, icon, label]) => <button key={tab} onClick={() => setTab(tab)} className="katoba-admin-quick-action"><span>{icon}</span><b>{label}</b></button>)}</div></section>
       <section className="katoba-admin-panel"><header><span className="katoba-admin-panel-icon">◷</span><h3>Ближайший экзамен JLPT</h3></header><div className="katoba-admin-exam"><strong>{next.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</strong><span>Осталось дней: <b>{days}</b></span><button onClick={() => setTab('exam')}>Управлять датами →</button></div></section>
     </div>
-    <section className="katoba-admin-panel"><header><span className="katoba-admin-panel-icon">⚙</span><h3>Управление сайтом</h3><span className="katoba-admin-panel-hint">Пользователи, файлы, публикации и журнал</span></header><div className="katoba-admin-quick-actions">{([['files','▤','Файлы проекта'],['users','♙','Пользователи и роли'],['changes','↻','Черновики и публикации'],['notifications','◉','Оповещения сайта'],['audit','≡','Журнал действий'],['notes','✎','Заметки администратора']] as ['files'|'users'|'changes'|'notes'|'audit'|'notifications',string,string][]).map(([workspaceTab,icon,label])=><button key={workspaceTab} onClick={()=>{setWorkspaceTab(workspaceTab);setTab('workspace');}} className="katoba-admin-quick-action"><span>{icon}</span><b>{label}</b></button>)}</div></section>
     <section className="katoba-admin-panel"><header><span className="katoba-admin-panel-icon">五</span><h3>Уровни JLPT</h3><span className="katoba-admin-panel-hint">Переход к настройкам уровней</span></header><div className="katoba-admin-levels">{A_LV.map(([level]) => <button key={level} onClick={() => setTab('levels')}><span>{level}</span><small>{c.levels.find(l => l.id === level)?.ru ?? 'Уровень'}</small></button>)}</div></section>
     <section className="katoba-admin-panel"><header><span className="katoba-admin-panel-icon">⚙</span><h3>Состояние содержимого</h3></header><div className="katoba-admin-system-rows"><div><span>Курсы</span><b>{c.courses.length} записей</b></div><div><span>Уроки</span><b>{c.lessons.length} записей</b></div><div><span>Вопросы</span><b>{c.questions.length} записей</b></div><div><span>Даты экзамена</span><b>{c.exam.auto ? 'Автоматический режим' : 'Ручное расписание'}</b></div></div><p className="katoba-admin-note">Статистика отражает данные контента Katoba. Метрики посещаемости и пользователей не отображаются, пока для них не подключён отдельный источник аналитики.</p></section>
   </div>;
@@ -275,52 +314,32 @@ function AdminAudit({ setTab }: { setTab: (tab: string) => void }) {
   </div>;
 }
 
-/* ---------- Публикация содержимого в Cloudflare KV ---------- */
-function AdminCloudContent() {
-  const { c, replace } = useContentApi();
-  const [status, setStatus] = useState('Черновики пока остаются локальными. Публикация обновит общие материалы Katoba.');
-  const [busy, setBusy] = useState(false);
-  const request = async (action: 'admin-content-load' | 'admin-content-publish', content?: unknown) => {
-    let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
-    if (!token) throw new Error('Войдите под администраторским аккаунтом.');
-    const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, ...(content === undefined ? {} : { content }) }) });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || `Ошибка сервера: ${response.status}`);
-    return result;
-  };
-  const publish = async () => {
-    setBusy(true); setStatus('Публикуем материалы в KV…');
-    try { const result = await request('admin-content-publish', c); setStatus(`Опубликовано в Cloudflare KV. Размер: ${result.bytes} байт · ${new Date(result.savedAt).toLocaleString('ru-RU')}.`); }
-    catch (e) { setStatus(e instanceof Error ? e.message : 'Не удалось опубликовать.'); }
-    finally { setBusy(false); }
-  };
-  const load = async () => {
-    setBusy(true); setStatus('Загружаем общую опубликованную версию…');
-    try { const result = await request('admin-content-load'); if (!result.content) { setStatus('В KV ещё нет опубликованной версии.'); return; } replace(result.content); setStatus('Общая версия из KV загружена в редактор.'); }
-    catch (e) { setStatus(e instanceof Error ? e.message : 'Не удалось загрузить.'); }
-    finally { setBusy(false); }
-  };
-  return <section className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-950">
-    <div className="min-w-0 flex-1"><b className="block text-sm">Общая публикация контента</b><p className="text-xs">{status}</p></div>
-    <Btn kind="ghost" onClick={() => void load()} disabled={busy}>Загрузить из облака</Btn><Btn onClick={() => void publish()} disabled={busy}>{busy ? 'Подождите…' : 'Опубликовать в KV'}</Btn>
-  </section>;
-}
-
 /* ---------- Экран админ-панели ---------- */
-const A_TABS: [string, string][] = [['home', 'Главная'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['audit', 'Проверка контента'], ['analytics', 'Аналитика'], ['diagnostics', 'Диагностика'], ['data', 'Резервные копии и защита']];
+const A_TABS: [string, string][] = [['home', 'Главная'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['workspace', 'Визуальный редактор'], ['audit', 'Проверка контента'], ['data', 'Резервные копии и защита'], ['users', 'Пользователи'], ['actionlog', 'Журнал действий']];
 export default function Admin() {
-  const { go } = useApp(); const { c } = useContentApi(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('home'); const [workspaceTab, setWorkspaceTab] = useState<'files'|'users'|'changes'|'notes'|'audit'|'notifications'>('files');
+  const { go } = useApp(); const { c } = useContentApi(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('home');
+  const [serverRole, setServerRole] = useState<'loading'|'admin'|'denied'>('loading');
+  useEffect(() => {
+    let alive = true; let token = '';
+    try { token = localStorage.getItem('katoba:auth:token') || ''; } catch {}
+    if (!token) { setServerRole('denied'); return () => { alive=false; }; }
+    fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'session'})})
+      .then(async response => { const data=await response.json().catch(()=>({})); if(!response.ok || data?.user?.role!=='admin') throw new Error('admin'); if(alive)setServerRole('admin'); })
+      .catch(()=>{if(alive)setServerRole('denied');});
+    return () => { alive=false; };
+  }, []);
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
   const toggleTheme = () => { const next = !dark; setDark(next); document.documentElement.dataset.theme = next ? 'dark' : 'light'; };
+  if (serverRole === 'loading') return <Card className="mx-auto max-w-md"><H sub="Проверяем права доступа на сервере.">Проверка администратора…</H><p className="text-sm text-slate-500">Пожалуйста, подождите.</p></Card>;
+  if (serverRole === 'denied') return <Card className="mx-auto max-w-md"><H sub="Для входа необходим аккаунт с ролью администратора Katoba.">Доступ к админ-панели закрыт</H><p className="mb-3 text-sm text-slate-500">Войдите под разрешённой учётной записью. PIN-код браузера не предоставляет административные права.</p><Btn onClick={() => go('auth')}>Войти в аккаунт</Btn><Btn kind="ghost" className="ml-2" onClick={() => go('home')}>На главную</Btn></Card>;
   if (!ok) return <AdminGate onOk={() => setOk(true)} />;
   return <div className="katoba-admin-shell katoba-admin-layout">
     <header className="katoba-admin-topbar"><button className="katoba-admin-brand" onClick={() => setTab('home')}><span className="katoba-admin-brand-mark">花</span><span><b>Katoba</b><small>Админ-панель</small></span></button><div className="katoba-admin-topbar-spacer"/><span className="katoba-admin-live"><i/>Содержимое доступно</span><button className="katoba-admin-theme-toggle" onClick={toggleTheme} aria-label="Переключить тему">{dark ? '☀' : '☾'}</button><button className="katoba-admin-topbar-action" onClick={() => go('home')}>Открыть сайт ↗</button></header>
-    <div className="katoba-admin-frame"><aside className="katoba-admin-sidebar"><div className="katoba-admin-sidebar-caption">УПРАВЛЕНИЕ</div><button type="button" className="katoba-admin-nav-item katoba-admin-edit-page-action" onClick={() => window.dispatchEvent(new CustomEvent('katoba:open-page-editor'))}><span>✎</span>Редактировать страницу</button>{A_TABS.map(([id, ru]) => <button key={id} onClick={() => setTab(id)} className={id === tab ? 'katoba-admin-nav-item active' : 'katoba-admin-nav-item'}><span>{({'home':'⌂','courses':'▤','lessons':'▷','questions':'?','prep':'✦','levels':'五','exam':'◷','workspace':'▧','audit':'✓','analytics':'▥','diagnostics':'⌁','data':'⚙'} as Record<string,string>)[id]}</span>{ru}</button>)}<div className="katoba-admin-sidebar-bottom"><button onClick={() => {setOpen(false);setOk(false);}}>⟵ Заблокировать панель</button></div></aside>
+    <div className="katoba-admin-frame"><aside className="katoba-admin-sidebar"><div className="katoba-admin-sidebar-caption">УПРАВЛЕНИЕ</div>{A_TABS.map(([id, ru]) => <button key={id} onClick={() => setTab(id)} className={id === tab ? 'katoba-admin-nav-item active' : 'katoba-admin-nav-item'}><span>{({'home':'⌂','courses':'▤','lessons':'▷','questions':'?','prep':'✦','levels':'五','exam':'◷','workspace':'▧','audit':'✓','data':'⚙','users':'♙','actionlog':'≡'} as Record<string,string>)[id]}</span>{ru}</button>)}<div className="katoba-admin-sidebar-bottom"><button onClick={() => {setOpen(false);setOk(false);}}>⟵ Заблокировать панель</button></div></aside>
       <main className="katoba-admin-main"><div className="katoba-admin-page-heading"><div><span className="katoba-admin-eyebrow">KATOBA / ADMIN</span><h1>{A_TABS.find(([id]) => id === tab)?.[1] ?? 'Главная'}</h1></div><span className="katoba-admin-page-date">{new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</span></div>
-        {['courses','lessons','questions','prep','levels','exam'].includes(tab) && <AdminCloudContent />}
-        {tab === 'home' && <AdminDashboard c={c} setTab={setTab} setWorkspaceTab={setWorkspaceTab}/>}
+        {tab === 'home' && <AdminDashboard c={c} setTab={setTab}/>}
         {tab === 'lessons' && <AdminLessons />}{tab === 'courses' && <AdminCourses />}{tab === 'questions' && <AdminQuestions />}{tab === 'prep' && <AdminPrep />}{tab === 'levels' && <AdminLevels />}{tab === 'exam' && <AdminExam />}
-        {tab === 'workspace' && <AdminWorkspace pageKey="admin" initialTab={workspaceTab} />}{tab === 'audit' && <AdminAudit setTab={setTab} />}{(tab === 'analytics' || tab === 'diagnostics') && <AdminInsights mode={tab} />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}
+        {tab === 'workspace' && <AdminWorkspace pageKey="admin" />}{tab === 'audit' && <AdminAudit setTab={setTab} />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}{tab === 'users' && <AdminUsers />}{tab === 'actionlog' && <AdminActionLog />}
       </main>
     </div>
   </div>;
