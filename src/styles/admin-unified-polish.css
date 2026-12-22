@@ -49,3 +49,14 @@
 @media(max-width:760px){.katoba-admin-topbar{flex-wrap:wrap}.katoba-admin-live{display:none}.katoba-admin-frame{display:flex;flex-direction:column;padding:10px}.katoba-admin-sidebar{position:relative;top:auto;height:auto;display:flex;flex-direction:row;gap:5px;overflow-x:auto;white-space:nowrap;border-radius:15px;padding:8px}.katoba-admin-sidebar-caption,.katoba-admin-sidebar-bottom{display:none}.katoba-admin-nav-item{width:auto;flex:0 0 auto;min-height:38px;margin:0;padding:7px 10px;font-size:11px}.katoba-admin-nav-item>span{width:21px;height:21px}.katoba-admin-main{padding:4px}.katoba-admin-page-heading{align-items:flex-start;margin:8px 0 16px}.katoba-admin-page-date{font-size:10px}.katoba-admin-hero{border-radius:18px;padding:20px}.katoba-admin-hero h2{font-size:25px}.katoba-admin-stats{gap:9px}.katoba-admin-stat{padding:14px}.katoba-admin-stat strong{font-size:29px}.katoba-admin-levels{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:480px){.katoba-admin-topbar{padding:9px 12px;gap:8px}.katoba-admin-brand-mark{width:36px;height:36px;border-radius:11px}.katoba-admin-topbar-action{font-size:11px;padding:7px 9px}.katoba-admin-page-heading h1{font-size:25px}.katoba-admin-quick-actions,.katoba-admin-system-rows{grid-template-columns:1fr}.katoba-admin-levels{grid-template-columns:repeat(2,minmax(0,1fr))}.katoba-admin-panel{padding:14px}.katoba-admin-hero p{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.katoba-admin-shell *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+
+/* On narrow screens the admin brand bar should participate in document flow. Sticky positioning made it cover the page while scrolling. */
+@media (max-width: 760px) {
+  .katoba-admin-topbar {
+    position: relative;
+    top: auto;
+    z-index: 1;
+    backdrop-filter: none;
+  }
+}
