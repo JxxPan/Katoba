@@ -11,7 +11,7 @@ export interface ContentData { courses: Course[]; levels: LevelInfo[]; lessons: 
 function clone<T>(x: T): T { return JSON.parse(JSON.stringify(x)); }
 const knownNow = () => ({ courses: COURSES.map(c => c.id), lessons: LESSONS.map(l => l.id), questions: QUESTIONS.map(q => q.id) });
 export function defaultContent(): ContentData {
-  return { courses: clone(COURSES), levels: clone(LEVELS), lessons: clone(LESSONS), questions: clone(QUESTIONS), prep: clone(PREP_DEFAULT), exam: { auto: true, dates: [] }, known: knownNow() };
+  return { courses: clone(COURSES), levels: clone(LEVELS), lessons: normalizeLessonVocabulary(clone(LESSONS)), questions: clone(QUESTIONS), prep: clone(PREP_DEFAULT), exam: { auto: true, dates: [] }, known: knownNow() };
 }
 function pick<T>(v: unknown, d: T): T { return (Array.isArray(d) ? (Array.isArray(v) ? v : d) : v && typeof v === 'object' ? v : d) as T; }
 function addNew<T extends { id: string }>(cur: T[], base: T[], known: string[]): T[] { return [...cur, ...clone(base).filter(x => !known.includes(x.id) && !cur.some(y => y.id === x.id))]; }
@@ -24,7 +24,7 @@ const vocabularyExclusions: Record<string, Set<string>> = {
 function normalizeLessonVocabulary(lessons: Lesson[]): Lesson[] {
   // These four records were copied into every lesson 10–25 as filler, not as
   // lesson vocabulary. Keep each word in its actual Minna lesson only.
-  const repeatedServiceWords = new Set(['勉強', '学校', '友達', '時間']);
+  const repeatedServiceWordLessons: Record<string, number> = { 勉強: 8, 学校: 1, 友達: 5, 時間: 11 };
   return lessons.map(lesson => {
     const excluded = vocabularyExclusions[lesson.id];
     const lessonNumber = Number(lesson.id.match(/^minna-N5-(\\d+)$/)?.[1] ?? 0);
@@ -34,7 +34,7 @@ function normalizeLessonVocabulary(lessons: Lesson[]): Lesson[] {
     const seen = new Set<string>();
     const words = [...(lesson.words ?? []), ...(source?.words ?? [])].filter(word => {
       if (excluded?.has(word.jp) || excluded?.has(word.kana)) return false;
-      if (removeRepeatedServiceWords && (repeatedServiceWords.has(word.jp) || repeatedServiceWords.has(word.kana))) return false;
+      if (removeRepeatedServiceWords) {\n        const actualLesson = repeatedServiceWordLessons[word.jp] ?? repeatedServiceWordLessons[word.kana];\n        if (actualLesson && actualLesson !== lessonNumber) return false;\n      }
       const key = String(word.jp || word.kana).normalize('NFKC').replace(/[〜～]/g, '~').replace(/[［］\\[\\]]/g, '').trim();
       if (!key || seen.has(key)) return false;
       seen.add(key);
