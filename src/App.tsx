@@ -11,6 +11,7 @@ import Practice from './pages/Practice';
 import PracticeCompare from './pages/PracticeCompare';
 import PracticeArchive from './pages/PracticeArchive';
 import PracticeSprint from './pages/PracticeSprint';
+import PracticeResult from './pages/PracticeResult';
 import Runner from './pages/Runner';
 import Review from './pages/Review';
 import Profile from './pages/Profile';
@@ -26,8 +27,9 @@ import ProjectPages from './pages/ProjectPages';
 function Router() {
   const { s } = useApp(); const [a, b, c, d, e] = s.view.split('.');
   if (a === 'learn') return b === 'course' ? <Course id={c} /> : b === 'lesson' ? <LessonView course={c} level={d} n={Number(e)} /> : <Learn />;
-  if (a === 'practice') return b === 'run' ? <Runner key={c + s.level} mode={c as 'quick' | 'study' | 'real'} /> : b === 'compare' ? <PracticeCompare /> : b === 'archive' ? <PracticeArchive /> : b === 'sprint' ? <PracticeSprint /> : <Practice />;
+  if (a === 'practice') return b === 'results' ? <PracticeResult /> : b === 'run' ? <Runner key={c + s.level} mode={c as 'quick' | 'study' | 'real'} /> : b === 'compare' ? <PracticeCompare /> : b === 'archive' ? <PracticeArchive /> : b === 'sprint' ? <PracticeSprint /> : <Practice />;
   if (a === 'stub' && b === 'vocabgames') return <WordGames />;
+  if (a === 'stub' && b === 'results') return <PracticeResult />;
   if (a === 'stub' && b === 'archive') return <PracticeArchive />;
   if (a === 'stub' && b === 'compare') return <PracticeCompare />;
   if (a === 'stub' && b === 'sprint') return <PracticeSprint />;

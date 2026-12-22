@@ -39,7 +39,7 @@ export default function Runner({ mode }: { mode: Mode }) {
       <div className="my-4 text-4xl font-bold text-rose-600">{ok} / {qs.length}</div>
       <div className="space-y-2">{by.map(b => <div key={b.sec} className="flex justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span>{b.sec} — {SECTIONS[b.sec].ru}</span><b>{b.ok} / {b.n}</b></div>)}</div>
       {ph && <p className="mt-3 text-sm text-slate-500">Тренировочный каркас: банк вопросов пуст, результат не сохраняется.</p>}
-      <div className="mt-5 flex flex-wrap gap-2"><Btn onClick={() => go('review.mistakes')}>Работа над ошибками</Btn><Btn kind="ghost" onClick={() => go('stub.results')}>Подробный итог</Btn><Btn kind="ghost" onClick={() => go('practice')}>К режимам</Btn></div>
+      <div className="mt-5 flex flex-wrap gap-2"><Btn onClick={() => go('review.mistakes')}>Работа над ошибками</Btn><Btn kind="ghost" onClick={() => go('practice.results')}>Подробный итог</Btn><Btn kind="ghost" onClick={() => go('practice')}>К режимам</Btn></div>
       </Card>;
   }
   const view = `practice.run.${mode}`; const sec = q.section;
