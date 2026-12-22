@@ -21,12 +21,18 @@ import Admin from './pages/Admin';
 import PageEditor from './components/PageEditor';
 import Premium from './pages/Premium';
 import WordGames from './pages/WordGames';
+import ProjectPages from './pages/ProjectPages';
 
 function Router() {
   const { s } = useApp(); const [a, b, c, d, e] = s.view.split('.');
   if (a === 'learn') return b === 'course' ? <Course id={c} /> : b === 'lesson' ? <LessonView course={c} level={d} n={Number(e)} /> : <Learn />;
   if (a === 'practice') return b === 'run' ? <Runner key={c + s.level} mode={c as 'quick' | 'study' | 'real'} /> : b === 'compare' ? <PracticeCompare /> : b === 'archive' ? <PracticeArchive /> : b === 'sprint' ? <PracticeSprint /> : <Practice />;
   if (a === 'stub' && b === 'vocabgames') return <WordGames />;
+  if (a === 'stub' && b === 'archive') return <PracticeArchive />;
+  if (a === 'stub' && b === 'compare') return <PracticeCompare />;
+  if (a === 'stub' && b === 'sprint') return <PracticeSprint />;
+  if (a === 'stub' && b === 'vip') return <Premium />;
+  if (a === 'stub' && ['about','contact','bug','community','privacy','terms'].includes(b)) return <ProjectPages page={b as 'about'|'contact'|'bug'|'community'|'privacy'|'terms'} />;
   if (a === 'review') return <Review sub={b} />;
   if (a === 'profile') return <Profile />;
   if (a === 'premium') return <Premium />;
