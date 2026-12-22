@@ -1,7 +1,6 @@
 import '../styles/katoba-builder-polish.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EditorElements, { type AddedElement, type AddedElementType } from './EditorElements';
-import EditorElementTools from './EditorElementTools';
 import EditorProjectManager, { type ProjectFile, type ChangeRecord } from './EditorProjectManager';
 
 type ElementKind = 'text' | 'button' | 'checkbox' | 'link' | 'image' | 'other';
@@ -578,7 +577,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
 
   if (!admin) return null;
   return <div data-visual-editor className="katoba-builder-shell fixed inset-0 z-[100] font-sans">
-    {!editing ? <button onClick={() => { setEditing(true); setPreview(false); }} className="rounded-xl bg-rose-600 px-4 py-3 text-sm font-bold text-white shadow-xl hover:bg-rose-700">Редактировать страницу</button> :
+    {!editing ? <button onClick={() => { setEditing(true); setPreview(false); }} className="pointer-events-auto fixed right-3 top-3 z-[110] rounded-xl bg-rose-600 px-3 py-2 text-xs font-bold text-white shadow-xl hover:bg-rose-700 sm:right-4 sm:top-4 sm:px-4 sm:py-3 sm:text-sm">Редактировать страницу</button> :
     <div className="katoba-builder-inspector fixed inset-y-0 right-0 flex h-screen max-h-screen w-[min(28vw,360px)] min-w-[300px] flex-col overflow-hidden border-l bg-[var(--katoba-card,#fff)] text-[var(--katoba-ink,#0f172a)] shadow-2xl">
       <div className="katoba-builder-toolbar flex items-center gap-2 border-b bg-slate-900 px-3 py-3 text-white">
         <b className="mr-auto text-sm">Конструктор · {pageKey}</b>
@@ -592,7 +591,20 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         <div className="katoba-builder-devicebar flex gap-1 border-b p-2">
           {(['phone','tablet','desktop'] as const).map(d => <button key={d} onClick={() => setDevice(d)} className={'flex-1 rounded-lg px-2 py-1.5 text-xs ' + (device===d?'bg-rose-100 text-rose-700':'bg-slate-50')}>{d==='phone'?'Телефон 375px':d==='tablet'?'Планшет 768px':'Десктоп'}</button>)}
         </div>
-        <div className="katoba-builder-inspector-content space-y-2 overflow-y-auto p-3">
+        <div className="katoba-builder-inspector-content space-y-3 overflow-y-auto p-3">          <section className="rounded-xl border bg-white p-3 text-slate-900">
+            <p className="mb-2 text-xs font-semibold">Добавить элемент</p>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                ['rectangle','Прямоугольник'],['ellipse','Круг / овал'],['divider','Разделитель'],['badge','Плашка / бейдж'],
+                ['text','Текст'],['link','Ссылка'],['button','Кнопка'],['checkbox','Галочка'],['image','Картинка'],['ad-slot','Рекламный слот'],
+              ] as [AddedElementType,string][]).map(([type,label]) => <button key={type} type="button" onClick={() => addElement(type)} className="rounded-lg border px-2 py-2 text-xs hover:bg-rose-50">{label}</button>)}
+            </div>
+          </section>
+          <section className="rounded-xl border bg-white p-3 text-slate-900">
+            <p className="mb-2 text-xs font-semibold">Слои добавленных элементов</p>
+            {addedElements.length ? <ol className="space-y-1">{[...addedElements].sort((a,b)=>b.zIndex-a.zIndex).map(item=><li key={item.id}><button type="button" onClick={()=>{setSelected('element::'+item.id);setSelectedLabel(item.label);setProperties(item);setKind('other')}} className={'w-full rounded-lg px-2 py-1.5 text-left text-xs '+(selected==='element::'+item.id?'bg-rose-100 text-rose-800':'hover:bg-slate-50')}>{item.zIndex} · {item.label}</button></li>)}</ol> : <p className="text-xs text-slate-500">Добавленных элементов пока нет.</p>}
+          </section>
+
           <p className="text-xs text-slate-500">Нажмите на элемент страницы для выбора. Двойной щелчок по тексту — редактирование на месте.</p>
           {selected ? <div className="space-y-3">
             <div className="rounded-lg bg-rose-50 p-2 text-sm font-semibold text-rose-800">{selectedLabel}</div>
@@ -675,8 +687,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
       </>}
       {preview && <div className="p-3 text-xs text-slate-500">Предпросмотр ученика включён: рамки и инструменты выбора скрыты. Нажмите «Редактор», чтобы вернуться.</div>}
     </div>}
-    {editing && !preview && <EditorElementTools items={addedElements} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
-    {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
+        {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
     {editing && !preview && <EditorProjectManager files={projectFiles} changes={changeRecords} onAddFile={file=>setProjectFiles(current=>[...current,file])} onUpdateFile={(id,patch)=>setProjectFiles(current=>current.map(file=>file.id===id?{...file,...patch}:file))} onDeleteFile={id=>setProjectFiles(current=>current.filter(file=>file.id!==id))} onClearChanges={()=>setChangeRecords([])} />}
   </div>;
 }
