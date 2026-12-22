@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MODES, SECTIONS, Mode, Question } from '../data/catalog';
 import { useContent } from '../contentStore';
-import { useApp } from '../store';
+import { iso, useApp } from '../store';
 import { Btn, Card, Chip, EmptyState } from '../components/ui';
 import QuestionCard from '../components/QuestionCard';
 
@@ -20,9 +20,32 @@ export default function Runner({ mode }: { mode: Mode }) {
   function finish() {
     if (done) return; setDone(true); touch();
     const at = new Date().toISOString();
+    const due = iso(new Date());
+    const missed = qs.flatMap((x, k) => pick[k] === x.correct ? [] : [{
+      id: `question-${x.id}`,
+      kind: 'question' as const,
+      title: x.prompt,
+      front: x.prompt,
+      back: `Правильный ответ: ${x.options[x.correct]}. ${x.why}${x.tip ? ` Совет: ${x.tip}` : ''}${x.whyNot.length ? ` Разбор вариантов: ${x.whyNot.map((reason, index) => `${index + 1}) ${reason}`).join(' ')}` : ''}`,
+      due, step: 0, reps: 1, ok: 0, fail: 1, intervalDays: 0, easeFactor: 2.5, lapses: 1,
+      introducedAt: at, lastReviewed: at, upd: at,
+    }]);
+    const existing = new Map(s.review.map(item => [item.id, item]));
+    const review = missed.map(item => {
+      const previous = existing.get(item.id);
+      return previous ? {
+        ...previous, due, step: 0, intervalDays: 0,
+        reps: (previous.reps ?? 0) + 1,
+        fail: (previous.fail ?? 0) + 1,
+        lapses: (previous.lapses ?? previous.fail ?? 0) + 1,
+        lastReviewed: at, upd: at,
+      } : item;
+    });
+    const missedIds = new Set(missed.map(item => item.id));
     patch({
       attempts: [{ id: String(Date.now()), mode, level: s.level, score: qs.filter((x, k) => pick[k] === x.correct).length, total: qs.length, at }, ...s.attempts],
       mistakes: [...qs.flatMap((x, k) => (pick[k] === x.correct ? [] : [{ id: `${Date.now()}-${k}`, questionId: x.id, picked: pick[k] ?? null, correct: x.correct, at }])), ...s.mistakes],
+      review: [...s.review.filter(item => !missedIds.has(item.id)), ...review],
     });
   }
   useEffect(() => { if (mode === 'quick' || done || paused || !hasQuestions) return; const t = setInterval(() => setLeft(l => l - 1), 1000); return () => clearInterval(t); }, [mode, done, paused, hasQuestions]);
