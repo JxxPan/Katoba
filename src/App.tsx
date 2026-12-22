@@ -39,6 +39,7 @@ function Router() {
   if (a === 'profile') return <Profile />;
   if (a === 'premium') return <Premium />;
   if (a === 'tools') return <Tools id={b} />;
+  if (a === 'prep' && b === 'vocabgames') return <WordGames />;
   if (a === 'prep') return <Prep skill={b} />;
   if (a === 'auth') return <Auth />;
   if (a === 'admin') return <Admin />;
