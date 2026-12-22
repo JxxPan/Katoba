@@ -164,18 +164,26 @@
 @media (max-width: 640px) {
   .katoba-admin-topbar { padding: .65rem .8rem; }
   .katoba-admin-frame { grid-template-columns: minmax(0, 1fr); }
+  /* Keep the complete admin navigation reachable on narrow touch screens. */
   .katoba-admin-sidebar {
     position: sticky;
     top: 4.15rem;
     z-index: 30;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-height: 42vh;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: .35rem;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
     border-bottom: 1px solid var(--katoba-border);
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
   }
-  .katoba-admin-nav-item { min-width: 0; }
+  .katoba-admin-nav-item { flex: 0 0 auto; min-width: max-content; min-height: 44px; }
   .katoba-admin-main { padding: .85rem .75rem; }
+  .katoba-admin-main button, .katoba-admin-sidebar button { min-height: 44px; }
   [data-visual-editor] > div.fixed.inset-y-0.right-0 {
     width: min(100vw, 460px);
     border-radius: 0;
