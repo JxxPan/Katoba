@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Course as CourseT } from './data/catalog';
 import { LevelId } from './data/catalog';
 import { ContentProvider, useContent } from './contentStore';
-import { Provider, TABS, streakOf, useApp } from './store';
+import { Provider, TABS, useApp } from './store';
 import { StubScreen } from './components/ui';
 import Footer from './components/Footer';
 import Home from './pages/Home';
