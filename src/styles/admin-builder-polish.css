@@ -256,3 +256,28 @@
   .katoba-admin-shell .katoba-admin-topbar { top: 46px !important; }
   .katoba-admin-shell .katoba-admin-sidebar { top: 136px !important; }
 }
+
+
+/* Mobile overlap correction: allow the global header and admin brand panel to scroll away; pin the section navigation at the viewport top only after it reaches that position. This avoids brittle fixed offsets against the variable-height brand panel. */
+@media (max-width: 760px) {
+  .katoba-admin-route > header {
+    position: relative !important;
+    top: auto !important;
+    z-index: auto !important;
+  }
+  .katoba-admin-shell .katoba-admin-topbar {
+    position: relative !important;
+    top: auto !important;
+    inset: auto !important;
+    z-index: auto !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .katoba-admin-shell .katoba-admin-sidebar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 40 !important;
+    background: var(--admin-sidebar, #252b25) !important;
+    box-shadow: 0 6px 12px rgba(0,0,0,.12);
+  }
+}
