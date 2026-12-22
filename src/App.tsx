@@ -48,8 +48,8 @@ function Menu({ onLogout }: { onLogout: () => void }) {
   const cnt = (c: CourseT, l: LevelId) => (c.levels.find(x => x.level === l) ?? c.levels[0]).lessons ?? '—';
   const head = (t: string) => <p className="px-3 pt-2 text-[11px] font-semibold tracking-wide text-slate-400">{t}</p>;
   return <div ref={ref} className="relative">
-    <button aria-expanded={open} onClick={() => setOpen(o => !o)} className="rounded-lg border px-3 py-1.5 text-sm font-medium">{open ? 'Закрыть' : 'Меню'}</button>
-    {open && <div className="absolute right-0 top-full z-30 mt-2 max-h-[75vh] w-[min(92vw,22rem)] overflow-y-auto rounded-2xl border bg-white p-2 shadow-xl">
+    <button type="button" aria-label={open ? 'Закрыть меню' : 'Открыть меню навигации'} aria-expanded={open} onClick={() => setOpen(o => !o)} className="inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-lg font-semibold leading-none shadow-sm transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-500 sm:h-11 sm:px-3"><span aria-hidden="true">{open ? '×' : '☰'}</span><span className="hidden text-sm sm:inline">{open ? 'Закрыть' : 'Меню'}</span></button>
+    {open && <div className="absolute right-0 top-full z-[120] mt-2 max-h-[min(75dvh,36rem)] w-[min(calc(100vw-1.5rem),22rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl" style={{ maxWidth: 'calc(100vw - 1.5rem)' }}>
       {LEVELS.map(l => <div key={l.id}><button onClick={() => setLv(lv === l.id ? null : l.id)} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold hover:bg-slate-50"><span>JLPT {l.id} · {l.ru}</span><span className="text-slate-400">{lv === l.id ? '−' : '+'}</span></button>
         {lv === l.id && <div className="mb-1 ml-3 border-l pl-2">{row(`Что нужно знать для JLPT ${l.id}`, 'prep.grammar', undefined, l.id)}{row('Прошлые экзамены и пробные тесты', 'practice', undefined, l.id)}
           {head('УЧЕБНИКИ')}{list(l.id, 'book').map(c => row(`${c.title} · ${cnt(c, l.id)} ур.`, `learn.course.${c.id}`))}
