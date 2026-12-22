@@ -205,3 +205,16 @@
   .katoba-admin-route > header { position: relative; z-index: 20; }
   .katoba-admin-route > main { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
 }
+
+
+/* Force the mobile admin header out of sticky stacking contexts. The prior relative override was insufficient in the deployed cascade. */
+@media (max-width: 760px) {
+  .katoba-admin-shell .katoba-admin-topbar {
+    position: static !important;
+    inset: auto !important;
+    top: auto !important;
+    z-index: auto !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
