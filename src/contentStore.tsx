@@ -34,7 +34,10 @@ function normalizeLessonVocabulary(lessons: Lesson[]): Lesson[] {
     const seen = new Set<string>();
     const words = [...(lesson.words ?? []), ...(source?.words ?? [])].filter(word => {
       if (excluded?.has(word.jp) || excluded?.has(word.kana)) return false;
-      if (removeRepeatedServiceWords) {\n        const actualLesson = repeatedServiceWordLessons[word.jp] ?? repeatedServiceWordLessons[word.kana];\n        if (actualLesson && actualLesson !== lessonNumber) return false;\n      }
+      if (removeRepeatedServiceWords) {
+        const actualLesson = repeatedServiceWordLessons[word.jp] ?? repeatedServiceWordLessons[word.kana];
+        if (actualLesson && actualLesson !== lessonNumber) return false;
+      }
       const key = String(word.jp || word.kana).normalize('NFKC').replace(/[〜～]/g, '~').replace(/[［］\\[\\]]/g, '').trim();
       if (!key || seen.has(key)) return false;
       seen.add(key);
