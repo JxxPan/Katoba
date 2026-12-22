@@ -86,12 +86,6 @@ export const lesson_minna_N5_2: Lesson = {
    "ru": "зонт"
   },
   {
-   "jp": "靴",
-   "kana": "くつ",
-   "romaji": "kutsu",
-   "ru": "обувь, туфли"
-  },
-  {
    "jp": "新聞",
    "kana": "しんぶん",
    "romaji": "shinbun",
@@ -122,94 +116,16 @@ export const lesson_minna_N5_2: Lesson = {
    "ru": "карандаш"
   },
   {
-   "jp": "傘立て",
-   "kana": "かさたて",
-   "romaji": "kasatate",
-   "ru": "подставка для зонтов"
-  },
-  {
-   "jp": "鍵束",
-   "kana": "かぎたば",
-   "romaji": "kagitaba",
-   "ru": "связка ключей"
-  },
-  {
    "jp": "名刺",
    "kana": "めいし",
    "romaji": "meishi",
    "ru": "визитка"
   },
   {
-   "jp": "財布",
-   "kana": "さいふ",
-   "romaji": "saifu",
-   "ru": "кошелёк"
-  },
-  {
-   "jp": "切符",
-   "kana": "きっぷ",
-   "romaji": "kippu",
-   "ru": "билет"
-  },
-  {
-   "jp": "時計店",
-   "kana": "とけいてん",
-   "romaji": "tokeiten",
-   "ru": "часовой магазин"
-  },
-  {
-   "jp": "本屋",
-   "kana": "ほんや",
-   "romaji": "honya",
-   "ru": "книжный магазин"
-  },
-  {
-   "jp": "靴屋",
-   "kana": "くつや",
-   "romaji": "kutsuya",
-   "ru": "обувной магазин"
-  },
-  {
-   "jp": "誰",
-   "kana": "だれ",
-   "romaji": "dare",
-   "ru": "кто"
-  },
-  {
-   "jp": "",
-   "kana": "いくら",
-   "romaji": "ikura",
-   "ru": "сколько стоит, почём"
-  },
-  {
-   "jp": "",
-   "kana": "どれ",
-   "romaji": "dore",
-   "ru": "который из (предметов)"
-  },
-  {
    "jp": "",
    "kana": "そうですか",
    "romaji": "sou desu ka",
    "ru": "понятно, вот как"
-  },
-  {
-   "jp": "",
-   "kana": "ええ",
-   "romaji": "ee",
-   "ru": "да, ага (разговорное)"
-  },
-  {
-   "jp": "",
-   "kana": "ちょっと",
-   "romaji": "chotto",
-   "ru": "немного; минутку (в контексте вежливого отказа)"
-  },
-  {
-   "jp": "",
-   "kana": "これからも",
-   "romaji": "korekara mo",
-   "ru": "и впредь, с этого момента тоже"
   },
   {
    "jp": "手帳",
