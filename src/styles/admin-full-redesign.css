@@ -42,3 +42,12 @@
 @media(max-width:760px){.katoba-admin-frame{display:flex;flex-direction:column}.katoba-admin-sidebar{width:100%;box-sizing:border-box}.katoba-admin-main{width:100%;padding:4px 2px}.katoba-admin-workspace-head{gap:12px}.katoba-admin-workspace-actions button{flex:1}.katoba-admin-workspace-tabs{margin-inline:0}.katoba-admin-main .grid.gap-4.md\:grid-cols-\[17rem_1fr\]{grid-template-columns:minmax(0,1fr)}.katoba-admin-main .max-h-96{max-height:14rem}}
 @media(max-width:480px){.katoba-admin-workspace-title h2{font-size:22px}.katoba-admin-workspace-actions button{font-size:11px;padding:8px}.katoba-admin-workspace-tabs button{padding:8px 11px;font-size:11px}.katoba-admin-page-heading{gap:8px}.katoba-admin-main .katoba-admin-panel{padding:13px}}
 @media(prefers-reduced-motion:reduce){.katoba-admin-full-redesign *{transition:none!important}}
+
+/* Direct access to the page builder from the Management sidebar and workspace shortcuts. */
+.katoba-admin-sidebar .katoba-admin-edit-page-action{margin:2px 0 8px;border:1px solid #b83a2d24;background:#fff7f4;color:#a93227;font-weight:800}
+.katoba-admin-sidebar .katoba-admin-edit-page-action:hover{background:#b83a2d;color:#fff}
+.katoba-admin-sidebar .katoba-admin-edit-page-action span{font-size:15px}
+.katoba-admin-dashboard .katoba-admin-panel .katoba-admin-quick-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:480px){.katoba-admin-dashboard .katoba-admin-panel .katoba-admin-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:root[data-theme="dark"] .katoba-admin-sidebar .katoba-admin-edit-page-action{background:#33231f;border-color:#b83a2d55;color:#ffb4a9}
+:root[data-theme="dark"] .katoba-admin-sidebar .katoba-admin-edit-page-action:hover{background:#b83a2d;color:#fff}
