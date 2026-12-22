@@ -646,7 +646,7 @@ const vocabularySupplement: Record<number, {jp:string;kana:string;romaji:string;
   {jp:'塩',kana:'しお',romaji:'shio',ru:'соль'},
   {jp:'砂糖',kana:'さとう',romaji:'satou',ru:'сахар'},
   {jp:'お釣り',kana:'おつり',romaji:'otsuri',ru:'сдача'},
-  {jp:"降ります［雨が～］",kana:"ふります［あめが～］",romaji:"furimasu[amega-]",ru:"идти [о дожде]"},
+  
   {jp:"読み方",kana:"よみかた",romaji:"yomikata",ru:"способ чтения"},
   {jp:"～方",kana:"～かた",romaji:"-kata",ru:"способ …"},
   {jp:"ゆっくり",kana:"ゆっくり",romaji:"yukkuri",ru:"медленно, не спеша"},
@@ -693,7 +693,7 @@ const vocabularySupplement: Record<number, {jp:string;kana:string;romaji:string;
 16:[
   {jp:'飲みます（酒を）',kana:'のみます（さけを）',romaji:'nomimasu',ru:'пить алкоголь'},
   {jp:'乗ります',kana:'のります',romaji:'norimasu',ru:'садиться (в транспорт)'},
-  {jp:'降ります（雨が）',kana:'ふります（あめが）',romaji:'furimasu (ame ga)',ru:'идти (о дожде)'},
+  {jp:'降ります',kana:'おります',romaji:'orimasu',ru:'выходить (из транспорта)'},
   {jp:'乗り換えます',kana:'のりかえます',romaji:'norikaemasu',ru:'пересаживаться'},
   {jp:'浴びます',kana:'あびます',romaji:'abimasu',ru:'принимать (душ)'},
   {jp:'入れます',kana:'いれます',romaji:'iremasu',ru:'вставлять; класть внутрь'},
