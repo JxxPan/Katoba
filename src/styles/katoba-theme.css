@@ -44,8 +44,10 @@
 :root.katoba-theme-disabled .katoba-btn-secondary { color: #334155; border-color: #cbd5e1; }
 
 /* Адаптивное скрытие элементов, настроенное в инспекторе. */
+/* Responsive visibility uses three non-overlapping device ranges. */
 @media (max-width: 639px) { .katoba-hidden-mobile { display: none !important; } }
-@media (min-width: 640px) { .katoba-hidden-desktop { display: none !important; } }
+@media (min-width: 640px) and (max-width: 1023px) { .katoba-hidden-tablet { display: none !important; } }
+@media (min-width: 1024px) { .katoba-hidden-desktop { display: none !important; } }
 
 /* Админ-панель: обновлённая визуальная система и адаптивные состояния. */
 .katoba-admin-shell { color: var(--katoba-ink); }

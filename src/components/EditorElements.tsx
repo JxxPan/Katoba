@@ -58,7 +58,7 @@ const itemStyle = (item: AddedElement): React.CSSProperties => ({
   top: item.y,
   width: item.width,
   minHeight: item.type === 'divider' ? 0 : item.height,
-  height: item.type === 'divider' ? item.borderWidth : item.height,
+  height: item.type === 'divider' ? Math.max(item.borderWidth, 2) : item.height,
   zIndex: item.zIndex,
   background: item.fill,
   color: item.color,
@@ -165,7 +165,8 @@ export default function EditorElements({ items, editing, preview, selectedId, on
     const className = 'katoba-editor-element-' + item.id.replace(/[^a-zA-Z0-9_-]/g, '');
     const rules = [];
     if (item.hiddenMobile) rules.push('@media (max-width: 639px){.' + className + '{display:none!important}}');
-    if (item.hiddenDesktop) rules.push('@media (min-width: 640px){.' + className + '{display:none!important}}');
+    if (item.hiddenTablet) rules.push('@media (min-width: 640px) and (max-width: 1023px){.' + className + '{display:none!important}}');
+    if (item.hiddenDesktop) rules.push('@media (min-width: 1024px){.' + className + '{display:none!important}}');
     return rules.join('');
   }).join('');
   if (items.length === 0 && !editing) return null;
