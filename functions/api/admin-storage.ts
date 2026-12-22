@@ -50,6 +50,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   }
   if (body.action !== 'write') return fail('Недопустимое действие.', 400);
   const serialized = JSON.stringify(body.value);
+  if (typeof serialized !== 'string') return fail('Не передано содержимое для записи.', 400);
   if (serialized.length > 1_000_000) return fail('Размер данных превышает 1 МБ.', 413);
   await env.ADMIN_KV.put(body.key, serialized);
   await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'admin_kv_write',body.key,'Cloudflare KV',null,'write').run();
