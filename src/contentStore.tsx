@@ -16,12 +16,34 @@ export function defaultContent(): ContentData {
 function pick<T>(v: unknown, d: T): T { return (Array.isArray(d) ? (Array.isArray(v) ? v : d) : v && typeof v === 'object' ? v : d) as T; }
 function addNew<T extends { id: string }>(cur: T[], base: T[], known: string[]): T[] { return [...cur, ...clone(base).filter(x => !known.includes(x.id) && !cur.some(y => y.id === x.id))]; }
 
+const vocabularyExclusions: Record<string, Set<string>> = {
+  'minna-N5-1': new Set(['そうです', 'ちがいます', 'はたち', '友達', 'すみません']),
+  'minna-N5-2': new Set(['傘立て', '鍵束', '財布', '切符', '時計店', '本屋', '靴屋', '靴', 'これからも', '誰', 'いくら', 'どれ', 'ええ', 'ちょっと']),
+  'minna-N5-3': new Set(['デパート', 'スーパー', '今日']),
+};
+function normalizeLessonVocabulary(lessons: Lesson[]): Lesson[] {
+  return lessons.map(lesson => {
+    const excluded = vocabularyExclusions[lesson.id];
+    if (!excluded) return lesson;
+    const source = LESSONS.find(item => item.id === lesson.id);
+    const seen = new Set<string>();
+    const words = [...(lesson.words ?? []), ...(source?.words ?? [])].filter(word => {
+      if (excluded.has(word.jp) || excluded.has(word.kana)) return false;
+      const key = String(word.jp || word.kana).normalize('NFKC').replace(/[〜～]/g, '~').replace(/[［］\[\]]/g, '').trim();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    return { ...lesson, words };
+  });
+}
+
 /** Проверяет и дополняет загруженное содержимое. */
 export function normalizeContent(raw: any): ContentData {
   const d = defaultContent(); const s = raw && typeof raw === 'object' ? raw : {};
   const known = { courses: pick<string[]>(s.known?.courses, []), lessons: pick<string[]>(s.known?.lessons, []), questions: pick<string[]>(s.known?.questions, []) };
   const dates = Array.isArray(s.exam?.dates) ? s.exam.dates.filter((x: unknown) => typeof x === 'string') : [];
-  return { courses: addNew(pick(s.courses, d.courses), COURSES, known.courses), levels: pick(s.levels, d.levels), lessons: addNew(pick(s.lessons, d.lessons), LESSONS, known.lessons),
+  return { courses: addNew(pick(s.courses, d.courses), COURSES, known.courses), levels: pick(s.levels, d.levels), lessons: normalizeLessonVocabulary(addNew(pick(s.lessons, d.lessons), LESSONS, known.lessons)),
     questions: addNew(pick(s.questions, d.questions), QUESTIONS, known.questions), prep: pick(s.prep, d.prep), exam: { auto: s.exam?.auto !== false, dates }, known: knownNow() };
 }
 export function loadContent(): ContentData {
