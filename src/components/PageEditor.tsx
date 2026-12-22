@@ -95,6 +95,9 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   const [preview, setPreview] = useState(false);
   const [themeDisabled, setThemeDisabled] = useState(() => { try { return localStorage.getItem('katoba:theme:disabled') === '1'; } catch { return false; } });
   const [device, setDevice] = useState<'phone'|'tablet'|'desktop'>('desktop');
+  const [snapToGrid, setSnapToGrid] = useState(true);
+  const [showGuides, setShowGuides] = useState(true);
+  const [gridSize, setGridSize] = useState(8);
   const [data, setData] = useState<EditorData>(readData);
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedLabel, setSelectedLabel] = useState('');
@@ -372,7 +375,10 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
     savePatch('element::'+id, element);
     setSelected('element::'+id); setSelectedLabel(labels[type]); setKind('other'); setProperties(element);
   };
-  const patchAddedElement = (id: string, patch: Partial<AddedElement>) => savePatch('element::'+id, patch);
+  const patchAddedElement = (id: string, patch: Partial<AddedElement>) => {
+    savePatch('element::'+id, patch);
+    if (selected === 'element::'+id) setProperties(current => ({ ...current, ...patch }));
+  };
   const duplicateAddedElement = (id: string) => {
     const source = addedElements.find(item => item.id === id);
     if (!source) return;
@@ -594,8 +600,15 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         <button onClick={() => { setEditing(false); setPreview(false); setSelected(null); }} className="rounded px-2 py-1 hover:bg-white/10">✕</button>
       </div>
       {!preview && <>
-        <div className="katoba-builder-devicebar flex gap-1 border-b p-2">
+        <div className="katoba-builder-devicebar flex flex-wrap gap-1 border-b p-2">
           {(['phone','tablet','desktop'] as const).map(d => <button key={d} onClick={() => setDevice(d)} className={'flex-1 rounded-lg px-2 py-1.5 text-xs ' + (device===d?'bg-rose-100 text-rose-700':'bg-slate-50')}>{d==='phone'?'Телефон 375px':d==='tablet'?'Планшет 768px':'Десктоп'}</button>)}
+          <div className="flex w-full flex-wrap items-center gap-3 border-t pt-2 text-xs text-slate-700">
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={snapToGrid} onChange={e=>setSnapToGrid(e.target.checked)} /> Привязка к сетке</label>
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={showGuides} onChange={e=>setShowGuides(e.target.checked)} /> Направляющие</label>
+            <label className="ml-auto flex items-center gap-1.5">Сетка
+              <select value={gridSize} onChange={e=>setGridSize(Number(e.target.value))} className="rounded border px-1.5 py-1 text-xs"><option value={4}>4 px</option><option value={8}>8 px</option><option value={10}>10 px</option><option value={16}>16 px</option><option value={20}>20 px</option></select>
+            </label>
+          </div>
         </div>
         <div className="katoba-builder-inspector-content space-y-3 overflow-y-auto p-3">          <section className="rounded-xl border bg-white p-3 text-slate-900">
             <p className="mb-2 text-xs font-semibold">Добавить элемент</p>
@@ -694,7 +707,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
       </>}
       {preview && <div className="p-3 text-xs text-slate-500">Предпросмотр ученика включён: рамки и инструменты выбора скрыты. Нажмите «Редактор», чтобы вернуться.</div>}
     </div>}
-        {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
+        {editing && <EditorElements items={addedElements} editing={editing} preview={preview} selectedId={selected?.startsWith('element::') ? selected.slice('element::'.length) : null} snapToGrid={snapToGrid} gridSize={gridSize} showGuides={showGuides} onSelect={id => { setSelected('element::'+id); const item = addedElements.find(x=>x.id===id); if (item) { setProperties(item); setSelectedLabel(item.label); } }} onAdd={addElement} onPatch={patchAddedElement} onDelete={deleteAddedElement} onDuplicate={duplicateAddedElement} />}
 
   </div>;
 }
