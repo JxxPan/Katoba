@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MODES, SECTIONS, Mode, Question } from '../data/catalog';
+import { MODES, REAL_EXAM_READY_LEVELS, SECTIONS, Mode, Question } from '../data/catalog';
 import { useContent } from '../contentStore';
 import { iso, useApp } from '../store';
 import { Btn, Card, Chip, EmptyState } from '../components/ui';
@@ -50,6 +50,12 @@ export default function Runner({ mode }: { mode: Mode }) {
   }
   useEffect(() => { if (mode === 'quick' || done || paused || !hasQuestions) return; const t = setInterval(() => setLeft(l => l - 1), 1000); return () => clearInterval(t); }, [mode, done, paused, hasQuestions]);
   useEffect(() => { if (mode !== 'quick' && hasQuestions && left <= 0 && !done) finish(); }, [left, mode, hasQuestions, done]);
+
+  if (mode === 'real' && !REAL_EXAM_READY_LEVELS.includes(s.level)) return <Card>
+    <h2 className="text-xl font-bold">Полноценный экзамен JLPT {s.level} пока не готов</h2>
+    <div className="mt-3"><EmptyState title="Режим временно отключён" text="Для настоящей симуляции нужны полный набор заданий всех разделов, реальные аудиозаписи и отдельные таймеры с правилами перехода. Сейчас доступные вопросы можно решать в быстрой практике или режиме обучения." /></div>
+    <div className="mt-5 flex flex-wrap gap-2"><Btn onClick={() => go('practice')}>К выбору режимов</Btn><Btn kind="ghost" onClick={() => go('learn')}>К учебным материалам</Btn></div>
+  </Card>;
 
   if (!hasQuestions) return <Card>
     <h2 className="text-xl font-bold">Практика JLPT {s.level} пока не готова</h2>
