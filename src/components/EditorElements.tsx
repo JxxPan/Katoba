@@ -175,6 +175,5 @@ export default function EditorElements({ items, editing, preview, selectedId, on
       <ElementView item={item} editing={editing} preview={preview} selected={selectedId === item.id}
         onSelect={() => onSelect(item.id)} onPatch={patch => onPatch(item.id, patch)} onDelete={() => onDelete(item.id)} onDuplicate={() => onDuplicate(item.id)} />
     </div>)}
-}
   </div>, target);
 }
