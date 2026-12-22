@@ -546,7 +546,7 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
         body: JSON.stringify({ action: 'read', key: visualEditorCloudKey() }),
       });
       const result = await response.json() as { value?: unknown; error?: string };
-      if (!response.ok) throw new Error(response.status === 401 ? 'Доступ запрещён: проверь ADMIN_SECRET.' : result.error || 'Ошибка облака: ' + response.status);
+      if (!response.ok) throw new Error(response.status === 401 ? 'Сессия истекла. Войдите снова.' : result.error || 'Ошибка облака: ' + response.status);
       if (result.value === null || result.value === undefined) {
         setNotice('В облаке пока нет сохранения для страницы «' + pageKey + '».');
         return;
