@@ -67,33 +67,23 @@ function ElementView({ item, items, editing, preview, selected, snapToGrid, grid
       const threshold = 6;
       const ownX = [nextX, nextX + width / 2, nextX + width];
       const ownY = [nextY, nextY + height / 2, nextY + height];
-      let bestX = threshold + 1, bestY = threshold + 1;
+      let bestDeltaX = threshold + 1, bestDeltaY = threshold + 1;
+      let guideX: number | undefined, guideY: number | undefined;
       items.forEach(other => {
         if (other.id === item.id) return;
         const otherX = [other.x, other.x + other.width / 2, other.x + other.width];
         const otherY = [other.y, other.y + other.height / 2, other.y + other.height];
-        ownX.forEach((value, index) => otherX.forEach(target => {
+        ownX.forEach(value => otherX.forEach(target => {
           const delta = target - value;
-          if (Math.abs(delta) < bestX) { bestX = Math.abs(delta); nextX += delta; }
+          if (Math.abs(delta) < Math.abs(bestDeltaX)) { bestDeltaX = delta; guideX = target; }
         }));
         ownY.forEach(value => otherY.forEach(target => {
           const delta = target - value;
-          if (Math.abs(delta) < bestY) { bestY = Math.abs(delta); nextY += delta; }
+          if (Math.abs(delta) < Math.abs(bestDeltaY)) { bestDeltaY = delta; guideY = target; }
         }));
       });
-      if (bestX <= threshold) {
-        const aligned = [nextX, nextX + width / 2, nextX + width];
-        const peers = items.filter(other => other.id !== item.id);
-        const match = peers.flatMap(other => [other.x, other.x + other.width / 2, other.x + other.width])
-          .find(target => aligned.some(value => Math.abs(value - target) <= threshold));
-        if (match !== undefined) guides.push({ axis: 'x', position: match });
-      }
-      if (bestY <= threshold) {
-        const peers = items.filter(other => other.id !== item.id);
-        const match = peers.flatMap(other => [other.y, other.y + other.height / 2, other.y + other.height])
-          .find(target => [nextY, nextY + height / 2, nextY + height].some(value => Math.abs(value - target) <= threshold));
-        if (match !== undefined) guides.push({ axis: 'y', position: match });
-      }
+      if (Math.abs(bestDeltaX) <= threshold) { nextX += bestDeltaX; guides.push({ axis: 'x', position: guideX! }); }
+      if (Math.abs(bestDeltaY) <= threshold) { nextY += bestDeltaY; guides.push({ axis: 'y', position: guideY! }); }
     }
     return { x: Math.max(0, Math.round(nextX)), y: Math.max(0, Math.round(nextY)), guides };
   };
@@ -197,7 +187,7 @@ function ElementView({ item, items, editing, preview, selected, snapToGrid, grid
         <button type="button" title="На задний план" aria-label="На задний план" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onPatch({ zIndex: Math.max(0, item.zIndex - 1) }); }} className="rounded bg-slate-900 px-1.5 py-0.5 text-xs text-white">↓</button>
         <button type="button" title="Удалить" aria-label="Удалить элемент" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onDelete(); }} className="rounded bg-rose-600 px-1.5 py-0.5 text-xs text-white">×</button>
       </div>
-      {handles.map(handle => <div key={handle} role="presentation" aria-label={'Изменить размер ' + handle}
+      {handles.map(handle => <div key={handle} data-visual-editor role="presentation" aria-label={'Изменить размер ' + handle}
         onPointerDown={event => begin(event, 'resize', handle)} onPointerMove={move} onPointerUp={finish} onPointerCancel={cancel}
         style={handleStyle(handle)} />)}
     </> : null}
@@ -219,7 +209,9 @@ export default function EditorElements({ items, editing, preview, selectedId, sn
     return rules.join('');
   }).join('');
   if (items.length === 0 && !editing) return null;
-  return createPortal(<div data-katoba-elements-layer style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 30 }}>
+  return createPortal(<div data-katoba-elements-layer style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 30,
+    backgroundImage: editing && !preview && snapToGrid ? 'radial-gradient(circle, rgba(120,105,85,.22) .7px, transparent .8px)' : undefined,
+    backgroundSize: editing && !preview && snapToGrid ? gridSize + 'px ' + gridSize + 'px' : undefined }}>
     <style>{responsiveRules}</style>
     {editing && !preview && guides.map((guide, index) => <div key={index} aria-hidden="true" style={{
       position: 'absolute', pointerEvents: 'none', zIndex: 9999,
