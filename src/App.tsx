@@ -20,11 +20,13 @@ import Auth from './pages/Auth';
 import Admin from './pages/Admin';
 import PageEditor from './components/PageEditor';
 import Premium from './pages/Premium';
+import WordGames from './pages/WordGames';
 
 function Router() {
   const { s } = useApp(); const [a, b, c, d, e] = s.view.split('.');
   if (a === 'learn') return b === 'course' ? <Course id={c} /> : b === 'lesson' ? <LessonView course={c} level={d} n={Number(e)} /> : <Learn />;
   if (a === 'practice') return b === 'run' ? <Runner key={c + s.level} mode={c as 'quick' | 'study' | 'real'} /> : b === 'compare' ? <PracticeCompare /> : b === 'archive' ? <PracticeArchive /> : b === 'sprint' ? <PracticeSprint /> : <Practice />;
+  if (a === 'stub' && b === 'vocabgames') return <WordGames />;
   if (a === 'review') return <Review sub={b} />;
   if (a === 'profile') return <Profile />;
   if (a === 'premium') return <Premium />;
