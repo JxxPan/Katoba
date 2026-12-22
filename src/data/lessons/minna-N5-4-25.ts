@@ -769,6 +769,7 @@ const vocabularySupplement: Record<number, {jp:string;kana:string;romaji:string;
   {jp:"かぜ",kana:"かぜ",romaji:"kaze",ru:"простуда, грипп"},
   {jp:"上着",kana:"うわぎ",romaji:"uwagi",ru:"верхняя одежда, пиджак"},
   {jp:"下着",kana:"したぎ",romaji:"shitagi",ru:"нижнее бельё"},
+  {jp:"保険証",kana:"ほけんしょう",romaji:"hokenshou",ru:"карта медицинского страхования"},
   {jp:"先生",kana:"せんせい",romaji:"sensei",ru:"врач (обращение)"},
   {jp:"2、3日",kana:"2、3にち",romaji:"2,3nichi",ru:"два-три дня"},
   {jp:"2、3～",kana:"2、3～",romaji:"2,3-",ru:"два-три …"},
