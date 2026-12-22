@@ -524,6 +524,7 @@ const vocabularySupplement: Record<number, {jp:string;kana:string;romaji:string;
   {jp:"行っていらっしゃい",kana:"いっていらっしゃい",romaji:"itteirasshai",ru:"счастливо (провожая)"},
   {jp:"行ってまいります",kana:"いってまいります",romaji:"ittemairimasu",ru:"я пошёл(ла) (уходя из дома)"},
   {jp:"それから",kana:"それから",romaji:"sorekara",ru:"а затем"},
+  {jp:"カレー［ライス］",kana:"カレー［ライス］",romaji:"karee [raisu]",ru:"карри с рисом (японское блюдо)"},
   {jp:"オーストラリア",kana:"オーストラリア",romaji:"oosutoraria",ru:"Австралия"},
  ],
 12:[
