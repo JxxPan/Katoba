@@ -122,40 +122,10 @@ export const lesson_minna_N5_2: Lesson = {
     "ru": "визитка"
   },
   {
-    "jp": "誰",
-    "kana": "だれ",
-    "romaji": "dare",
-    "ru": "кто"
-  },
-  {
-    "jp": "",
-    "kana": "いくら",
-    "romaji": "ikura",
-    "ru": "сколько стоит, почём"
-  },
-  {
-    "jp": "",
-    "kana": "どれ",
-    "romaji": "dore",
-    "ru": "который из (предметов)"
-  },
-  {
     "jp": "",
     "kana": "そうですか",
     "romaji": "sou desu ka",
     "ru": "понятно, вот как"
-  },
-  {
-    "jp": "",
-    "kana": "ええ",
-    "romaji": "ee",
-    "ru": "да, ага (разговорное)"
-  },
-  {
-    "jp": "",
-    "kana": "ちょっと",
-    "romaji": "chotto",
-    "ru": "немного; минутку (в контексте вежливого отказа)"
   },
   {
     "jp": "手帳",
@@ -324,12 +294,6 @@ export const lesson_minna_N5_2: Lesson = {
     "kana": "こちらこそよろしく［おねがいします］",
     "romaji": "kochira koso yoroshiku [onegaishimasu]",
     "ru": "и мне очень приятно; взаимно"
-  },
-  {
-    "jp": "～語",
-    "kana": "～ご",
-    "romaji": "-go",
-    "ru": "… язык"
   }
 ],
  "grammar": [
