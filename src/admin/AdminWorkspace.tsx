@@ -95,6 +95,31 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
     input.click();
   };
 
+  const saveCloudBackup = async () => {
+    if (!secret.trim()) { setStatus('Введите ADMIN_SECRET для резервной копии в Cloudflare KV.'); return; }
+    const fileDrafts: Record<string, string> = {};
+    try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key?.startsWith('katoba:file-draft:')) { const value = localStorage.getItem(key); if (value !== null) fileDrafts[key] = value; } } } catch { /* сохранены доступные локальные данные */ }
+    fileDrafts[`katoba:file-draft:${selected}`] = draft;
+    const payload = { app: 'Katoba admin', version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: Object.fromEntries(backupKeys.map(key => [key, safeRead(key, key === CACHE_KEY ? {} : [])])), fileDrafts };
+    try { await cloudRequest(secret, 'write', 'katoba:admin:backup:latest', payload); setStatus('Резервная копия сохранена в Cloudflare KV.'); }
+    catch (e) { setStatus(e instanceof Error ? e.message : 'Не удалось сохранить облачную копию.'); }
+  };
+  const restoreCloudBackup = async () => {
+    if (!secret.trim()) { setStatus('Введите ADMIN_SECRET для восстановления из Cloudflare KV.'); return; }
+    if (!window.confirm('Восстановить локальные данные администратора из последней облачной резервной копии? Текущие локальные данные будут заменены.')) return;
+    try {
+      const result = await cloudRequest(secret, 'read', 'katoba:admin:backup:latest');
+      const parsed = result.value as any;
+      if (parsed?.app !== 'Katoba admin' || parsed?.version !== BACKUP_VERSION || !parsed.data || typeof parsed.data !== 'object') throw new Error('Облачная копия отсутствует или имеет неподдерживаемый формат.');
+      for (const key of [CHANGES_KEY, NOTES_KEY, USERS_KEY]) if (key in parsed.data && !Array.isArray(parsed.data[key])) throw new Error('В копии повреждён список данных: ' + key);
+      if (CACHE_KEY in parsed.data && (!parsed.data[CACHE_KEY] || typeof parsed.data[CACHE_KEY] !== 'object' || Array.isArray(parsed.data[CACHE_KEY]))) throw new Error('В копии повреждён кэш.');
+      for (const key of backupKeys) if (key in parsed.data) saveLocal(key, parsed.data[key]);
+      if (parsed.fileDrafts && typeof parsed.fileDrafts === 'object' && !Array.isArray(parsed.fileDrafts)) for (const [key, value] of Object.entries(parsed.fileDrafts)) if (key.startsWith('katoba:file-draft:') && typeof value === 'string') saveLocal(key, value);
+      setChanges(safeRead(CHANGES_KEY, [])); setNotes(safeRead(NOTES_KEY, [])); setUsers(safeRead(USERS_KEY, []));
+      setStatus(`Облачная копия восстановлена локально. Создана: ${parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('ru-RU') : 'дата неизвестна'}.`);
+    } catch (e) { setStatus(e instanceof Error ? e.message : 'Не удалось восстановить облачную копию.'); }
+  };
+
   const loadUsers = async () => {
     let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
     if (!token) { setUsersStatus('Для просмотра аккаунтов войдите в Katoba под администраторским аккаунтом.'); setUsers([]); return; }
@@ -206,7 +231,7 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
   };
   const addNote = () => { if (!noteText.trim()) return; setNotesPersist([{ id: crypto.randomUUID(), page: pageKey, text: noteText.trim(), tags: noteTags.split(',').map(t => t.trim()).filter(Boolean), done: false, updatedAt: new Date().toISOString() }, ...notes]); setNoteText(''); setNoteTags(''); setStatus('Заметка сохранена локально.'); };
   return <section className="space-y-4 rounded-3xl border border-stone-200 bg-stone-50/70 p-3 text-stone-900 shadow-sm sm:p-5">
-    <div className="katoba-admin-workspace-head"><div className="katoba-admin-workspace-title"><span className="katoba-admin-eyebrow">KATOBA / SYSTEM</span><h2>Рабочая область администратора</h2><p>Инструменты управления, содержимым и системными данными.</p></div><div className="katoba-admin-workspace-actions"><button className={buttonClass} onClick={exportBackup}>↓ Резервная копия</button><button className={buttonClass} onClick={importBackup}>↑ Восстановить</button></div></div><nav className="katoba-admin-workspace-tabs" aria-label="Разделы рабочей области">{(['files','users','changes','notes','audit','notifications'] as const).map(t => <button key={t} aria-current={tab === t ? 'page' : undefined} className={tab === t ? 'active' : ''} onClick={() => { setTab(t); if (t === 'users') void loadUsers(); if (t === 'audit') void loadAudit(); if (t === 'notifications') void loadAnnouncement(); }}>{({files:'Файлы',users:'Пользователи',changes:'Изменения',notes:'Заметки',audit:'Журнал действий',notifications:'Оповещения'})[t]}</button>)}</nav>
+    <div className="katoba-admin-workspace-head"><div className="katoba-admin-workspace-title"><span className="katoba-admin-eyebrow">KATOBA / SYSTEM</span><h2>Рабочая область администратора</h2><p>Инструменты управления, содержимым и системными данными.</p></div><div className="katoba-admin-workspace-actions"><button className={buttonClass} onClick={exportBackup}>↓ Резервная копия</button><button className={buttonClass} onClick={importBackup}>↑ Восстановить</button><button className={buttonClass} onClick={() => void saveCloudBackup()}>☁ Сохранить в облако</button><button className={buttonClass} onClick={() => void restoreCloudBackup()}>↻ Восстановить из облака</button></div></div><nav className="katoba-admin-workspace-tabs" aria-label="Разделы рабочей области">{(['files','users','changes','notes','audit','notifications'] as const).map(t => <button key={t} aria-current={tab === t ? 'page' : undefined} className={tab === t ? 'active' : ''} onClick={() => { setTab(t); if (t === 'users') void loadUsers(); if (t === 'audit') void loadAudit(); if (t === 'notifications') void loadAnnouncement(); }}>{({files:'Файлы',users:'Пользователи',changes:'Изменения',notes:'Заметки',audit:'Журнал действий',notifications:'Оповещения'})[t]}</button>)}</nav>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><div className="rounded-2xl border border-stone-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-500">Файлов проекта</p><b className="text-lg">{files.length}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Черновиков</p><b className="text-lg">{draftCount}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Заметок в работе</p><b className="text-lg">{pendingNotes}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Аккаунтов из D1</p><b className="text-lg">{users.length}</b></div></div>
     <div className="grid gap-2 md:grid-cols-[1fr_auto]"><label className="text-xs text-slate-500">ADMIN_SECRET (сохраняется только в сессии)<input type="password" className={fieldClass} value={secret} onChange={e => { setSecret(e.target.value); try { sessionStorage.setItem('katoba:admin:secret', e.target.value); } catch { /* секрет только в состоянии */ } }} /></label><p className="self-end rounded-lg bg-slate-50 p-2 text-xs">{status}</p></div>
     {tab === 'files' && <div className="grid gap-3 md:grid-cols-[minmax(12rem,0.8fr)_minmax(0,2fr)]">
