@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
+    "validate:content": "node scripts/validate-lessons.cjs",
     "preview": "vite preview"
   },
   "dependencies": {
