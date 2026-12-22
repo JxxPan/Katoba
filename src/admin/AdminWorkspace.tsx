@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 type Change = { id: string; createdAt: string; author: string; section: string; description: string; snapshot: string; status: 'draft' | 'published' };
 type Note = { id: string; page: string; text: string; tags: string[]; done: boolean; updatedAt: string };
@@ -153,6 +153,7 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
     catch (e) { setAnnouncementStatus(e instanceof Error ? e.message : 'Не удалось удалить объявление.'); }
     finally { setAnnouncementLoading(false); }
   };
+  useEffect(() => { if (initialTab === 'users') void loadUsers(); else if (initialTab === 'audit') void loadAudit(); else if (initialTab === 'notifications') void loadAnnouncement(); }, [initialTab]);
   const changeUserRole = async (userId: string, role: UserRole) => {
     let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
     if (!token) { setUsersStatus('Войдите под администраторским аккаунтом.'); return; }
