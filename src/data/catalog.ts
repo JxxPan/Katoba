@@ -63,6 +63,7 @@ export const PATH: { level: LevelId; books: { id: string; name: string }[] }[] =
 ];
 
 export const TOOLS = [
+  { id: 'dictionary', ru: 'Поиск по словарю', jp: '辞書検索 (じしょけんさく)' },
   { id: 'reader', ru: 'Читалка японского текста', jp: '日本語リーダー' },
   { id: 'furigana', ru: 'Фуригана', jp: 'ふりがな' },
   { id: 'checker', ru: 'Оценка сложности текста', jp: '文章の難易度チェック' },
