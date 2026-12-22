@@ -1,7 +1,6 @@
 import '../styles/katoba-builder-polish.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import EditorElements, { type AddedElement, type AddedElementType } from './EditorElements';
-import EditorElementTools from './EditorElementTools';
 import EditorProjectManager, { type ProjectFile, type ChangeRecord } from './EditorProjectManager';
 
 type ElementKind = 'text' | 'button' | 'checkbox' | 'link' | 'image' | 'other';
