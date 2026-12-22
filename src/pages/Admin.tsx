@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Course, Lesson, LevelId, Question } from '../data/catalog';
 import { SECTIONS } from '../data/catalog';
 import { useApp, nextExam } from '../store';
@@ -310,8 +310,20 @@ function AdminCloudContent() {
 const A_TABS: [string, string][] = [['home', 'Главная'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['audit', 'Проверка контента'], ['analytics', 'Аналитика'], ['diagnostics', 'Диагностика'], ['data', 'Резервные копии и защита']];
 export default function Admin() {
   const { go } = useApp(); const { c } = useContentApi(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('home'); const [workspaceTab, setWorkspaceTab] = useState<'files'|'users'|'changes'|'notes'|'audit'|'notifications'>('files');
+  const [serverRole, setServerRole] = useState<'loading'|'admin'|'denied'>('loading');
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
   const toggleTheme = () => { const next = !dark; setDark(next); document.documentElement.dataset.theme = next ? 'dark' : 'light'; };
+  useEffect(() => {
+    let alive = true; let token = '';
+    try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
+    if (!token) { setServerRole('denied'); return () => { alive = false; }; }
+    fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'session' }) })
+      .then(async response => { const data = await response.json().catch(() => ({})); if (!response.ok || data?.user?.role !== 'admin') throw new Error('admin'); if (alive) setServerRole('admin'); })
+      .catch(() => { if (alive) setServerRole('denied'); });
+    return () => { alive = false; };
+  }, []);
+  if (serverRole === 'loading') return <Card className="mx-auto max-w-md"><H sub="Проверяем права доступа на сервере.">Проверка администратора…</H><p className="text-sm text-slate-500">Пожалуйста, подождите.</p></Card>;
+  if (serverRole === 'denied') return <Card className="mx-auto max-w-md"><H sub="Для входа необходим аккаунт с ролью администратора Katoba.">Доступ к админ-панели закрыт</H><p className="mb-3 text-sm text-slate-500">Войдите под разрешённой учётной записью. PIN-код браузера не предоставляет административные права.</p><Btn onClick={() => go('auth')}>Войти в аккаунт</Btn><Btn kind="ghost" className="ml-2" onClick={() => go('home')}>На главную</Btn></Card>;
   if (!ok) return <AdminGate onOk={() => setOk(true)} />;
   return <div className="katoba-admin-shell katoba-admin-layout">
     <header className="katoba-admin-topbar"><button className="katoba-admin-brand" onClick={() => setTab('home')}><span className="katoba-admin-brand-mark">花</span><span><b>Katoba</b><small>Админ-панель</small></span></button><div className="katoba-admin-topbar-spacer"/><span className="katoba-admin-live"><i/>Содержимое доступно</span><button className="katoba-admin-theme-toggle" onClick={toggleTheme} aria-label="Переключить тему">{dark ? '☀' : '☾'}</button><button className="katoba-admin-topbar-action" onClick={() => go('home')}>Открыть сайт ↗</button></header>
