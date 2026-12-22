@@ -9,6 +9,7 @@ import { Btn, Card, Chip, H } from '../components/ui';
 import { Confirm, Field, Fields, blank } from '../admin/Form';
 import JsonBox from '../admin/JsonBox';
 import AdminWorkspace from '../admin/AdminWorkspace';
+import AdminInsights from '../admin/AdminInsights';
 
 /* ---------- Схемы форм ---------- */
 const fd = (k: string, t: string, type: Field['type'] = 'text', extra: Partial<Field> = {}): Field => ({ k, t, type, ...extra });
@@ -306,7 +307,7 @@ function AdminCloudContent() {
 }
 
 /* ---------- Экран админ-панели ---------- */
-const A_TABS: [string, string][] = [['home', 'Главная'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['audit', 'Проверка контента'], ['data', 'Резервные копии и защита']];
+const A_TABS: [string, string][] = [['home', 'Главная'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['audit', 'Проверка контента'], ['analytics', 'Аналитика'], ['diagnostics', 'Диагностика'], ['data', 'Резервные копии и защита']];
 export default function Admin() {
   const { go } = useApp(); const { c } = useContentApi(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('home'); const [workspaceTab, setWorkspaceTab] = useState<'files'|'users'|'changes'|'notes'|'audit'|'notifications'>('files');
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
@@ -314,12 +315,12 @@ export default function Admin() {
   if (!ok) return <AdminGate onOk={() => setOk(true)} />;
   return <div className="katoba-admin-shell katoba-admin-layout">
     <header className="katoba-admin-topbar"><button className="katoba-admin-brand" onClick={() => setTab('home')}><span className="katoba-admin-brand-mark">花</span><span><b>Katoba</b><small>Админ-панель</small></span></button><div className="katoba-admin-topbar-spacer"/><span className="katoba-admin-live"><i/>Содержимое доступно</span><button className="katoba-admin-theme-toggle" onClick={toggleTheme} aria-label="Переключить тему">{dark ? '☀' : '☾'}</button><button className="katoba-admin-topbar-action" onClick={() => go('home')}>Открыть сайт ↗</button></header>
-    <div className="katoba-admin-frame"><aside className="katoba-admin-sidebar"><div className="katoba-admin-sidebar-caption">УПРАВЛЕНИЕ</div><button type="button" className="katoba-admin-nav-item katoba-admin-edit-page-action" onClick={() => window.dispatchEvent(new CustomEvent('katoba:open-page-editor'))}><span>✎</span>Редактировать страницу</button>{A_TABS.map(([id, ru]) => <button key={id} onClick={() => setTab(id)} className={id === tab ? 'katoba-admin-nav-item active' : 'katoba-admin-nav-item'}><span>{({'home':'⌂','courses':'▤','lessons':'▷','questions':'?','prep':'✦','levels':'五','exam':'◷','workspace':'▧','audit':'✓','data':'⚙'} as Record<string,string>)[id]}</span>{ru}</button>)}<div className="katoba-admin-sidebar-bottom"><button onClick={() => {setOpen(false);setOk(false);}}>⟵ Заблокировать панель</button></div></aside>
+    <div className="katoba-admin-frame"><aside className="katoba-admin-sidebar"><div className="katoba-admin-sidebar-caption">УПРАВЛЕНИЕ</div><button type="button" className="katoba-admin-nav-item katoba-admin-edit-page-action" onClick={() => window.dispatchEvent(new CustomEvent('katoba:open-page-editor'))}><span>✎</span>Редактировать страницу</button>{A_TABS.map(([id, ru]) => <button key={id} onClick={() => setTab(id)} className={id === tab ? 'katoba-admin-nav-item active' : 'katoba-admin-nav-item'}><span>{({'home':'⌂','courses':'▤','lessons':'▷','questions':'?','prep':'✦','levels':'五','exam':'◷','workspace':'▧','audit':'✓','analytics':'▥','diagnostics':'⌁','data':'⚙'} as Record<string,string>)[id]}</span>{ru}</button>)}<div className="katoba-admin-sidebar-bottom"><button onClick={() => {setOpen(false);setOk(false);}}>⟵ Заблокировать панель</button></div></aside>
       <main className="katoba-admin-main"><div className="katoba-admin-page-heading"><div><span className="katoba-admin-eyebrow">KATOBA / ADMIN</span><h1>{A_TABS.find(([id]) => id === tab)?.[1] ?? 'Главная'}</h1></div><span className="katoba-admin-page-date">{new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</span></div>
         {['courses','lessons','questions','prep','levels','exam'].includes(tab) && <AdminCloudContent />}
         {tab === 'home' && <AdminDashboard c={c} setTab={setTab} setWorkspaceTab={setWorkspaceTab}/>}
         {tab === 'lessons' && <AdminLessons />}{tab === 'courses' && <AdminCourses />}{tab === 'questions' && <AdminQuestions />}{tab === 'prep' && <AdminPrep />}{tab === 'levels' && <AdminLevels />}{tab === 'exam' && <AdminExam />}
-        {tab === 'workspace' && <AdminWorkspace pageKey="admin" initialTab={workspaceTab} />}{tab === 'audit' && <AdminAudit setTab={setTab} />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}
+        {tab === 'workspace' && <AdminWorkspace pageKey="admin" initialTab={workspaceTab} />}{tab === 'audit' && <AdminAudit setTab={setTab} />}{(tab === 'analytics' || tab === 'diagnostics') && <AdminInsights mode={tab} />}{tab === 'data' && <AdminData onLock={() => { setOpen(false); setOk(false); }} />}
       </main>
     </div>
   </div>;
