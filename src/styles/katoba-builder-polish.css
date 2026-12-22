@@ -232,3 +232,52 @@
   }
   .katoba-builder-active main { padding-right: calc(min(64vw, 300px) + .75rem) !important; }
 }
+
+
+/* Unified builder dock: the page editor and project manager live in one panel. */
+.katoba-builder-active .katoba-builder-inspector {
+  position: fixed !important;
+  inset: 0 0 0 auto !important;
+  width: min(28vw, 380px) !important;
+  min-width: 320px !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border-radius: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  z-index: 120 !important;
+}
+.katoba-builder-active .katoba-builder-inspector-content {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+.katoba-builder-active .katoba-builder-inspector-content > section {
+  flex: 0 0 auto;
+}
+.katoba-builder-active .katoba-builder-inspector-content [data-visual-editor] {
+  flex: 0 0 auto;
+}
+@media (max-width: 900px) {
+  .katoba-builder-active .katoba-builder-inspector {
+    inset: 0 0 0 auto !important;
+    width: min(94vw, 380px) !important;
+    min-width: 0 !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+  }
+}
+@media (max-width: 560px) {
+  .katoba-builder-active .katoba-builder-inspector {
+    width: min(96vw, 380px) !important;
+  }
+  .katoba-builder-active .katoba-builder-toolbar {
+    flex-wrap: wrap;
+    gap: .35rem !important;
+  }
+  .katoba-builder-active .katoba-builder-toolbar > b {
+    flex: 1 1 100%;
+  }
+}
