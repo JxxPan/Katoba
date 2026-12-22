@@ -86,6 +86,8 @@ function Shell() {
     return () => { alive = false; };
   }, []);
   const { s, patch, go } = useApp(); const taps = useRef<number[]>([]);
+  // The page editor unlock is scoped to the admin route; leaving the admin panel clears it.
+  useEffect(() => { if (s.view.split('.')[0] !== 'admin') { try { sessionStorage.removeItem('katoba:admin:open'); } catch { /* best effort */ } } }, [s.view]);
   const [announcement, setAnnouncement] = useState<{ title: string; message: string } | null>(null);
   const [announcementHidden, setAnnouncementHidden] = useState(false);
   useEffect(() => {

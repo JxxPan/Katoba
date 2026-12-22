@@ -43,7 +43,7 @@ const Ctx = createContext<Api>(null as unknown as Api);
 export const useApp = () => useContext(Ctx);
 
 export function Provider({ children }: { children: ReactNode }) {
-  const [s, set] = useState<State>(loadUser);
+  const [s, set] = useState<State>(() => { const saved = loadUser(); try { const route = sessionStorage.getItem('katoba:route:last'); return route ? { ...saved, view: route, tab: TABS.some(t => t.id === route.split('.')[0]) ? route.split('.')[0] : saved.tab } : saved; } catch { return saved; } });
   const remote = useMemo(() => (REMOTE_URL ? httpRemote(REMOTE_URL, REMOTE_TOKEN) : null), []);
   const [sync, setSync] = useState<SyncInfo>({ status: remote ? 'pending' : 'off', last: '', error: '' });
   const latest = useRef(s); latest.current = s; const pushed = useRef(''); const timer = useRef<any>(null); const authProfileTimer = useRef<any>(null);
@@ -70,7 +70,7 @@ export function Provider({ children }: { children: ReactNode }) {
   useEffect(() => { if (!remote) return; window.addEventListener('online', run); run(); return () => window.removeEventListener('online', run); }, []);
 
   const patch = (p: Partial<State>) => set(x => ({ ...x, ...p, updatedAt: nowIso() }));
-  const go = (view: string) => { set(x => ({ ...x, view, tab: TABS.some(t => t.id === view.split('.')[0]) ? view.split('.')[0] : x.tab })); window.scrollTo(0, 0); };
+  const go = (view: string) => { try { sessionStorage.setItem('katoba:route:last', view); } catch { /* route state will still update in memory */ } set(x => ({ ...x, view, tab: TABS.some(t => t.id === view.split('.')[0]) ? view.split('.')[0] : x.tab })); window.scrollTo(0, 0); };
   const touch = () => set(x => (x.days.includes(iso(new Date())) ? x : { ...x, days: [...x.days, iso(new Date())], updatedAt: nowIso() }));
   const toggleDone = (id: string) => set(x => ({ ...x, done: x.done.includes(id) ? x.done.filter(d => d !== id) : [...x.done, id], updatedAt: nowIso() }));
   const reset = () => set({ ...INIT, updatedAt: nowIso() });
