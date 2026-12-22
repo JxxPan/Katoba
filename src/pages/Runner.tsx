@@ -14,7 +14,7 @@ export default function Runner({ mode }: { mode: Mode }) {
   const bank = QUESTIONS.filter(q => q.level === s.level); const hasQuestions = bank.length > 0;
   const qs: Question[] = bank;
   const [i, setI] = useState(0); const [pick, setPick] = useState<Record<number, number>>({}); const [sub, setSub] = useState<Record<number, boolean>>({});
-  const [plays, setPlays] = useState<Record<number, number>>({}); const [done, setDone] = useState(false); const [paused, setPaused] = useState(false);
+  const [done, setDone] = useState(false); const [paused, setPaused] = useState(false);
   const [left, setLeft] = useState(lv.minutes * 60); const q = qs[i];
 
   function finish() {
