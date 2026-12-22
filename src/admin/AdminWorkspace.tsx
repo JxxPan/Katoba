@@ -21,10 +21,14 @@ const files = Object.entries(import.meta.glob('/src/**/*.{ts,tsx,css,json,md}', 
 const fieldClass = 'w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900 outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100';
 const buttonClass = 'rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-700 transition hover:border-stone-400 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50';
 
-async function cloudRequest(secret: string, action: 'read' | 'write', key: string, value?: unknown) {
-  const response = await fetch('/api/admin-storage', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secret}` }, body: JSON.stringify({ action, key, value }) });
-  if (!response.ok) throw new Error(response.status === 401 ? 'Доступ запрещён: проверьте секрет администратора.' : `Ошибка облака: ${response.status}`);
-  return response.json() as Promise<{ value?: unknown }>;
+async function cloudRequest(action: 'read' | 'write', key: string, value?: unknown) {
+  let token = '';
+  try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
+  if (!token) throw new Error('Войдите под администраторским аккаунтом.');
+  const response = await fetch('/api/admin-storage', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, key, value }) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || `Ошибка облака: ${response.status}`);
+  return result as { value?: unknown };
 }
 
 export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { pageKey: string; initialTab?: 'files' | 'users' | 'changes' | 'notes' | 'audit' | 'notifications' }) {
@@ -32,7 +36,6 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(files[0]?.path ?? '');
   const [draft, setDraft] = useState(files[0]?.content ?? '');
-  const [secret, setSecret] = useState(() => { try { return sessionStorage.getItem('katoba:admin:secret') ?? ''; } catch { return ''; } });
   const [status, setStatus] = useState('Локальные данные доступны.');
   const [changes, setChanges] = useState<Change[]>(() => safeRead(CHANGES_KEY, []));
   const [notes, setNotes] = useState<Note[]>(() => safeRead(NOTES_KEY, []));
@@ -96,19 +99,17 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
   };
 
   const saveCloudBackup = async () => {
-    if (!secret.trim()) { setStatus('Введите ADMIN_SECRET для резервной копии в Cloudflare KV.'); return; }
     const fileDrafts: Record<string, string> = {};
     try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key?.startsWith('katoba:file-draft:')) { const value = localStorage.getItem(key); if (value !== null) fileDrafts[key] = value; } } } catch { /* сохранены доступные локальные данные */ }
     fileDrafts[`katoba:file-draft:${selected}`] = draft;
     const payload = { app: 'Katoba admin', version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: Object.fromEntries(backupKeys.map(key => [key, safeRead(key, key === CACHE_KEY ? {} : [])])), fileDrafts };
-    try { await cloudRequest(secret, 'write', 'katoba:admin:backup:latest', payload); setStatus('Резервная копия сохранена в Cloudflare KV.'); }
+    try { await cloudRequest('write', 'katoba:admin:backup:latest', payload); setStatus('Резервная копия сохранена в Cloudflare KV.'); }
     catch (e) { setStatus(e instanceof Error ? e.message : 'Не удалось сохранить облачную копию.'); }
   };
   const restoreCloudBackup = async () => {
-    if (!secret.trim()) { setStatus('Введите ADMIN_SECRET для восстановления из Cloudflare KV.'); return; }
     if (!window.confirm('Восстановить локальные данные администратора из последней облачной резервной копии? Текущие локальные данные будут заменены.')) return;
     try {
-      const result = await cloudRequest(secret, 'read', 'katoba:admin:backup:latest');
+      const result = await cloudRequest('read', 'katoba:admin:backup:latest');
       const parsed = result.value as any;
       if (parsed?.app !== 'Katoba admin' || parsed?.version !== BACKUP_VERSION || !parsed.data || typeof parsed.data !== 'object') throw new Error('Облачная копия отсутствует или имеет неподдерживаемый формат.');
       for (const key of [CHANGES_KEY, NOTES_KEY, USERS_KEY]) if (key in parsed.data && !Array.isArray(parsed.data[key])) throw new Error('В копии повреждён список данных: ' + key);
@@ -222,30 +223,27 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
   };
   const saveFileDraft = () => { saveLocal(`katoba:file-draft:${selected}`, draft); addChange('Файлы', `Черновик ${selected}`, draft); };
   const publishChanges = async (ids: string[]) => {
-    if (!secret.trim()) { setStatus('Введите ADMIN_SECRET для защищённой публикации.'); return; }
     try {
       const chosen = changes.filter(c => ids.includes(c.id) && c.status === 'draft');
-      await cloudRequest(secret, 'write', 'katoba:admin:changes', chosen);
+      await cloudRequest('write', 'katoba:admin:changes', chosen);
       const next = changes.map(c => ids.includes(c.id) ? { ...c, status: 'published' as const } : c);
       setChangesPersist(next); saveLocal(CACHE_KEY, { key: 'katoba:admin:changes', value: chosen, savedAt: new Date().toISOString() });
       setStatus(`В облако выложено изменений: ${chosen.length}.`);
     } catch (e) { setStatus(e instanceof Error ? `${e.message} Локальный кэш сохранён.` : 'Не удалось опубликовать. Локальный кэш сохранён.'); }
   };
   const syncFile = async () => {
-    if (!secret.trim()) { setStatus('Введите ADMIN_SECRET для защищённой записи.'); return; }
-    try { await cloudRequest(secret, 'write', `katoba:repo-file:${selected}`, draft); saveLocal(CACHE_KEY, { key: selected, value: draft, savedAt: new Date().toISOString() }); setStatus('Файл сохранён в KV. Репозиторий Git не изменён.'); }
+    try { await cloudRequest('write', `katoba:repo-file:${selected}`, draft); saveLocal(CACHE_KEY, { key: selected, value: draft, savedAt: new Date().toISOString() }); setStatus('Файл сохранён в KV. Репозиторий Git не изменён.'); }
     catch (e) { setStatus(e instanceof Error ? `${e.message} Кэш локальный.` : 'Ошибка записи; кэш локальный.'); saveLocal(`katoba:file-draft:${selected}`, draft); }
   };
   const loadCloudFile = async () => {
-    if (!secret.trim()) { setStatus('Введите ADMIN_SECRET для защищённого чтения.'); return; }
-    try { const result = await cloudRequest(secret, 'read', `katoba:repo-file:${selected}`); if (typeof result.value === 'string') setDraft(result.value); setStatus('Содержимое получено из KV.'); }
+    try { const result = await cloudRequest('read', `katoba:repo-file:${selected}`); if (typeof result.value === 'string') setDraft(result.value); setStatus('Содержимое получено из KV.'); }
     catch (e) { setStatus(e instanceof Error ? e.message : 'Ошибка чтения из облака.'); }
   };
   const addNote = () => { if (!noteText.trim()) return; setNotesPersist([{ id: crypto.randomUUID(), page: pageKey, text: noteText.trim(), tags: noteTags.split(',').map(t => t.trim()).filter(Boolean), done: false, updatedAt: new Date().toISOString() }, ...notes]); setNoteText(''); setNoteTags(''); setStatus('Заметка сохранена локально.'); };
   return <section className="space-y-4 rounded-3xl border border-stone-200 bg-stone-50/70 p-3 text-stone-900 shadow-sm sm:p-5">
     <div className="katoba-admin-workspace-head"><div className="katoba-admin-workspace-title"><span className="katoba-admin-eyebrow">KATOBA / SYSTEM</span><h2>Рабочая область администратора</h2><p>Инструменты управления, содержимым и системными данными.</p></div><div className="katoba-admin-workspace-actions"><button className={buttonClass} onClick={exportBackup}>↓ Резервная копия</button><button className={buttonClass} onClick={importBackup}>↑ Восстановить</button><button className={buttonClass} onClick={() => void saveCloudBackup()}>☁ Сохранить в облако</button><button className={buttonClass} onClick={() => void restoreCloudBackup()}>↻ Восстановить из облака</button></div></div><nav className="katoba-admin-workspace-tabs" aria-label="Разделы рабочей области">{(['files','users','changes','notes','audit','notifications'] as const).map(t => <button key={t} aria-current={tab === t ? 'page' : undefined} className={tab === t ? 'active' : ''} onClick={() => { setTab(t); if (t === 'users') void loadUsers(); if (t === 'audit') void loadAudit(); if (t === 'notifications') void loadAnnouncement(); }}>{({files:'Файлы',users:'Пользователи',changes:'Изменения',notes:'Заметки',audit:'Журнал действий',notifications:'Оповещения'})[t]}</button>)}</nav>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><div className="rounded-2xl border border-stone-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-500">Файлов проекта</p><b className="text-lg">{files.length}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Черновиков</p><b className="text-lg">{draftCount}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Заметок в работе</p><b className="text-lg">{pendingNotes}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Аккаунтов из D1</p><b className="text-lg">{users.length}</b></div></div>
-    <div className="grid gap-2 md:grid-cols-[1fr_auto]"><label className="text-xs text-slate-500">ADMIN_SECRET (сохраняется только в сессии)<input type="password" className={fieldClass} value={secret} onChange={e => { setSecret(e.target.value); try { sessionStorage.setItem('katoba:admin:secret', e.target.value); } catch { /* секрет только в состоянии */ } }} /></label><p className="self-end rounded-lg bg-slate-50 p-2 text-xs">{status}</p></div>
+    <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600" role="status" aria-live="polite">{status}</div>
     {tab === 'files' && <div className="grid gap-3 md:grid-cols-[minmax(12rem,0.8fr)_minmax(0,2fr)]">
       <div className="space-y-2"><input className={fieldClass} value={query} onChange={e => setQuery(e.target.value)} placeholder="Поиск по пути файла"/><div className="max-h-[28rem] overflow-auto rounded-lg border">{filteredFiles.map(f => <button key={f.path} className={`block w-full border-b px-3 py-2 text-left text-xs hover:bg-slate-50 ${selected === f.path ? 'bg-rose-50 font-semibold' : ''}`} onClick={() => { setSelected(f.path); setDraft(safeRead(`katoba:file-draft:${f.path}`, f.content)); }}>{f.path}</button>)}</div></div>
       <div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><b className="mr-auto text-sm">{selected}</b><span className={draftChanged ? 'rounded-md bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800' : 'rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800'}>{draftChanged ? 'Есть отличия от исходника' : 'Исходник без изменений'}</span><button className={buttonClass} onClick={() => setDraft(activeFile?.content ?? '')}>Сбросить</button><button className={buttonClass} onClick={() => { void navigator.clipboard.writeText(draft).then(() => setStatus('Содержимое скопировано.')).catch(() => setStatus('Не удалось скопировать.')); }}>Копировать</button><button className={buttonClass} onClick={saveFileDraft}>Сохранить черновик</button><button className={buttonClass} onClick={() => void loadCloudFile()}>Загрузить из облака</button><button className={buttonClass} onClick={() => void syncFile()}>Записать черновик в KV</button></div><textarea className={`${fieldClass} min-h-[28rem] font-mono text-xs`} spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)}/><p className="text-xs text-slate-500">Строк: {draft.split('\n').length}. Редактор показывает исходники из src, но не изменяет файлы репозитория. «Сохранить черновик» хранит локальную копию в браузере; «Записать черновик в KV» сохраняет её в Cloudflare KV и не создаёт Git-коммит.</p></div>
