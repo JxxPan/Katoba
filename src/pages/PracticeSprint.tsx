@@ -13,7 +13,7 @@ const days = [
 ];
 
 export default function PracticeSprint() {
-  const { s, go } = useApp();
+  const { s, go, patch } = useApp();
   const { levels } = useContent();
   const level = levels.find(item => item.id === s.level) ?? levels[0];
   const start = new Date();
@@ -27,7 +27,7 @@ export default function PracticeSprint() {
   return <div className="space-y-5">
     <Card><H sub="Недельный план подготовки под выбранный уровень. План — ориентир: отмечайте прогресс в уроках и повторении Katoba.">План спринта · JLPT {level.id}</H>
       <p className="text-sm text-slate-600">Неделя: {dateFor(0)} — {dateFor(6)} · рекомендуемый темп: 25–45 минут в день.</p>
-      <div className="mt-3 flex flex-wrap gap-2">{levels.map(item => <button key={item.id} type="button" aria-pressed={item.id === s.level} onClick={() => goWithLevel(item.id)} className={`rounded-full border px-3 py-1 text-sm ${item.id === s.level ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 bg-white'}`}>{item.id}</button>)}</div>
+      <div className="mt-3 flex flex-wrap gap-2">{levels.map(item => <button key={item.id} type="button" aria-pressed={item.id === s.level} onClick={() => patch({ level: item.id })} className={`rounded-full border px-3 py-1 text-sm ${item.id === s.level ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 bg-white'}`}>{item.id}</button>)}</div>
     </Card>
     <div className="space-y-3">{days.map((day, index) => <Card key={day.title}><div className="flex flex-wrap items-center gap-3">
       <div className="min-w-[7rem]"><p className="text-xs font-semibold text-slate-500">{day.title}</p><p className="text-sm font-bold">{dateFor(index)}</p></div>
@@ -38,9 +38,4 @@ export default function PracticeSprint() {
     <Btn kind="ghost" onClick={() => go('practice')}>← К практике</Btn>
   </div>;
 
-  function goWithLevel(id: typeof level.id) {
-    // Update selected JLPT level in shared profile state, preserving the existing progress.
-    const { patch } = useApp();
-    patch({ level: id });
-  }
 }
