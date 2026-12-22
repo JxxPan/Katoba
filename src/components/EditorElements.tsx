@@ -58,7 +58,7 @@ const itemStyle = (item: AddedElement): React.CSSProperties => ({
   top: item.y,
   width: item.width,
   minHeight: item.type === 'divider' ? 0 : item.height,
-  height: item.type === 'divider' ? item.borderWidth : item.height,
+  height: item.type === 'divider' ? Math.max(item.borderWidth, 2) : item.height,
   zIndex: item.zIndex,
   background: item.fill,
   color: item.color,
