@@ -14,6 +14,6 @@ export default function Practice() {
       <span className="text-xs font-semibold text-slate-500">{m.tag}</span><h3 className="text-lg font-bold">{m.ru}</h3><div className="text-xs text-slate-500">{m.jp}</div>
       <p className="mt-2 text-sm">{m.desc}</p><div className="mt-3 flex flex-wrap gap-1">{m.conds.map(c => <span key={c} className="rounded bg-white px-2 py-0.5 text-xs shadow-sm">{c}</span>)}</div>
       <Btn className="mt-4 w-full" onClick={() => go(`practice.run.${m.id}`)}>Начать · {m.ru}</Btn></Card>)}</div>
-    <div className="flex flex-wrap gap-2"><Btn kind="ghost" onClick={() => go('stub.compare')}>Сравнить режимы</Btn><Btn kind="ghost" onClick={() => go('stub.archive')}>Архив полных экзаменов</Btn><Btn kind="ghost" onClick={() => go('stub.sprint')}>План спринта</Btn></div>
+    <div className="flex flex-wrap gap-2"><Btn kind="ghost" onClick={() => go('practice.compare')}>Сравнить режимы</Btn><Btn kind="ghost" onClick={() => go('stub.archive')}>Архив полных экзаменов</Btn><Btn kind="ghost" onClick={() => go('stub.sprint')}>План спринта</Btn></div>
   </div>;
 }
