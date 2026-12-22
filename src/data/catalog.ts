@@ -62,7 +62,7 @@ export const PATH: { level: LevelId; books: { id: string; name: string }[] }[] =
 export const TOOLS = [
   { id: 'reader', ru: 'Читалка японского текста', jp: '日本語リーダー' },
   { id: 'furigana', ru: 'Фуригана', jp: 'ふりがな' },
-  { id: 'checker', ru: 'Проверка уровня JLPT', jp: 'JLPTチェッカー' },
+  { id: 'checker', ru: 'Оценка сложности текста', jp: '文章の難易度チェック' },
   { id: 'romaji', ru: 'Ромадзи', jp: 'ローマ字 (ローマじ)' },
   { id: 'kana', ru: 'Таблица каны', jp: '五十音 (ごじゅうおん)' },
   { id: 'kana-practice', ru: 'Тренажёр каны', jp: 'ひらがな練習 (ひらがなれんしゅう)' },
