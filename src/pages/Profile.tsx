@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LevelId, SKILLS } from '../data/catalog';
+import { LevelId, SECTIONS, SKILLS } from '../data/catalog';
 import { bestStreakOf, iso, nextExam, streakOf, useApp } from '../store';
 import { useContent } from '../contentStore';
 import { Btn, Card, EmptyState, H } from '../components/ui';
