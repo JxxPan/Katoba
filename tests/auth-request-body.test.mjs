@@ -497,3 +497,21 @@ test('owner Premium revoke is safe for an already free account and still audits 
   assert.deepEqual(revokeValues, [target.id]);
   assert.equal(auditWritten, true);
 });
+
+
+test('session endpoint rejects a previously issued token after auth_version changes', async () => {
+  const previouslyAuthenticated = makeUser('student');
+  const staleToken = await bearerToken(previouslyAuthenticated);
+  const currentUser = { ...previouslyAuthenticated, auth_version: previouslyAuthenticated.auth_version + 1 };
+  const db = mockDb(currentUser);
+  const request = new Request('https://katoba.test/api/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staleToken}` },
+    body: JSON.stringify({ action: 'session' }),
+  });
+  const { response, body } = await invoke(request, {
+    USERS_DB: db, AUTH_SECRET: 'test-secret', GOOGLE_CLIENT_ID: '',
+  });
+  assert.equal(response.status, 401);
+  assert.match(body.error, /Сессия истекла/i);
+});
