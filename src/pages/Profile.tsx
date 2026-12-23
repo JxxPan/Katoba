@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { LevelId, SKILLS } from '../data/catalog';
+import { LevelId, SECTIONS, SKILLS } from '../data/catalog';
 import { bestStreakOf, iso, nextExam, streakOf, useApp } from '../store';
 import { useContent } from '../contentStore';
 import { Btn, Card, EmptyState, H } from '../components/ui';
 
 
 export default function Profile() {
-  const { levels: LEVELS, exam } = useContent();
+  const { levels: LEVELS, exam, questions } = useContent();
   const { s, patch, go, reset } = useApp(); const [ask, setAsk] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => { try { return localStorage.getItem('katoba:theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   const changeTheme = (next: 'light' | 'dark') => { setTheme(next); try { localStorage.setItem('katoba:theme', next); } catch { /* Выбор темы остаётся в текущем сеансе. */ } document.documentElement.setAttribute('data-theme', next); };
@@ -16,6 +16,10 @@ export default function Profile() {
   const xp = s.attempts.reduce((a, t) => a + t.score * 10, 0) + Object.values(s.reviewed).reduce((a, n) => a + n, 0) * 2;
   const left = Math.ceil((nextExam(new Date(), exam).getTime() - Date.now()) / 864e5); const lv = LEVELS.find(l => l.id === s.level)!;
   const next = s.attempts.length === 0 ? { t: `Пройдите пробный тест ${s.level}`, d: 'Начните с малого, чтобы понять, где вы сейчас.', b: 'К практике', to: 'practice' } : s.mistakes.length ? { t: 'Разберите ошибки', d: `В работе ошибок: ${s.mistakes.length}.`, b: 'Работа над ошибками', to: 'review.mistakes' } : { t: 'Повторите карточки', d: 'Повторение перед забыванием закрепляет слова надолго.', b: 'К повторению', to: 'review' };
+  const weakAreas = s.mistakes.reduce((acc, mistake) => { const question = questions.find(q => q.id === mistake.questionId); const section = question?.section ?? 'unknown'; const level = question?.level ?? s.level; const key = level + '|' + section; acc[key] = (acc[key] ?? 0) + 1; return acc; }, {} as Record<string, number>);
+  const weakAreaRows = Object.entries(weakAreas).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const recentAttempts = [...s.attempts].filter(a => a.total > 0).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10);
+  const recentAverage = recentAttempts.length ? Math.round(recentAttempts.reduce((sum, a) => sum + a.score / a.total * 100, 0) / recentAttempts.length) : null;
   const box = (t: string, v: string | number, d: string) => <div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">{t}</div><div className="text-xl font-bold">{v}</div><div className="text-xs text-slate-500">{d}</div></div>;
   const scroll = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   return <div className="space-y-6">
@@ -29,6 +33,7 @@ export default function Profile() {
       <Card><H sub="Проходная граница — 60%">Расстояние до 60%</H>{avg === null ? <p className="text-sm text-slate-500">Пройдите один тест, чтобы увидеть, сколько осталось до 60%.</p> : <p className="text-sm">Ваш средний результат: <b>{avg}%</b>. {avg >= 60 ? 'Вы выше границы.' : `До границы не хватает ${60 - avg}%.`}</p>}<Btn className="mt-3" onClick={() => go('practice')}>Пройти тест</Btn></Card></div>
     <Card><H sub="Импульс обучения">Статистика</H><div className="grid grid-cols-2 gap-3 md:grid-cols-4">{box('Серия', streakOf(s.days), 'дн.')}{box('Лучшая серия', bestStreakOf(s.days), 'дн.')}{box('Дней занятий', s.days.length, 'всего')}{box('Опыт (XP)', xp, 'с начала занятий')}</div>
       <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4"><Btn kind="ghost" onClick={() => go('review.mistakes')}>Ошибки · {s.mistakes.length}</Btn><Btn kind="ghost" onClick={() => go('review.mistakes')}>Слабые места</Btn><Btn kind="ghost" onClick={() => go('practice.run.study')}>Тренировка слабых мест</Btn></div></Card>
+    <Card className={s.account?.premium ? 'border-amber-300 bg-gradient-to-br from-amber-50 to-white' : ''}><H sub="Аналитика по сохранённым результатам">{s.account?.premium ? 'Premium · Слабые места и динамика' : 'Аналитика Premium'}</H>{s.account?.premium ? <><div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border bg-white p-3"><p className="text-xs text-slate-500">Средний результат последних 10 попыток</p><p className="mt-1 text-2xl font-bold">{recentAverage === null ? '—' : recentAverage + '%'}</p><p className="text-xs text-slate-500">{recentAttempts.length} сохранённых попыток в выборке</p></div><div className="rounded-xl border bg-white p-3"><p className="text-xs text-slate-500">Ошибки в журнале</p><p className="mt-1 text-2xl font-bold">{s.mistakes.length}</p><p className="text-xs text-slate-500">Ошибки сгруппированы по уровню и разделу</p></div></div><div className="mt-3"><p className="mb-2 text-sm font-semibold">Топ слабых областей</p>{weakAreaRows.length ? <ul className="space-y-2">{weakAreaRows.map(([key, count]) => { const [level, section] = key.split('|'); return <li key={key} className="flex items-center justify-between gap-3 rounded-lg border bg-white px-3 py-2 text-sm"><span>{level} · {SECTIONS[section]?.ru ?? section}</span><b>{count} {count === 1 ? 'ошибка' : 'ошибок'}</b></li>; })}</ul> : <p className="text-sm text-slate-500">Пока нет сохранённых ошибок. Пройдите практику, чтобы сформировать персональную аналитику.</p>}</div><Btn className="mt-3" onClick={() => go('review.mistakes')}>Разобрать журнал ошибок →</Btn></> : <><p className="text-sm text-slate-600">Premium показывает распределение ошибок по уровню и разделам, а также средний результат последних попыток. Базовые статистика и журнал ошибок остаются доступны.</p><Btn className="mt-3" onClick={() => go('premium')}>Открыть аналитические инструменты ✦</Btn></>}</Card>
     <Card><H sub="Материалы для подготовки">Учебный контент</H><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{SKILLS.filter(k => ['vocab', 'grammar', 'reading', 'listening'].includes(k.id)).map(k => <Btn key={k.id} kind="ghost" onClick={() => go(`learn.skill.${k.id}`)}>{k.ru}</Btn>)}</div></Card>
     <Card className="scroll-mt-20"><div id="settings"><H sub="Сохраняется в браузере">Настройки и цель</H></div>
       <div className="grid gap-3 md:grid-cols-2">

@@ -71,7 +71,7 @@ export default function PracticeResult() {
             {question && <div className="mt-2 space-y-1 text-sm">
               <p className="rounded-lg bg-rose-50 px-3 py-2 text-rose-800">Ваш ответ: {picked ?? 'Не выбран'}</p>
               <p className="rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">Правильный ответ: {correct ?? 'Не удалось восстановить'}</p>
-              {question.why && <p className="pt-1 text-slate-600">{question.why}</p>}
+              {question.why && <p className="pt-1 text-slate-600">{question.why}</p>}{s.account?.premium && <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-xs font-bold text-amber-800">Premium · Расширенное объяснение</p>{question.tip && <p className="mt-1 text-sm text-amber-900">Совет: {question.tip}</p>}{question.whyNot?.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-900">{question.whyNot.map((reason, reasonIndex) => <li key={reasonIndex}>{reason}</li>)}</ul>}</div>}{!s.account?.premium && (question.tip || question.whyNot?.length > 0) && <p className="mt-2 text-xs text-slate-500">Подробный разбор вариантов и дополнительные советы доступны в Premium.</p>}
               {question.tip && <p className="text-slate-500">Совет: {question.tip}</p>}
             </div>}
           </article>;
