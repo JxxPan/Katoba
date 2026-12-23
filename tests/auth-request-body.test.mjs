@@ -409,3 +409,91 @@ test('owner Premium lifetime operation clears expiry and writes audit entry', as
   assert.equal(auditValues[4], target.id);
   assert.equal(auditValues[7], 'бессрочно');
 });
+
+
+test('owner Premium revoke clears both expiry and lifetime flag and records audit', async () => {
+  const owner = makeUser('admin', 'owner@katoba.test');
+  const target = { id: 'premium-target', email: 'student@katoba.test' };
+  let revokeValues = [];
+  let auditValues = [];
+  const db = {
+    prepare(sql) {
+      let bound = [];
+      const statement = {
+        bind(...values) { bound = values; return statement; },
+        async first() {
+          if (sql.includes('SELECT id,email FROM users WHERE id = ?')) return target;
+          return owner;
+        },
+        async run() {
+          if (sql.includes('UPDATE users SET premium_until = NULL, premium_lifetime = 0')) revokeValues = bound;
+          if (sql.includes('INSERT INTO admin_audit_log')) auditValues = bound;
+          return { success: true, results: [] };
+        },
+      };
+      return statement;
+    },
+  };
+  const { response, body } = await adminInvoke(owner, 'admin-premium-set', { body: { userId: target.id, premiumAction: 'revoke' }, db });
+  assert.equal(response.status, 200);
+  assert.deepEqual(body, { saved: true, premium: false, premiumUntil: null, premiumLifetime: false });
+  assert.deepEqual(revokeValues, [target.id]);
+  assert.equal(auditValues[3], 'premium_revoked');
+  assert.equal(auditValues[4], target.id);
+  assert.equal(auditValues[7], 'отозван');
+});
+
+test('owner cannot extend Premium on an account with lifetime entitlement', async () => {
+  const owner = makeUser('admin', 'owner@katoba.test');
+  const target = { id: 'premium-target', email: 'student@katoba.test' };
+  let entitlementUpdate = false;
+  const db = {
+    prepare(sql) {
+      let bound = [];
+      const statement = {
+        bind(...values) { bound = values; return statement; },
+        async first() {
+          if (sql.includes('SELECT id,email FROM users WHERE id = ?')) return target;
+          if (sql.includes('SELECT premium_until,premium_lifetime FROM users WHERE id = ?')) return { premium_until: null, premium_lifetime: 1 };
+          return owner;
+        },
+        async run() { if (sql.includes('UPDATE users SET premium_until')) entitlementUpdate = true; return { success: true, results: [] }; },
+      };
+      return statement;
+    },
+  };
+  const { response, body } = await adminInvoke(owner, 'admin-premium-set', { body: { userId: target.id, premiumAction: 'grant', days: 15 }, db });
+  assert.equal(response.status, 409);
+  assert.match(body.error, /бессрочн/i);
+  assert.equal(entitlementUpdate, false);
+});
+
+test('owner Premium revoke is safe for an already free account and still audits action', async () => {
+  const owner = makeUser('admin', 'owner@katoba.test');
+  const target = { id: 'free-target', email: 'free@katoba.test' };
+  let revokeValues = [];
+  let auditWritten = false;
+  const db = {
+    prepare(sql) {
+      let bound = [];
+      const statement = {
+        bind(...values) { bound = values; return statement; },
+        async first() {
+          if (sql.includes('SELECT id,email FROM users WHERE id = ?')) return target;
+          return owner;
+        },
+        async run() {
+          if (sql.includes('UPDATE users SET premium_until = NULL, premium_lifetime = 0')) revokeValues = bound;
+          if (sql.includes('INSERT INTO admin_audit_log')) auditWritten = true;
+          return { success: true, results: [] };
+        },
+      };
+      return statement;
+    },
+  };
+  const { response, body } = await adminInvoke(owner, 'admin-premium-set', { body: { userId: target.id, premiumAction: 'revoke' }, db });
+  assert.equal(response.status, 200);
+  assert.equal(body.premium, false);
+  assert.deepEqual(revokeValues, [target.id]);
+  assert.equal(auditWritten, true);
+});
