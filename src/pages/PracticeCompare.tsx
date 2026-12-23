@@ -45,7 +45,7 @@ export default function PracticeCompare() {
           <p className="mt-2 text-sm text-slate-600">{info.heading}</p>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{info.points.map(point => <li key={point}>{point}</li>)}</ul>
           <div className="mt-4 rounded-xl bg-slate-50 p-3"><p className="text-xs font-semibold text-slate-500">Когда подходит</p><p className="mt-1 text-sm">{info.bestFor}</p></div>
-          <Btn className="mt-4 w-full" onClick={() => go(`practice.run.${mode.id}`)}>Начать · {mode.ru}</Btn>
+          {mode.id === 'real' && !s.account?.premium ? <Btn className="mt-4 w-full" onClick={() => go('premium')}>Premium ✦ · открыть режим</Btn> : <Btn className="mt-4 w-full" onClick={() => go(`practice.run.${mode.id}`)}>{mode.id === 'real' ? 'Начать экзамен →' : `Начать · ${mode.ru}`}</Btn>}
         </Card>;
       })}
     </div>
