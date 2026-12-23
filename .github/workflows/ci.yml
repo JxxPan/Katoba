@@ -6,6 +6,7 @@ on:
       - main
       - "feat/**"
       - "audit/**"
+      - "test/**"
   pull_request:
     branches:
       - main
@@ -15,7 +16,7 @@ permissions:
 
 jobs:
   verify:
-    name: TypeScript, content validator и Vite build
+    name: TypeScript, API tests, content validator и Vite build
     runs-on: ubuntu-latest
     steps:
       - name: Получить исходный код
@@ -28,6 +29,8 @@ jobs:
         run: npm install
       - name: Проверить TypeScript
         run: npm run typecheck
+      - name: Запустить тесты API
+        run: npm test
       - name: Проверить учебные данные
         run: npm run validate:content
       - name: Собрать приложение Vite
