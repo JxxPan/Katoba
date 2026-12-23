@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../store';
 import { Btn, Card, H } from '../components/ui';
 
@@ -17,12 +17,33 @@ const plans = [
 ] as const;
 
 export default function Premium() {
-  const { s, go } = useApp();
+  const { s, go, patch } = useApp();
   const active = s.account?.premium === true;
   const until = s.account?.premiumUntil;
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState('');
   const paymentState = new URLSearchParams(window.location.search).get('payment');
+  const refreshPremium = async (showError = true) => {
+    try {
+      const token = localStorage.getItem('katoba:auth:token') || '';
+      if (!token) throw new Error('Сессия не найдена. Войдите в аккаунт заново.');
+      const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'session' }), cache: 'no-store' });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.user) throw new Error(result.error || 'Не удалось проверить статус Premium.');
+      patch({ ...(result.profile && typeof result.profile === 'object' ? result.profile : {}), account: result.user });
+      setError('');
+      return true;
+    } catch (e) { if (showError) setError(e instanceof Error ? e.message : 'Не удалось проверить статус Premium.'); return false; }
+  };
+  useEffect(() => {
+    if (paymentState !== 'success' || !s.account) return;
+    let attempts = 0;
+    let stopped = false;
+    const check = async () => { if (stopped) return; attempts += 1; await refreshPremium(false); if (attempts >= 12) { clearInterval(interval); setLoading(null); } };
+    const interval = window.setInterval(check, 5000);
+    void check();
+    return () => { stopped = true; clearInterval(interval); };
+  }, [paymentState, s.account?.id]);
   const checkout = async (plan: string) => {
     if (!s.account) { go('auth'); return; }
     setLoading(plan); setError('');
@@ -37,7 +58,7 @@ export default function Premium() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Ошибка оплаты.'); setLoading(null); }
   };
   return <div className="space-y-6">
-    {paymentState === 'success' && <Card className="border-emerald-200 bg-emerald-50"><p className="font-bold text-emerald-800">Платёж отправлен на подтверждение</p><p className="mt-1 text-sm text-emerald-700">Premium активируется после подтверждения Stripe. Обновите профиль через несколько секунд.</p></Card>}
+    {paymentState === 'success' && <Card className="border-emerald-200 bg-emerald-50"><p className="font-bold text-emerald-800">Платёж отправлен на подтверждение</p><p className="mt-1 text-sm text-emerald-700">Проверяем подтверждение Stripe автоматически. Если статус не изменился, нажмите кнопку проверки ниже.</p>{s.account && <button type="button" onClick={() => void refreshPremium()} className="mt-3 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">Проверить статус Premium</button>}</Card>}
     {paymentState === 'cancelled' && <Card className="border-slate-200 bg-slate-50"><p className="font-semibold">Оплата отменена</p><p className="mt-1 text-sm text-slate-600">Списания не произошло. Можно выбрать тариф ещё раз.</p></Card>}
     <Card className="overflow-hidden border-amber-200 bg-gradient-to-br from-amber-50 via-white to-rose-50">
       <div className="flex flex-wrap items-start justify-between gap-4">
