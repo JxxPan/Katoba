@@ -43,7 +43,7 @@ export default function Premium() {
     const interval = window.setInterval(check, 5000);
     void check();
     return () => { stopped = true; clearInterval(interval); };
-  }, [paymentState, s.account?.id]);
+  }, [paymentState, s.account?.email]);
   const checkout = async (plan: string) => {
     if (!s.account) { go('auth'); return; }
     setLoading(plan); setError('');
