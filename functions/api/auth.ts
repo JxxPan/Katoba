@@ -75,7 +75,34 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return fail('Метод не поддерживается.', 405);
   const declaredLength = Number(request.headers.get('Content-Length') || 0);
   if (declaredLength > 600_000) return fail('Размер запроса слишком велик.', 413);
-  let body: any; try { body = await request.json(); } catch { return fail('Некорректный JSON.'); }
+  // Enforce the body limit while reading the stream, before JSON parsing allocates
+  // the complete payload. Content-Length alone is not reliable for chunked requests.
+  let body: any;
+  try {
+    if (!request.body) return fail('Тело запроса пустое.');
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > 600_000) {
+        await reader.cancel();
+        return fail('Размер запроса слишком велик.', 413);
+      }
+      chunks.push(value);
+    }
+    const payload = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      payload.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload));
+  } catch {
+    return fail('Некорректный JSON.');
+  }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return fail('Тело запроса должно быть JSON-объектом.');
   if (JSON.stringify(body).length > 600_000) return fail('Размер запроса слишком велик.', 413);
   const action = body?.action;
