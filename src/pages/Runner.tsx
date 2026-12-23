@@ -51,6 +51,12 @@ export default function Runner({ mode }: { mode: Mode }) {
   useEffect(() => { if (mode === 'quick' || done || paused || !hasQuestions) return; const t = setInterval(() => setLeft(l => l - 1), 1000); return () => clearInterval(t); }, [mode, done, paused, hasQuestions]);
   useEffect(() => { if (mode !== 'quick' && hasQuestions && left <= 0 && !done) finish(); }, [left, mode, hasQuestions, done]);
 
+  if (mode === 'real' && !s.account?.premium) return <Card className="border-amber-300 bg-amber-50/50">
+    <h2 className="text-xl font-bold">Реальный экзамен — возможность Premium</h2>
+    <p className="mt-2 text-sm text-slate-600">Бесплатный профиль сохраняет доступ к быстрой практике и учебному режиму. Premium открывает симуляцию экзамена JLPT для уровней, где полный банк заданий готов.</p>
+    <div className="mt-4 flex flex-wrap gap-2"><Btn onClick={() => go('premium')}>Открыть Premium ✦</Btn><Btn kind="ghost" onClick={() => go('practice.run.study')}>Продолжить в учебном режиме</Btn><Btn kind="ghost" onClick={() => go('practice')}>Назад к практике</Btn></div>
+  </Card>;
+
   if (mode === 'real' && !REAL_EXAM_READY_LEVELS.includes(s.level)) return <Card>
     <h2 className="text-xl font-bold">Полноценный экзамен JLPT {s.level} пока не готов</h2>
     <div className="mt-3"><EmptyState title="Режим временно отключён" text="Для настоящей симуляции нужны полный набор заданий всех разделов, реальные аудиозаписи и отдельные таймеры с правилами перехода. Сейчас доступные вопросы можно решать в быстрой практике или режиме обучения." /></div>
