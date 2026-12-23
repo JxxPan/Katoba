@@ -70,7 +70,7 @@ export function Provider({ children }: { children: ReactNode }) {
   useEffect(() => { if (!remote) return; window.addEventListener('online', run); run(); return () => window.removeEventListener('online', run); }, []);
 
   const patch = (p: Partial<State>) => set(x => ({ ...x, ...p, updatedAt: nowIso() }));
-  const go = (view: string) => { try { sessionStorage.setItem('katoba:route:last', view); const nextHash = '#view=' + encodeURIComponent(view); if (window.location.hash !== nextHash) window.history.pushState(null, '', window.location.pathname + window.location.search + nextHash); } catch { /* route state will still update in memory */ } set(x => x.view === view ? x : ({ ...x, view, tab: TABS.some(t => t.id === view.split('.')[0]) ? view.split('.')[0] : x.tab })); window.scrollTo(0, 0); };
+  const go = (view: string) => { try { sessionStorage.setItem('katoba:route:last', view); const nextHash = '#view=' + encodeURIComponent(view); if (!(view === 'auth' && window.location.hash.startsWith('#auth-reset=')) && window.location.hash !== nextHash) window.history.pushState(null, '', window.location.pathname + window.location.search + nextHash); } catch { /* route state will still update in memory */ } set(x => x.view === view ? x : ({ ...x, view, tab: TABS.some(t => t.id === view.split('.')[0]) ? view.split('.')[0] : x.tab })); window.scrollTo(0, 0); };
   const touch = () => set(x => (x.days.includes(iso(new Date())) ? x : { ...x, days: [...x.days, iso(new Date())], updatedAt: nowIso() }));
   const toggleDone = (id: string) => set(x => ({ ...x, done: x.done.includes(id) ? x.done.filter(d => d !== id) : [...x.done, id], updatedAt: nowIso() }));
   const reset = () => set({ ...INIT, updatedAt: nowIso() });
