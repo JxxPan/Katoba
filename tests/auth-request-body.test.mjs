@@ -79,7 +79,7 @@ test('auth endpoint rejects invalid UTF-8 bytes', async () => {
 });
 
 const encoder = new TextEncoder();
-const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replaceAll('+', '-').replaceAll('/', '_');
 
 async function bearerToken(user, secret = 'test-secret') {
   const header = base64url(encoder.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
