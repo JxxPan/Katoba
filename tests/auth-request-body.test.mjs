@@ -127,7 +127,7 @@ async function adminInvoke(actor, action, options = {}) {
   });
   const kv = options.kv ?? { async get() { return null; }, async put() {}, async delete() {} };
   return invoke(request, {
-    USERS_DB: mockDb(actor), AUTH_SECRET: secret, GOOGLE_CLIENT_ID: '',
+    USERS_DB: options.db ?? mockDb(actor), AUTH_SECRET: secret, GOOGLE_CLIENT_ID: '',
     ADMIN_EMAIL: 'owner@katoba.test', ADMIN_KV: kv,
   });
 }
@@ -192,4 +192,124 @@ test('administrator who is not the owner cannot assign user roles', async () => 
   });
   assert.equal(response.status, 403);
   assert.match(body.error, /только владелец/i);
+});
+
+
+test('authenticated profile-save persists the serialized profile to the user row', async () => {
+  const actor = makeUser('student');
+  let updateSql = '';
+  let updateValues = [];
+  const db = {
+    prepare(sql) {
+      let bound = [];
+      const statement = {
+        bind(...values) { bound = values; return statement; },
+        async first() { return sql.includes('FROM users WHERE id = ?') && bound[0] === actor.id ? actor : null; },
+        async run() {
+          if (sql.includes('UPDATE users SET profile_json = ? WHERE id = ?')) {
+            updateSql = sql;
+            updateValues = bound;
+          }
+          return { success: true, results: [] };
+        },
+      };
+      return statement;
+    },
+  };
+  const profile = { goal: 'JLPT N5', dailyTarget: 15 };
+  const { response, body } = await adminInvoke(actor, 'profile-save', { body: { profile }, db });
+  assert.equal(response.status, 200);
+  assert.deepEqual(body, { saved: true });
+  assert.match(updateSql, /UPDATE users SET profile_json = \? WHERE id = \?/);
+  assert.deepEqual(updateValues, [JSON.stringify(profile), actor.id]);
+});
+
+test('owner can reset another user sessions and auth_version is incremented', async () => {
+  const owner = makeUser('admin', 'owner@katoba.test');
+  const target = { id: 'target-student', email: 'target@katoba.test' };
+  let authVersionTarget = 4;
+  let auditWritten = false;
+  const db = {
+    prepare(sql) {
+      let bound = [];
+      const statement = {
+        bind(...values) { bound = values; return statement; },
+        async first() {
+          if (sql.includes('SELECT id,email FROM users WHERE id = ?') && bound[0] === target.id) return target;
+          if (sql.includes('FROM users WHERE id = ?') && bound[0] === owner.id) return owner;
+          return null;
+        },
+        async run() {
+          if (sql.includes('UPDATE users SET auth_version = auth_version + 1 WHERE id = ?') && bound[0] === target.id) authVersionTarget += 1;
+          if (sql.includes('INSERT INTO admin_audit_log')) auditWritten = true;
+          return { success: true, results: [] };
+        },
+      };
+      return statement;
+    },
+  };
+  const { response, body } = await adminInvoke(owner, 'admin-user-sessions-reset', { body: { userId: target.id }, db });
+  assert.equal(response.status, 200);
+  assert.deepEqual(body, { saved: true, userId: target.id, sessionsInvalidated: true });
+  assert.equal(authVersionTarget, 5);
+  assert.equal(auditWritten, true);
+});
+
+test('admin announcement save validates, trims, and persists the announcement to KV', async () => {
+  const actor = makeUser('admin');
+  let savedKey = '';
+  let savedValue = '';
+  let auditWritten = false;
+  const kv = {
+    async get() { return null; },
+    async put(key, value) { savedKey = key; savedValue = value; },
+    async delete() {},
+  };
+  const db = {
+    prepare(sql) {
+      const statement = {
+        bind() { return statement; },
+        async first() { return actor; },
+        async run() { if (sql.includes('INSERT INTO admin_audit_log')) auditWritten = true; return { success: true, results: [] }; },
+      };
+      return statement;
+    },
+  };
+  const { response, body } = await adminInvoke(actor, 'admin-announcement-save', {
+    body: { title: '  Важное обновление  ', message: '  Новые уроки доступны.  ', active: true }, kv, db,
+  });
+  assert.equal(response.status, 200);
+  assert.equal(body.saved, true);
+  assert.deepEqual(body.announcement.title, 'Важное обновление');
+  assert.deepEqual(body.announcement.message, 'Новые уроки доступны.');
+  assert.equal(body.announcement.active, true);
+  assert.equal(savedKey, 'katoba:announcement');
+  assert.deepEqual(JSON.parse(savedValue), body.announcement);
+  assert.equal(auditWritten, true);
+});
+
+test('admin announcement clear deletes the KV key and writes an audit entry', async () => {
+  const actor = makeUser('admin');
+  let deletedKey = '';
+  let auditWritten = false;
+  const kv = {
+    async get() { return null; },
+    async put() {},
+    async delete(key) { deletedKey = key; },
+  };
+  const db = {
+    prepare(sql) {
+      const statement = {
+        bind() { return statement; },
+        async first() { return actor; },
+        async run() { if (sql.includes('INSERT INTO admin_audit_log')) auditWritten = true; return { success: true, results: [] }; },
+      };
+      return statement;
+    },
+  };
+  const { response, body } = await adminInvoke(actor, 'admin-announcement-clear', { kv, db });
+  assert.equal(response.status, 200);
+  assert.deepEqual(body, { saved: true });
+  assert.equal(deletedKey, 'katoba:announcement');
+  assert.equal(auditWritten, true);
 });
