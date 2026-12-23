@@ -188,8 +188,8 @@ function Shell() {
   /** Скрытые входы в админ-панель: семь быстрых нажатий на название сайта или адрес со словом #admin. Нигде не отображаются. */
   const logo = () => { const now = Date.now(); taps.current = [...taps.current.filter(x => now - x < 4000), now]; if (taps.current.length >= 7) { taps.current = []; go('admin'); } else go('home'); };
   useEffect(() => {
-    const h = () => { if (location.hash.startsWith('#auth-reset=')) go('auth'); else if (location.hash === '#admin') { go('admin'); try { history.replaceState(null, '', location.pathname + location.search); } catch { /* запрещено средой */ } } };
-    h(); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h);
+    const h = () => { if (location.hash.startsWith('#auth-reset=')) go('auth'); else if (location.hash === '#admin') { go('admin'); try { history.replaceState(null, '', location.pathname + location.search); } catch { /* запрещено средой */ } } else if (location.hash.startsWith('#view=')) { try { const view = decodeURIComponent(location.hash.slice(6)); if (view) go(view); } catch { go('home'); } } };
+    h(); window.addEventListener('hashchange', h); window.addEventListener('popstate', h); return () => { window.removeEventListener('hashchange', h); window.removeEventListener('popstate', h); };
   }, []);
   const link = (id: string, ru: string) => <button key={id} onClick={() => go(id)} className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${s.tab === id ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>{ru}</button>;
   return <div className={`katoba-page min-h-screen bg-slate-50 text-slate-900 ${s.compact ? 'text-sm' : ''} ${s.view.split('.')[0] === 'admin' ? 'katoba-admin-route' : ''}`}>
