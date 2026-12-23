@@ -81,11 +81,11 @@ test('auth endpoint rejects invalid UTF-8 bytes', async () => {
 const encoder = new TextEncoder();
 const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replaceAll('+', '-').replaceAll('/', '_');
 
-async function bearerToken(user, secret = 'test-secret') {
+async function bearerToken(user, secret = 'test-secret', expiresAt = Math.floor(Date.now() / 1000) + 3600) {
   const header = base64url(encoder.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
   const payload = base64url(encoder.encode(JSON.stringify({
     sub: user.id, ver: user.auth_version, iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor(Date.now() / 1000) + 3600,
+    exp: expiresAt,
   })));
   const signingInput = `${header}.${payload}`;
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -511,6 +511,22 @@ test('session endpoint rejects a previously issued token after auth_version chan
   });
   const { response, body } = await invoke(request, {
     USERS_DB: db, AUTH_SECRET: 'test-secret', GOOGLE_CLIENT_ID: '',
+  });
+  assert.equal(response.status, 401);
+  assert.match(body.error, /Сессия истекла/i);
+});
+
+
+test('session endpoint rejects a correctly signed but expired JWT', async () => {
+  const user = makeUser('student');
+  const expiredToken = await bearerToken(user, 'test-secret', Math.floor(Date.now() / 1000) - 60);
+  const request = new Request('https://katoba.test/api/auth', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${expiredToken}` },
+    body: JSON.stringify({ action: 'session' }),
+  });
+  const { response, body } = await invoke(request, {
+    USERS_DB: mockDb(user), AUTH_SECRET: 'test-secret', GOOGLE_CLIENT_ID: '',
   });
   assert.equal(response.status, 401);
   assert.match(body.error, /Сессия истекла/i);
