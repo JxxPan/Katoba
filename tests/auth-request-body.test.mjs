@@ -313,3 +313,99 @@ test('admin announcement clear deletes the KV key and writes an audit entry', as
   assert.equal(deletedKey, 'katoba:announcement');
   assert.equal(auditWritten, true);
 });
+
+
+test('admin Premium grant rejects invalid duration without changing the entitlement', async () => {
+  const owner = makeUser('admin', 'owner@katoba.test');
+  const target = { id: 'premium-target', email: 'student@katoba.test' };
+  let premiumUpdate = false;
+  const db = {
+    prepare(sql) {
+      let bound = [];
+      const statement = {
+        bind(...values) { bound = values; return statement; },
+        async first() {
+          if (sql.includes('SELECT id,email FROM users WHERE id = ?') && bound[0] === target.id) return target;
+          if (sql.includes('SELECT premium_until,premium_lifetime FROM users WHERE id = ?')) return { premium_until: null, premium_lifetime: 0 };
+          return owner;
+        },
+        async run() { if (sql.includes('UPDATE users SET premium_until')) premiumUpdate = true; return { success: true, results: [] }; },
+      };
+      return statement;
+    },
+  };
+  const { response, body } = await adminInvoke(owner, 'admin-premium-set', { body: { userId: target.id, premiumAction: 'grant', days: 0 }, db });
+  assert.equal(response.status, 400);
+  assert.match(body.error, /от 1 до 3650/i);
+  assert.equal(premiumUpdate, false);
+});
+
+test('owner Premium grant extends from the later of current expiry and now and records audit', async () => {
+  const owner = makeUser('admin', 'owner@katoba.test');
+  const target = { id: 'premium-target', email: 'student@katoba.test' };
+  const currentExpiry = Math.floor(Date.now() / 1000) + 10 * 86400;
+  let entitlementUpdate = [];
+  let auditValues = [];
+  const db = {
+    prepare(sql) {
+      let bound = [];
+      const statement = {
+        bind(...values) { bound = values; return statement; },
+        async first() {
+          if (sql.includes('SELECT id,email FROM users WHERE id = ?')) return target;
+          if (sql.includes('SELECT premium_until,premium_lifetime FROM users WHERE id = ?')) return { premium_until: currentExpiry, premium_lifetime: 0 };
+          return owner;
+        },
+        async run() {
+          if (sql.includes('UPDATE users SET premium_until = ?, premium_lifetime = 0')) entitlementUpdate = bound;
+          if (sql.includes('INSERT INTO admin_audit_log')) auditValues = bound;
+          return { success: true, results: [] };
+        },
+      };
+      return statement;
+    },
+  };
+  const { response, body } = await adminInvoke(owner, 'admin-premium-set', { body: { userId: target.id, premiumAction: 'grant', days: 30 }, db });
+  assert.equal(response.status, 200);
+  assert.equal(body.saved, true);
+  assert.equal(body.premium, true);
+  assert.equal(body.premiumLifetime, false);
+  assert.equal(body.premiumUntil, entitlementUpdate[0]);
+  assert.ok(entitlementUpdate[0] >= currentExpiry + 30 * 86400);
+  assert.deepEqual(entitlementUpdate.slice(1), [target.id]);
+  assert.equal(auditValues[3], 'premium_granted');
+  assert.equal(auditValues[4], target.id);
+  assert.equal(auditValues[7], '30 дней');
+});
+
+test('owner Premium lifetime operation clears expiry and writes audit entry', async () => {
+  const owner = makeUser('admin', 'owner@katoba.test');
+  const target = { id: 'premium-target', email: 'student@katoba.test' };
+  let entitlementUpdate = [];
+  let auditValues = [];
+  const db = {
+    prepare(sql) {
+      let bound = [];
+      const statement = {
+        bind(...values) { bound = values; return statement; },
+        async first() {
+          if (sql.includes('SELECT id,email FROM users WHERE id = ?')) return target;
+          return owner;
+        },
+        async run() {
+          if (sql.includes('UPDATE users SET premium_until = NULL, premium_lifetime = 1')) entitlementUpdate = bound;
+          if (sql.includes('INSERT INTO admin_audit_log')) auditValues = bound;
+          return { success: true, results: [] };
+        },
+      };
+      return statement;
+    },
+  };
+  const { response, body } = await adminInvoke(owner, 'admin-premium-set', { body: { userId: target.id, premiumAction: 'lifetime' }, db });
+  assert.equal(response.status, 200);
+  assert.deepEqual(body, { saved: true, premium: true, premiumUntil: null, premiumLifetime: true });
+  assert.deepEqual(entitlementUpdate, [target.id]);
+  assert.equal(auditValues[3], 'premium_lifetime_granted');
+  assert.equal(auditValues[4], target.id);
+  assert.equal(auditValues[7], 'бессрочно');
+});
