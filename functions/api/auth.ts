@@ -285,7 +285,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
     const isOwner = actor.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase();
     const actorRole = roleRu(actor.role);
-    const permissionIds = ['manage_users','manage_roles','manage_permissions','delete_users','manage_premium','reset_sessions','view_audit','manage_content','publish_content','manage_announcements'];
+    const permissionIds = ['manage_users','manage_roles','manage_permissions','delete_users','manage_premium','reset_sessions','view_audit','manage_content','publish_content','manage_announcements','manage_storage'];
     const roleDefaults: Record<string, string[]> = {
       'ученик': [],
       'редактор': ['manage_content','publish_content'],
