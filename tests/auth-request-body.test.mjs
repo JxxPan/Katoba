@@ -143,6 +143,31 @@ test('admin actions require a valid authenticated session', async () => {
   assert.match(body.error, /Сессия истекла/i);
 });
 
+test('owner can read a detailed user card without exposing password hashes', async () => {
+  const owner = makeUser('owner', 'owner@katoba.test');
+  owner.password_hash = 'pbkdf2$secret-hash-must-never-leak';
+  owner.google_sub = 'google-sub-123';
+  owner.profile_json = JSON.stringify({ level: 'N4', days: ['2026-12-01'], done: ['lesson-1'], review: [{id:'r1'}], mistakes: [], attempts: [{id:'a1',level:'N4',mode:'quick',score:8,total:10,at:'2026-12-01T10:00:00Z'}], phone: '+33123456789', country: 'France' });
+  const { response, body } = await adminInvoke(owner, 'admin-user-details', { body: { userId: owner.id } });
+  assert.equal(response.status, 200);
+  assert.equal(body.user.id, owner.id);
+  assert.equal(body.user.hasPassword, true);
+  assert.equal(body.user.googleLinked, true);
+  assert.equal(body.user.phone, '+33123456789');
+  assert.equal(body.user.country, 'France');
+  assert.equal(body.profile.level, 'N4');
+  assert.equal(body.profile.attempts[0].score, 8);
+  assert.equal(JSON.stringify(body).includes('secret-hash-must-never-leak'), false);
+  assert.equal(JSON.stringify(body).includes('password_hash'), false);
+});
+
+test('administrator cannot read owner-only detailed user cards', async () => {
+  const admin = makeUser('admin');
+  const { response, body } = await adminInvoke(admin, 'admin-user-details', { body: { userId: admin.id } });
+  assert.equal(response.status, 403);
+  assert.match(body.error, /только владельцу/i);
+});
+
 test('admin endpoints return 503 when ADMIN_EMAIL is not configured', async () => {
   const actor = makeUser('admin');
   const token = await bearerToken(actor);
