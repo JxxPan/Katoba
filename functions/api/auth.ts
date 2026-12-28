@@ -279,17 +279,39 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!user) return fail('Не удалось войти через Google.',500);
     return json({ ...(await issue(user, env)), created });
   }
-  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset') {
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
     const isOwner = actor.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase();
     const actorRole = roleRu(actor.role);
-    const isAdministrator = isOwner || actorRole === 'администратор';
-    const isEditor = isAdministrator || actorRole === 'редактор';
-    if ((action === 'admin-users-list' || action === 'admin-audit-list' || action === 'admin-user-role' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset') && !isAdministrator) return fail('Для этого действия нужна роль администратора.', 403);
-    if ((action === 'admin-content-load' || action === 'admin-content-publish') && !isEditor) return fail('Для публикации материалов нужна роль редактора или администратора.', 403);
-    if (action === 'admin-user-role' && !isOwner) return fail('Назначать роли может только владелец Katoba.', 403);
+    const permissionIds = ['manage_users','manage_roles','manage_permissions','delete_users','manage_premium','reset_sessions','view_audit','manage_content','publish_content','manage_announcements','manage_storage'];
+    const roleDefaults: Record<string, string[]> = {
+      'ученик': [],
+      'редактор': ['manage_content','publish_content'],
+      'администратор': permissionIds.filter(id => !['manage_roles','manage_permissions','delete_users'].includes(id)),
+    };
+    const permissionForAction: Record<string, string> = {
+      'admin-users-list':'manage_users','admin-user-role':'manage_roles','admin-audit-list':'view_audit',
+      'admin-content-load':'manage_content','admin-content-publish':'publish_content',
+      'admin-announcement-get':'manage_announcements','admin-announcement-save':'manage_announcements','admin-announcement-clear':'manage_announcements',
+      'admin-premium-set':'manage_premium','admin-user-sessions-reset':'reset_sessions',
+      'admin-user-permissions-get':'manage_permissions','admin-user-permissions-set':'manage_permissions','admin-user-delete':'delete_users',
+    };
+    const effectivePermission = async (user: UserRow, permissionId: string): Promise<boolean> => {
+      if (env.ADMIN_EMAIL && user.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return true;
+      if (!permissionIds.includes(permissionId)) return false;
+      const defaults = roleDefaults[roleRu(user.role)] ?? [];
+      const overrideRaw = env.ADMIN_KV ? await env.ADMIN_KV.get('katoba:user-permissions:' + user.id) : null;
+      let override: { allow?: string[]; deny?: string[] } = {};
+      try { override = overrideRaw ? JSON.parse(overrideRaw) : {}; } catch { return false; }
+      if (Array.isArray(override.deny) && override.deny.includes(permissionId)) return false;
+      if (Array.isArray(override.allow) && override.allow.includes(permissionId)) return true;
+      return defaults.includes(permissionId);
+    };
+    const requiredPermission = permissionForAction[action];
+    if (requiredPermission && !await effectivePermission(actor, requiredPermission)) return fail('Недостаточно прав для этого действия.', 403);
+    if (['admin-user-role','admin-user-permissions-set','admin-user-delete'].includes(action) && !isOwner) return fail('Это действие доступно только владельцу Katoba.', 403);
     if (action === 'admin-content-load') {
       if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
       const stored = await env.ADMIN_KV.get('katoba:published-content');
@@ -334,6 +356,40 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at,premium_until,premium_lifetime FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
       const users = (rows.results ?? []).map((user: any) => ({ ...user, role: env.ADMIN_EMAIL && String(user.email ?? '').toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'администратор' : roleRu(String(user.role ?? 'ученик')), premium: Number(user.premium_lifetime ?? 0) === 1 || Number(user.premium_until ?? 0) > Math.floor(Date.now() / 1000) }));
       return json({ users, total: users.length });
+    }
+    if (action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set') {
+      const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
+      if (!userId) return fail('Укажите пользователя.');
+      const target = await env.USERS_DB.prepare('SELECT id,email,role FROM users WHERE id = ?').bind(userId).first<{id:string;email:string;role:string}>();
+      if (!target) return fail('Пользователь не найден.',404);
+      if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return fail('Права владельца нельзя изменять.',403);
+      if (action === 'admin-user-permissions-get') {
+        const raw = env.ADMIN_KV ? await env.ADMIN_KV.get('katoba:user-permissions:' + userId) : null;
+        let permissions: {allow:string[];deny:string[]} = {allow:[],deny:[]};
+        try { const parsed = raw ? JSON.parse(raw) : {}; permissions = {allow:Array.isArray(parsed.allow) ? parsed.allow.filter((x:string)=>permissionIds.includes(x)) : [],deny:Array.isArray(parsed.deny) ? parsed.deny.filter((x:string)=>permissionIds.includes(x)) : []}; }
+        catch { return fail('Индивидуальные права повреждены.',500); }
+        return json({userId,role:roleRu(target.role),permissions,rolePermissions:roleDefaults[roleRu(target.role)] ?? []});
+      }
+      if (!env.ADMIN_KV) return fail('Для индивидуальных прав необходимо подключить ADMIN_KV.',503);
+      const allow = Array.isArray(body.allow) ? [...new Set(body.allow.filter((x:unknown):x is string=>typeof x==='string' && permissionIds.includes(x)))] : [];
+      const deny = Array.isArray(body.deny) ? [...new Set(body.deny.filter((x:unknown):x is string=>typeof x==='string' && permissionIds.includes(x)))].filter((x:string)=>!allow.includes(x)) : [];
+      if (allow.length + deny.length > permissionIds.length) return fail('Список разрешений некорректен.');
+      const payload = {allow,deny,updatedAt:new Date().toISOString(),updatedBy:actor.email};
+      await env.ADMIN_KV.put('katoba:user-permissions:' + userId,JSON.stringify(payload));
+      await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'user_permissions_changed',target.id,target.email,null,JSON.stringify({allow,deny})).run();
+      return json({saved:true,userId,permissions:{allow,deny}});
+    }
+    if (action === 'admin-user-delete') {
+      const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
+      if (!userId || body.confirm !== true) return fail('Подтвердите удаление аккаунта.');
+      const target = await env.USERS_DB.prepare('SELECT id,email,role FROM users WHERE id = ?').bind(userId).first<{id:string;email:string;role:string}>();
+      if (!target) return fail('Пользователь не найден.',404);
+      if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return fail('Удаление аккаунта владельца запрещено.',403);
+      await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'user_deleted',target.id,target.email,roleRu(target.role),'deleted').run();
+      try { await env.USERS_DB.prepare('DELETE FROM users WHERE id = ?').bind(userId).run(); }
+      catch { return fail('Не удалось удалить пользователя: у аккаунта есть связанные данные. Требуется безопасное удаление связанных записей.',409); }
+      if (env.ADMIN_KV) await env.ADMIN_KV.delete('katoba:user-permissions:' + userId);
+      return json({saved:true,userId,deleted:true});
     }
     if (action === 'admin-user-sessions-reset') {
       const userId = typeof body.userId === 'string' ? body.userId.trim() : '';

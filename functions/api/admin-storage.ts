@@ -34,7 +34,17 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
   const actor = await env.USERS_DB.prepare('SELECT id,email,role,auth_version FROM users WHERE id = ?').bind(claims.sub).first<UserRow>();
   if (!actor || Number(actor.auth_version) !== claims.ver) return fail('Сессия истекла. Войдите снова.', 401);
   const isOwner = Boolean(env.ADMIN_EMAIL && actor.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase());
-  if (!isOwner && !['admin', 'администратор'].includes(actor.role)) return fail('Для работы с административным хранилищем нужна роль администратора.', 403);
+  if (!isOwner) {
+    const role = ({student:'ученик',editor:'редактор',admin:'администратор'} as Record<string,string>)[actor.role] ?? actor.role;
+    const defaults = role === 'администратор' ? ['manage_storage'] : [];
+    const raw = await env.ADMIN_KV.get('katoba:user-permissions:' + actor.id);
+    let overrides: {allow?:string[];deny?:string[]} = {};
+    try { overrides = raw ? JSON.parse(raw) : {}; } catch { return fail('Индивидуальные права повреждены.',500); }
+    const allowed = Array.isArray(overrides.deny) && overrides.deny.includes('manage_storage') ? false
+      : Array.isArray(overrides.allow) && overrides.allow.includes('manage_storage') ? true
+      : defaults.includes('manage_storage');
+    if (!allowed) return fail('Для работы с административным хранилищем недостаточно прав.',403);
+  }
   const declaredLength = Number(request.headers.get('Content-Length') || 0);
   if (declaredLength > 1_100_000) return fail('Размер запроса превышает лимит.', 413);
   let body: { action?: string; key?: string; value?: unknown };
