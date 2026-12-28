@@ -86,7 +86,16 @@ export default function Auth() {
     return () => { alive = false; googleButtonRef.current?.replaceChildren(); };
   }, [checking, mode, s.account, patch, go]);
   const switchMode = (m: 'in' | 'up') => { setMode(m); setErr(''); };
-  function logout() { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignored */ } patch({ account: null }); setErr(''); }
+  async function logout() {
+    let token = '';
+    try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch { /* storage disabled */ }
+    try { if (token) await api('logout', {}, token); }
+    catch { /* Always clear the local session even if the network is unavailable. */ }
+    finally {
+      try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignored */ }
+      patch({ account: null }); setErr('');
+    }
+  }
   if (checking) return <Card className="mx-auto max-w-md"><p className="text-sm text-slate-500">Проверяем сессию…</p></Card>;
   if (mode === 'reset-request') return <div className="mx-auto max-w-md"><Card><h1 className="text-2xl font-bold">Восстановление пароля</h1><p className="mt-2 text-sm text-slate-500">Укажите email, связанный с аккаунтом. Мы отправим ссылку для создания нового пароля.</p><label className="mt-4 block text-sm">Адрес почты<input autoComplete="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className={field} /></label>{err && <p role="alert" className="mt-3 text-sm text-rose-600">{err}</p>}{notice && <p role="status" className="mt-3 text-sm text-emerald-700">{notice}</p>}<Btn className="mt-4 w-full" onClick={requestReset} disabled={busy}>{busy ? 'Отправляем…' : 'Отправить ссылку'}</Btn><Btn kind="ghost" className="mt-2 w-full" onClick={() => { setMode('in'); setErr(''); setNotice(''); }}>Вернуться ко входу</Btn></Card></div>;
   if (mode === 'reset-confirm') return <div className="mx-auto max-w-md"><Card><h1 className="text-2xl font-bold">Новый пароль</h1><p className="mt-2 text-sm text-slate-500">Ссылка действительна 30 минут. Создайте новый пароль.</p><label className="mt-4 block text-sm">Новый пароль<input autoComplete="new-password" type="password" value={resetPassword} onChange={e => setResetPassword(e.target.value)} placeholder="не менее 8 символов" className={field} /></label>{err && <p role="alert" className="mt-3 text-sm text-rose-600">{err}</p>}{notice && <p role="status" className="mt-3 text-sm text-emerald-700">{notice}</p>}<Btn className="mt-4 w-full" onClick={confirmReset} disabled={busy}>{busy ? 'Сохраняем…' : 'Изменить пароль'}</Btn></Card></div>;
