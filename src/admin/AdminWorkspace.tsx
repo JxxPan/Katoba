@@ -112,6 +112,9 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
     };
     try {
       localStorage.setItem(TEST_BOT_PROFILE_PREFIX + bot.id, JSON.stringify(profile));
+      const realToken = localStorage.getItem('katoba:auth:token');
+      if (realToken) sessionStorage.setItem('katoba:test-bot:paused-auth-token', realToken);
+      localStorage.removeItem('katoba:auth:token');
       sessionStorage.setItem(TEST_BOT_ACTIVE_KEY, bot.id);
       sessionStorage.setItem('katoba:route:last', 'home');
       window.location.hash = '#view=home';
