@@ -166,6 +166,17 @@ test('owner can read another user detailed card without exposing password hashes
   assert.equal(JSON.stringify(body).includes('password_hash'), false);
 });
 
+test('heartbeat duration is calculated from server timestamps, not client input', async () => {
+  const actor = makeUser('student');
+  let inserted = null;
+  const db = { prepare(sql) { let bound=[]; const stmt={bind(...values){bound=values;return stmt;},async first(){if(sql.includes('FROM users WHERE id = ?')) return actor; if(sql.includes('julianday')) return {gap_seconds:60}; return null;},async run(){if(sql.includes('INSERT INTO user_activity')) inserted=bound;return {success:true,results:[]};}};return stmt;} };
+  const { response, body } = await adminInvoke(actor, 'activity-track', { body: { eventType: 'heartbeat', durationSeconds: 120 }, db });
+  assert.equal(response.status, 200);
+  assert.equal(body.saved, true);
+  assert.equal(inserted[2], 'heartbeat');
+  assert.equal(inserted[4], 60);
+});
+
 test('administrator cannot read owner-only detailed user cards', async () => {
   const admin = makeUser('admin');
   const { response, body } = await adminInvoke(admin, 'admin-user-details', { body: { userId: admin.id } });
