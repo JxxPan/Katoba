@@ -287,6 +287,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       }
     }
     if (!user) return fail('Не удалось войти через Google.',500);
+    if (created) await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'account_created','Регистрация через Google',0).run();
+    await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'login','Google',0).run();
     return json({ ...(await issue(user, env)), created });
   }
   if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete' || action === 'admin-panel-access-check' || action === 'admin-user-create' || action === 'admin-user-details' || action === 'admin-pin-status' || action === 'admin-pin-verify' || action === 'admin-pin-set') {
