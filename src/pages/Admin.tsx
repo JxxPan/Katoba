@@ -310,7 +310,7 @@ function AdminCloudContent() {
 const A_TABS: [string, string][] = [['home', 'Главная'], ['workspace', 'Управление сайтом'], ['courses', 'Курсы'], ['lessons', 'Уроки'], ['questions', 'Вопросы'], ['prep', 'Подготовка к JLPT'], ['levels', 'Уровни JLPT'], ['exam', 'Экзамен'], ['audit', 'Проверка контента'], ['analytics', 'Аналитика'], ['diagnostics', 'Диагностика'], ['data', 'Резервные копии и защита']];
 export default function Admin() {
   const { go } = useApp(); const { c } = useContentApi(); const [ok, setOk] = useState(isOpen); const [tab, setTab] = useState('home'); const [workspaceTab, setWorkspaceTab] = useState<'files'|'users'|'changes'|'notes'|'audit'|'notifications'>('files');
-  const [serverRole, setServerRole] = useState<'loading'|'admin'|'denied'>('loading');
+  const [serverRole, setServerRole] = useState<'loading'|'admin'|'editor'|'denied'>('loading');
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
   const toggleTheme = () => { const next = !dark; setDark(next); document.documentElement.dataset.theme = next ? 'dark' : 'light'; };
   useEffect(() => {
@@ -318,7 +318,7 @@ export default function Admin() {
     try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
     if (!token) { setServerRole('denied'); return () => { alive = false; }; }
     fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'session' }) })
-      .then(async response => { const data = await response.json().catch(() => ({})); if (!response.ok || data?.user?.role !== 'администратор') throw new Error('admin'); if (alive) setServerRole('admin'); })
+      .then(async response => { const data = await response.json().catch(() => ({})); if (!response.ok || !['администратор', 'редактор'].includes(data?.user?.role)) throw new Error('admin'); if (alive) setServerRole(data.user.role === 'редактор' ? 'editor' : 'admin'); })
       .catch(() => { if (alive) setServerRole('denied'); });
     return () => { alive = false; };
   }, []);
