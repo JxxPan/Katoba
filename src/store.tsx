@@ -49,6 +49,7 @@ export function Provider({ children }: { children: ReactNode }) {
       const activeId = sessionStorage.getItem('katoba:test-bot:active');
       const rawBotProfile = activeId ? localStorage.getItem('katoba:test-bot:profile:' + activeId) : null;
       if (rawBotProfile) return migrateUser(JSON.parse(rawBotProfile));
+      if (activeId) return { ...INIT, updatedAt: nowIso(), account: { id: 'test-bot-' + activeId, name: 'Тестовый бот', email: activeId + '@test.katoba.local', role: 'ученик', premium: false } };
     } catch { /* повреждённый тестовый профиль не должен ломать запуск приложения */ }
     const saved = loadUser(); try { const hash = window.location.hash; const routeFromUrl = hash.startsWith('#view=') ? decodeURIComponent(hash.slice(6)) : ''; const route = routeFromUrl || sessionStorage.getItem('katoba:route:last'); return route ? { ...saved, view: route, tab: TABS.some(t => t.id === route.split('.')[0]) ? route.split('.')[0] : saved.tab } : saved; } catch { return saved; } });
   const remote = useMemo(() => (!testMode && REMOTE_URL ? httpRemote(REMOTE_URL, REMOTE_TOKEN) : null), [testMode]);
