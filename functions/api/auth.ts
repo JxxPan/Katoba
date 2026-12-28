@@ -297,7 +297,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'login','Google',0).run();
     return json({ ...(await issue(user, env)), created });
   }
-  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete' || action === 'admin-panel-access-check' || action === 'admin-user-create' || action === 'admin-user-details' || action === 'admin-pin-status' || action === 'admin-pin-verify' || action === 'admin-pin-set') {
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete' || action === 'admin-panel-access-check' || action === 'admin-user-create' || action === 'admin-user-details' || action === 'admin-password-reset-request' || action === 'admin-pin-status' || action === 'admin-pin-verify' || action === 'admin-pin-set') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
@@ -314,7 +314,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       'admin-content-load':'manage_content','admin-content-publish':'publish_content',
       'admin-announcement-get':'manage_announcements','admin-announcement-save':'manage_announcements','admin-announcement-clear':'manage_announcements',
       'admin-premium-set':'manage_premium','admin-user-sessions-reset':'reset_sessions',
-      'admin-user-permissions-get':'manage_permissions','admin-user-permissions-set':'manage_permissions','admin-user-delete':'delete_users','admin-panel-access-check':'admin_panel_access','admin-pin-status':'admin_panel_access','admin-pin-verify':'admin_panel_access','admin-pin-set':'admin_panel_access','admin-user-create':'manage_users','admin-user-details':'manage_users',
+      'admin-user-permissions-get':'manage_permissions','admin-user-permissions-set':'manage_permissions','admin-user-delete':'delete_users','admin-panel-access-check':'admin_panel_access','admin-pin-status':'admin_panel_access','admin-pin-verify':'admin_panel_access','admin-pin-set':'admin_panel_access','admin-user-create':'manage_users','admin-user-details':'manage_users','admin-password-reset-request':'manage_users',
     };
     const effectivePermission = async (user: UserRow, permissionId: string): Promise<boolean> => {
       if (env.ADMIN_EMAIL && user.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return true;
@@ -329,7 +329,36 @@ async function handle(request: Request, env: Env): Promise<Response> {
     };
     const requiredPermission = permissionForAction[action];
     if (requiredPermission && !await effectivePermission(actor, requiredPermission)) return fail('Недостаточно прав для этого действия.', 403);
-    if (['admin-user-role','admin-user-permissions-set','admin-user-delete','admin-user-details'].includes(action) && !isOwner) return fail('Это действие доступно только владельцу Katoba.', 403);
+    if (['admin-user-role','admin-user-permissions-set','admin-user-delete','admin-user-details','admin-password-reset-request'].includes(action) && !isOwner) return fail('Это действие доступно только владельцу Katoba.', 403);
+    if (action === 'admin-password-reset-request') {
+      const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
+      if (!userId) return fail('Не указан аккаунт для сброса пароля.');
+      if (!env.RESEND_API_KEY || !env.RESEND_FROM) return fail('Восстановление по email не настроено: проверьте RESEND_API_KEY и RESEND_FROM.',503);
+      const target = await env.USERS_DB.prepare('SELECT id,email,name,password_hash FROM users WHERE id = ?').bind(userId).first<{id:string;email:string;name:string;password_hash:string|null}>();
+      if (!target) return fail('Пользователь не найден.',404);
+      if (!target.password_hash) return fail('У этого аккаунта нет пароля для сброса. Он использует вход через Google.',409);
+      const token = b64u(crypto.getRandomValues(new Uint8Array(32)));
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token)));
+      const tokenHash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+      const expires = Math.floor(Date.now() / 1000) + 1800;
+      await env.USERS_DB.prepare('UPDATE users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?').bind(tokenHash, expires, target.id).run();
+      const origin = (env.APP_URL || new URL(request.url).origin).replace(/\\/$/, '');
+      const resetUrl = origin + '/#auth-reset=' + encodeURIComponent(token);
+      const safeName = target.name.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] || ch));
+      let sent: Response;
+      try {
+        sent = await fetch('https://api.resend.com/emails', { method:'POST', headers:{ Authorization:'Bearer '+env.RESEND_API_KEY, 'Content-Type':'application/json' }, body:JSON.stringify({ from:env.RESEND_FROM, to:[target.email], subject:'Восстановление пароля Katoba', text:'Здравствуйте, '+target.name+'! Ссылка действует 30 минут: '+resetUrl+'\\nЕсли вы не запрашивали восстановление, проигнорируйте письмо.', html:'<p>Здравствуйте, '+safeName+'!</p><p>Ссылка для смены пароля действует 30 минут:</p><p><a href="'+resetUrl+'">Восстановить пароль Katoba</a></p><p>Если вы не запрашивали восстановление, проигнорируйте письмо.</p>' }) });
+      } catch {
+        await env.USERS_DB.prepare('UPDATE users SET reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?').bind(target.id).run();
+        return fail('Почтовый сервис недоступен. Повторите попытку позже.',502);
+      }
+      if (!sent.ok) {
+        await env.USERS_DB.prepare('UPDATE users SET reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?').bind(target.id).run();
+        return fail('Почтовый сервис отклонил отправку. Проверьте настройки Resend.',502);
+      }
+      await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'password_reset_requested',target.id,target.email,null,'email_sent').run();
+      return json({sent:true,message:'Письмо со ссылкой для сброса пароля отправлено на '+target.email+'. Ссылка действует 30 минут.'});
+    }
     if (action === 'admin-panel-access-check') return json({ allowed: true });
     if (action === 'admin-pin-status') {
       if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
