@@ -287,7 +287,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const permissionIds = ['admin_panel_access','manage_users','manage_roles','manage_permissions','delete_users','manage_premium','reset_sessions','view_audit','manage_content','publish_content','manage_announcements','manage_storage'];
     const roleDefaults: Record<string, string[]> = {
       'ученик': [],
-      'редактор': ['manage_content','publish_content'],
+      'редактор': ['admin_panel_access','manage_content','publish_content'],
       'администратор': permissionIds.filter(id => !['manage_roles','manage_permissions','delete_users'].includes(id)),
       'владелец': permissionIds,
     };
