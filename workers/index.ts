@@ -32,15 +32,15 @@ export default {
     }
     if (path === '/api/billing/checkout') {
       if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'Метод не поддерживается.' }), { status: 405, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
-      return checkoutPost({ request, env });
+      return checkoutPost({ request, env: env as Parameters<typeof checkoutPost>[0]['env'] });
     }
     if (path === '/api/billing/webhook') {
       if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'Метод не поддерживается.' }), { status: 405, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
-      return webhookPost({ request, env });
+      return webhookPost({ request, env: env as Parameters<typeof webhookPost>[0]['env'] });
     }
     if (path === '/api/auth') {
       if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'Метод не поддерживается.' }), { status: 405, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
-      return authPost({ request, env });
+      return authPost({ request, env: env as Parameters<typeof authPost>[0]['env'] });
     }
     if (path === '/api/admin-storage') {
       if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'Метод не поддерживается.' }), { status: 405, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
