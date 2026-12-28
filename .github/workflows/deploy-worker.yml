@@ -41,6 +41,9 @@ jobs:
       - name: TypeScript validation
         run: npm run typecheck
       - name: Build site assets
+        env:
+          # Google OAuth Web Client ID is public and must match wrangler.jsonc.
+          VITE_GOOGLE_CLIENT_ID: 369997755783-g8rr66fab07ac0e58t8tn9safpv9ca1g.apps.googleusercontent.com
         run: npm run build
       - name: Validate Cloudflare credentials are configured
         env:
