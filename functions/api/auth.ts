@@ -342,12 +342,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
       const tokenHash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
       const expires = Math.floor(Date.now() / 1000) + 1800;
       await env.USERS_DB.prepare('UPDATE users SET reset_token_hash = ?, reset_expires_at = ? WHERE id = ?').bind(tokenHash, expires, target.id).run();
-      const origin = (env.APP_URL || new URL(request.url).origin).replace(/\\/$/, '');
+      const origin = (env.APP_URL || new URL(request.url).origin).replace(/\/$/, '');
       const resetUrl = origin + '/#auth-reset=' + encodeURIComponent(token);
       const safeName = target.name.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] || ch));
       let sent: Response;
       try {
-        sent = await fetch('https://api.resend.com/emails', { method:'POST', headers:{ Authorization:'Bearer '+env.RESEND_API_KEY, 'Content-Type':'application/json' }, body:JSON.stringify({ from:env.RESEND_FROM, to:[target.email], subject:'Восстановление пароля Katoba', text:'Здравствуйте, '+target.name+'! Ссылка действует 30 минут: '+resetUrl+'\\nЕсли вы не запрашивали восстановление, проигнорируйте письмо.', html:'<p>Здравствуйте, '+safeName+'!</p><p>Ссылка для смены пароля действует 30 минут:</p><p><a href="'+resetUrl+'">Восстановить пароль Katoba</a></p><p>Если вы не запрашивали восстановление, проигнорируйте письмо.</p>' }) });
+        sent = await fetch('https://api.resend.com/emails', { method:'POST', headers:{ Authorization:'Bearer '+env.RESEND_API_KEY, 'Content-Type':'application/json' }, body:JSON.stringify({ from:env.RESEND_FROM, to:[target.email], subject:'Восстановление пароля Katoba', text:'Здравствуйте, '+target.name+'! Ссылка действует 30 минут: '+resetUrl+'\nЕсли вы не запрашивали восстановление, проигнорируйте письмо.', html:'<p>Здравствуйте, '+safeName+'!</p><p>Ссылка для смены пароля действует 30 минут:</p><p><a href="'+resetUrl+'">Восстановить пароль Katoba</a></p><p>Если вы не запрашивали восстановление, проигнорируйте письмо.</p>' }) });
       } catch {
         await env.USERS_DB.prepare('UPDATE users SET reset_token_hash = NULL, reset_expires_at = NULL WHERE id = ?').bind(target.id).run();
         return fail('Почтовый сервис недоступен. Повторите попытку позже.',502);
