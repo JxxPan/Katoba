@@ -22,7 +22,7 @@ function loadGoogle(): Promise<any> {
 function applyAuth(result: AuthResult, patch: (p: any) => void, localProfile: any) {
   try { localStorage.setItem(TOKEN_KEY, result.token); } catch { /* browser storage may be disabled */ }
   const profile = result.profile && typeof result.profile === 'object' ? result.profile : result.created ? localProfile : { ...INIT, view: localProfile.view, tab: localProfile.tab };
-  patch({ ...profile, account: { name: result.user.name, email: result.user.email, role: result.user.role, premium: result.user.premium, premiumUntil: result.user.premiumUntil, premiumLifetime: result.user.premiumLifetime, googleLinked: result.user.googleLinked, hasPassword: result.user.hasPassword } });
+  patch({ ...profile, account: { id: result.user.id, name: result.user.name, email: result.user.email, role: result.user.role, premium: result.user.premium, premiumUntil: result.user.premiumUntil, premiumLifetime: result.user.premiumLifetime, googleLinked: result.user.googleLinked, hasPassword: result.user.hasPassword } });
 }
 export default function Auth() {
   const { s, patch, go } = useApp(); const [mode, setMode] = useState<'in' | 'up' | 'reset-request' | 'reset-confirm'>('in'); const [resetToken, setResetToken] = useState(''); const [resetPassword, setResetPassword] = useState(''); const [notice, setNotice] = useState('');
