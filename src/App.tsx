@@ -26,6 +26,7 @@ import WordGames from './pages/WordGames';
 import ProjectPages from './pages/ProjectPages';
 
 function AdminAccess() {
+  const { go } = useApp();
   const [status, setStatus] = useState<'checking' | 'allowed' | 'denied'>('checking');
   useEffect(() => {
     let alive = true;
@@ -40,8 +41,8 @@ function AdminAccess() {
     })();
     return () => { alive = false; };
   }, []);
-  if (status === 'checking') return <StubScreen k="admin-access-checking" />;
-  if (status === 'denied') return <StubScreen k="admin-access-denied" />;
+  if (status === 'checking') return <section className="mx-auto max-w-xl rounded-2xl border bg-white p-6 text-center"><p className="text-sm text-slate-600">Проверяем разрешение на вход в админ-панель…</p></section>;
+  if (status === 'denied') return <section className="mx-auto max-w-xl rounded-2xl border bg-white p-6 text-center"><h1 className="text-xl font-bold">Доступ запрещён</h1><p className="mt-2 text-sm text-slate-600">Для входа в административную панель вашему аккаунту необходимо разрешение «Доступ в админ-панель».</p><button type="button" className="katoba-btn-primary mt-4 rounded-xl px-4 py-2 text-sm font-semibold" onClick={() => go('home')}>Вернуться на главную</button></section>;
   return <Admin />;
 }
 
