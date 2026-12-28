@@ -25,6 +25,26 @@ import Premium from './pages/Premium';
 import WordGames from './pages/WordGames';
 import ProjectPages from './pages/ProjectPages';
 
+function AdminAccess() {
+  const [status, setStatus] = useState<'checking' | 'allowed' | 'denied'>('checking');
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      let token = '';
+      try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* storage unavailable */ }
+      if (!token) { if (alive) setStatus('denied'); return; }
+      try {
+        const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'admin-panel-access-check' }) });
+        if (alive) setStatus(response.ok ? 'allowed' : 'denied');
+      } catch { if (alive) setStatus('denied'); }
+    })();
+    return () => { alive = false; };
+  }, []);
+  if (status === 'checking') return <StubScreen k="admin-access-checking" />;
+  if (status === 'denied') return <StubScreen k="admin-access-denied" />;
+  return <Admin />;
+}
+
 function Router() {
   const { s } = useApp(); const [a, b, c, d, e] = s.view.split('.');
   if (a === 'learn') return b === 'course' ? <Course id={c} /> : b === 'lesson' ? <LessonView course={c} level={d} n={Number(e)} /> : <Learn />;
@@ -44,7 +64,7 @@ function Router() {
   if (a === 'prep' && b === 'vocabgames') return <WordGames />;
   if (a === 'prep') return <Prep skill={b} />;
   if (a === 'auth') return <Auth />;
-  if (a === 'admin') return <Admin />;
+  if (a === 'admin') return <AdminAccess />;
   if (a === 'stub') return <StubScreen k={b} />;
   return <Home />;
 }
