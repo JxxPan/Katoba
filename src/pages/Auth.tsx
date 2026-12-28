@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GOOGLE_CLIENT_ID } from '../config';
 import { useApp } from '../store';
 import { INIT } from '../storage';
@@ -27,7 +27,7 @@ function applyAuth(result: AuthResult, patch: (p: any) => void, localProfile: an
 export default function Auth() {
   const { s, patch, go } = useApp(); const [mode, setMode] = useState<'in' | 'up' | 'reset-request' | 'reset-confirm'>('in'); const [resetToken, setResetToken] = useState(''); const [resetPassword, setResetPassword] = useState(''); const [notice, setNotice] = useState('');
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [checking, setChecking] = useState(true);
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [checking, setChecking] = useState(true); const googleButtonRef = useRef<HTMLDivElement>(null);
   async function requestReset() {
     setBusy(true); setErr(''); setNotice('');
     try { const result = await api('password-reset-request', { email: email.trim() }); setNotice(result.message || 'Проверьте почту: если аккаунт найден, письмо отправлено.'); }
@@ -64,19 +64,27 @@ export default function Auth() {
     catch (e: any) { setErr(e?.message || 'Не удалось выполнить вход.'); }
     finally { setBusy(false); }
   }
-  async function google() {
-    if (!GOOGLE_CLIENT_ID) return setErr('Google OAuth ещё не настроен. После настройки Client ID кнопка заработает.');
-    setBusy(true); setErr('');
-    try {
-      const g = await loadGoogle();
+  useEffect(() => {
+    if (checking || s.account || (mode !== 'in' && mode !== 'up') || !googleButtonRef.current) return;
+    if (!GOOGLE_CLIENT_ID) { setErr('Google OAuth не настроен: отсутствует Client ID.'); return; }
+    let alive = true;
+    googleButtonRef.current.replaceChildren();
+    loadGoogle().then(g => {
+      if (!alive || !googleButtonRef.current) return;
       g.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: async (credentialResponse: any) => {
-        try { const { account: _account, ...localProfile } = s; const result = await api('google', { credential: credentialResponse.credential, profile: localProfile }); applyAuth(result, patch, localProfile); go('profile'); }
-        catch (e: any) { setErr(e?.message || 'Не удалось войти через Google.'); }
+        if (!credentialResponse?.credential) { setErr('Google не вернул токен авторизации.'); return; }
+        setBusy(true); setErr('');
+        try {
+          const { account: _account, ...localProfile } = s;
+          const result = await api('google', { credential: credentialResponse.credential, profile: localProfile });
+          applyAuth(result, patch, localProfile); go('profile');
+        } catch (e: any) { setErr(e?.message || 'Не удалось войти через Google.'); }
         finally { setBusy(false); }
       } });
-      g.accounts.id.prompt((notification: any) => { if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) { setErr('Google не показал окно входа. Попробуйте ещё раз.'); setBusy(false); } });
-    } catch { setErr('Не удалось подключить Google. Попробуйте позже.'); setBusy(false); }
-  }
+      g.accounts.id.renderButton(googleButtonRef.current, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', logo_alignment: 'left', width: Math.min(360, googleButtonRef.current.clientWidth || 360) });
+    }).catch(() => { if (alive) setErr('Не удалось загрузить Google Sign-In. Проверьте подключение и блокировку сторонних скриптов.'); });
+    return () => { alive = false; googleButtonRef.current?.replaceChildren(); };
+  }, [checking, mode, s.account, s, patch, go]);
   const switchMode = (m: 'in' | 'up') => { setMode(m); setErr(''); };
   function logout() { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignored */ } patch({ account: null }); setErr(''); }
   if (checking) return <Card className="mx-auto max-w-md"><p className="text-sm text-slate-500">Проверяем сессию…</p></Card>;
@@ -94,7 +102,7 @@ export default function Auth() {
       <Btn className="w-full" onClick={submit} disabled={busy}>{busy ? 'Подождите…' : up ? 'Создать аккаунт' : 'Войти'}</Btn>
       {!up && <button type="button" className="w-full text-center text-sm text-slate-500 underline" onClick={() => { setMode('reset-request'); setErr(''); setNotice(''); }}>Забыли пароль?</button>}
       <div className="flex items-center gap-3 text-xs text-slate-400"><span className="h-px flex-1 bg-slate-200" />или<span className="h-px flex-1 bg-slate-200" /></div>
-      <Btn kind="ghost" className="w-full" onClick={google} disabled={busy}><span className="mr-2 font-bold text-rose-600">G</span>Войти через Google</Btn></div>
+      <div className="flex w-full justify-center" aria-label="Вход через Google"><div ref={googleButtonRef} className="min-h-10 max-w-full" /></div></div>
     {up && <p className="mt-4 text-xs text-slate-500">Регистрируясь, вы соглашаетесь с <button className="underline" onClick={() => go('stub.terms')}>Условиями использования</button> и <button className="underline" onClick={() => go('stub.privacy')}>Политикой конфиденциальности</button>.</p>}
     <div className="mt-6 border-t pt-4 text-center text-sm">{up ? <><p className="mb-2 text-slate-500">Уже есть аккаунт?</p><Btn kind="ghost" className="w-full" onClick={() => switchMode('in')}>Войти</Btn></>
       : <><p className="mb-2 text-slate-500">Ещё нет аккаунта?</p><Btn kind="ghost" className="w-full" onClick={() => switchMode('up')}>Зарегистрироваться</Btn></>}</div></Card></div>;
