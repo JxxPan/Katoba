@@ -347,6 +347,17 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
     {tab === 'users' && <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2"><input className={fieldClass} placeholder="Поиск ID, имени или email" value={query} onChange={(e) => { setQuery(e.target.value); }}/><select className={fieldClass} value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value as UserRole | 'все'); }}><option value="все">Все роли</option><option value="ученик">Ученик</option><option value="редактор">Редактор</option><option value="администратор">Администратор</option><option value="владелец">Владелец</option></select><button className={buttonClass} onClick={() => void loadUsers()} disabled={usersLoading}>{usersLoading ? 'Загрузка…' : 'Обновить список'}</button></div>
       <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{usersStatus}</p>
+      <section className="space-y-3 rounded-xl border border-rose-200 bg-rose-50/50 p-4" aria-label="Создание пользовательского аккаунта">
+        <h3 className="font-semibold">Создать аккаунт пользователя</h3>
+        <p className="text-xs text-slate-600">{isOwner ? 'Владелец может создать ученика, редактора или администратора.' : 'Администратор может создавать аккаунты учеников. Назначение расширенных ролей доступно владельцу.'} Новый аккаунт будет записан в D1, пароль сохранится только в виде хеша.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">Имя<input className={fieldClass + ' mt-1'} autoComplete="name" value={newUserName} onChange={e => setNewUserName(e.target.value)} maxLength={80} placeholder="Имя пользователя"/></label>
+          <label className="block text-sm">Email<input className={fieldClass + ' mt-1'} type="email" autoComplete="email" value={newUserEmail} onChange={e => setNewUserEmail(e.target.value)} maxLength={254} placeholder="user@example.com"/></label>
+          <label className="block text-sm">Пароль (не менее 8 символов)<input className={fieldClass + ' mt-1'} type="password" autoComplete="new-password" value={newUserPassword} onChange={e => setNewUserPassword(e.target.value)} minLength={8} maxLength={128} placeholder="Первоначальный пароль"/></label>
+          {isOwner ? <label className="block text-sm">Роль<select className={fieldClass + ' mt-1'} value={newUserRole} onChange={e => setNewUserRole(e.target.value as UserRole)}><option value="ученик">Ученик</option><option value="редактор">Редактор</option><option value="администратор">Администратор</option></select></label> : <div className="flex items-center rounded-lg border bg-white px-3 py-2 text-sm">Роль нового аккаунта: <b className="ml-1">Ученик</b></div>}
+        </div>
+        <button className={buttonClass} disabled={createUserBusy || usersLoading} onClick={() => void createUser()}>{createUserBusy ? 'Создаём аккаунт…' : 'Создать аккаунт'}</button>
+      </section>
       <section className="grid gap-3 md:grid-cols-3" aria-label="Описание ролей Katoba">
         
         <article className="rounded-xl border bg-white p-3"><h3 className="font-semibold">Ученик</h3><p className="mt-1 text-xs text-slate-600">Учится на курсах, проходит уроки и практику, использует профиль и личный прогресс. По умолчанию не имеет административных разрешений.</p></article>
