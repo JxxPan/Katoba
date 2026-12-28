@@ -29,6 +29,7 @@ type UserDetails = {
   stats: { events: number; logins: number; duration_seconds: number; last_seen: string | null };
   activity: Array<{ event_type: string; details: string | null; duration_seconds: number; created_at: string }>;
   profile: { level?: string | null; daysCount: number; doneCount: number; reviewCount: number; mistakesCount: number; attempts: Array<{id?:string;mode?:string;level?:string;score?:number;total?:number;at?:string}> };
+  permissions: { allow: string[]; deny: string[]; rolePermissions: string[] };
 };
 type FileEntry = { path: string; content: string };
 const CHANGES_KEY = 'katoba:admin:changes';
@@ -445,6 +446,7 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
           {selectedUserDetails.user.phone && <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Телефон</p><p className="mt-1 text-sm font-semibold">{selectedUserDetails.user.phone}</p></div>}
           {selectedUserDetails.user.country && <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Страна</p><p className="mt-1 text-sm font-semibold">{selectedUserDetails.user.country}</p></div>}
         </div>
+        <div><h4 className="font-semibold">Роль и права</h4><p className="mt-1 text-sm">Роль: <b>{selectedUserDetails.user.role}</b></p><p className="mt-2 text-xs font-semibold text-slate-500">Эффективные разрешения</p><div className="mt-1 flex flex-wrap gap-1">{[...new Set([...selectedUserDetails.permissions.rolePermissions,...selectedUserDetails.permissions.allow])].filter(id=>!selectedUserDetails.permissions.deny.includes(id)).map(id=><span key={id} className="rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-800">{PERMISSIONS.find(p=>p.id===id)?.title || id}</span>)}</div>{selectedUserDetails.permissions.deny.length>0 && <><p className="mt-2 text-xs font-semibold text-slate-500">Индивидуальные запреты</p><div className="flex flex-wrap gap-1">{selectedUserDetails.permissions.deny.map(id=><span key={id} className="rounded-full bg-rose-50 px-2 py-1 text-xs text-rose-800">{PERMISSIONS.find(p=>p.id===id)?.title || id}</span>)}</div></>}</div>
         <div><h4 className="font-semibold">Учебный прогресс</h4><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
           <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Уровень</p><b>{selectedUserDetails.profile?.level || 'N5'}</b></div>
           <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Учебные дни</p><b>{selectedUserDetails.profile?.daysCount ?? 0}</b></div>
