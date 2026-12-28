@@ -7,9 +7,9 @@ type UserAccess = { id: string; name: string; email: string; role: UserRole; cre
 type PermissionOverride = { allow: string[]; deny: string[] };
 const PERMISSIONS = [
   { id: 'manage_users', title: 'Просмотр аккаунтов', description: 'Просматривать список пользователей и данные аккаунта в админ-разделе.' },
-  { id: 'manage_roles', title: 'Назначение ролей', description: 'Менять стандартную роль пользователя (ученик/редактор/администратор).' },
+  { id: 'manage_roles', title: 'Назначение ролей', description: 'Менять стандартную роль пользователя. Доступно только владельцу Katoba.', ownerOnly: true },
   { id: 'manage_permissions', title: 'Управление индивидуальными правами', description: 'Просматривать права пользователей. Изменение набора прав остается только у владельца.' },
-  { id: 'delete_users', title: 'Удаление аккаунтов', description: 'Удалять пользовательские аккаунты из D1.' },
+  { id: 'delete_users', title: 'Удаление аккаунтов', description: 'Удалять пользовательские аккаунты из D1. Доступно только владельцу Katoba.', ownerOnly: true },
   { id: 'manage_premium', title: 'Управление Premium', description: 'Выдавать, продлевать и отзывать Premium.' },
   { id: 'reset_sessions', title: 'Сброс сессий', description: 'Завершать активные сессии пользователей.' },
   { id: 'view_audit', title: 'Просмотр журнала действий', description: 'Читать журнал административных операций.' },
@@ -327,8 +327,8 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
         <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600" role="status">{permissionsStatus}</p>
         <div className="space-y-2">{PERMISSIONS.map(permission=><div key={permission.id} className="grid gap-2 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
           <div><p className="text-sm font-semibold">{permission.title}</p><p className="text-xs text-slate-500">{permission.description}</p></div>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={permissionDraft.allow.includes(permission.id)} disabled={permissionsLoading} onChange={e=>togglePermission(permission.id,'allow',e.target.checked)}/>Разрешить</label>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={permissionDraft.deny.includes(permission.id)} disabled={permissionsLoading} onChange={e=>togglePermission(permission.id,'deny',e.target.checked)}/>Запретить</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={permissionDraft.allow.includes(permission.id)} disabled={permissionsLoading || 'ownerOnly' in permission && permission.ownerOnly === true} onChange={e=>togglePermission(permission.id,'allow',e.target.checked)}/>Разрешить</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={permissionDraft.deny.includes(permission.id)} disabled={permissionsLoading || 'ownerOnly' in permission && permission.ownerOnly === true} onChange={e=>togglePermission(permission.id,'deny',e.target.checked)}/>Запретить</label>
         </div>)}</div>
         <div className="flex flex-wrap gap-2"><button className={buttonClass} onClick={()=>setPermissionDraft({allow:[],deny:[]})} disabled={permissionsLoading}>Сбросить индивидуальные права</button><button className={buttonClass+' border-rose-300 bg-rose-50 text-rose-800'} onClick={()=>void saveUserPermissions()} disabled={permissionsLoading}>{permissionsLoading?'Сохранение…':'Сохранить права пользователя'}</button></div>
         <p className="text-xs text-slate-500">Пустые списки означают: использовать только права роли. Изменять индивидуальные права может владелец Katoba.</p>
