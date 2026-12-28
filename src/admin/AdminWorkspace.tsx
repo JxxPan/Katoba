@@ -232,8 +232,8 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
     try {
       await permissionRequest('admin-user-permissions-set',{userId:editingPermissionsUserId,allow:permissionDraft.allow,deny:permissionDraft.deny});
       const saved = await permissionRequest('admin-user-permissions-get',{userId:editingPermissionsUserId});
-      const actualAllow = Array.isArray(saved.permissions?.allow) ? saved.permissions.allow : [];
-      const actualDeny = Array.isArray(saved.permissions?.deny) ? saved.permissions.deny : [];
+      const actualAllow: string[] = Array.isArray(saved.permissions?.allow) ? saved.permissions.allow as string[] : [];
+      const actualDeny: string[] = Array.isArray(saved.permissions?.deny) ? saved.permissions.deny as string[] : [];
       const matches = permissionDraft.allow.every(id=>actualAllow.includes(id)) && actualAllow.every(id=>permissionDraft.allow.includes(id)) && permissionDraft.deny.every(id=>actualDeny.includes(id)) && actualDeny.every(id=>permissionDraft.deny.includes(id));
       if (!matches) throw new Error('Сервер подтвердил сохранение, но повторное чтение прав не совпало. Повторите попытку.');
       setPermissionsStatus('Сохранено и проверено повторным чтением с сервера.');
