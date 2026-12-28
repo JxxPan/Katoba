@@ -1,8 +1,9 @@
 /**
  * Идентификатор OAuth-клиента Google (Google Cloud Console → APIs & Services → Credentials).
- * Значение задаётся переменной сборки VITE_GOOGLE_CLIENT_ID.
+ * Значение задаётся переменной сборки VITE_GOOGLE_CLIENT_ID; fallback нужен для окружений,
+ * в которых frontend собирается отдельно от GitHub Actions workflow.
  */
-export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
+export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '369997755783-g8rr66fab07ac0e58t8tn9safpv9ca1g.apps.googleusercontent.com';
 
 /**
  * Удалённое хранилище профиля (необязательно). Если указать адрес API, профиль будет синхронизироваться:
