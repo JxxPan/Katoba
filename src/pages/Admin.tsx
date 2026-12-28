@@ -3,7 +3,7 @@ import type { Course, Lesson, LevelId, Question } from '../data/catalog';
 import { SECTIONS } from '../data/catalog';
 import { useApp, nextExam } from '../store';
 import { useContentApi } from '../contentStore';
-import { KEYS, envelope, kv, migrateUser, parseEnvelope } from '../storage';
+import { envelope, migrateUser, parseEnvelope } from '../storage';
 
 import { Btn, Card, Chip, H } from '../components/ui';
 import { Confirm, Field, Fields, blank } from '../admin/Form';
@@ -47,21 +47,6 @@ const A_SKILLS: [string, string][] = [['grammar', 'Грамматика'], ['kan
 const OPEN_KEY = 'katoba:admin:open'; let openMem = false;
 const isOpen = () => { try { return sessionStorage.getItem(OPEN_KEY) === '1'; } catch { return openMem; } };
 const setOpen = (v: boolean) => { openMem = v; try { if (v) sessionStorage.setItem(OPEN_KEY, '1'); else sessionStorage.removeItem(OPEN_KEY); } catch { /* только память */ } };
-type Guard = { mode: 'pin'; hash: string } | { mode: 'local' } | null;
-const isDev = () => ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) || location.protocol === 'file:';
-/** PIN из настроек сайта главнее локального; режим без PIN доступен только при разработке (localhost или локальный файл). */
-const readGuard = (): Guard => {
-  if (ADMIN_PIN_HASH) return { mode: 'pin', hash: ADMIN_PIN_HASH };
-  try { const g = JSON.parse(kv.get(KEYS.admin) ?? 'null'); if (g?.mode === 'pin') return g; if (g?.mode === 'local' && isDev()) return g; return null; } catch { return null; }
-};
-const TRIES = 'katoba:v2:admin:tries';
-const lockLeft = (): number => { try { return Math.max(0, Math.ceil((JSON.parse(kv.get(TRIES) ?? '{}').until - Date.now()) / 1000) || 0); } catch { return 0; } };
-const noteFail = () => { let n = 0; try { n = JSON.parse(kv.get(TRIES) ?? '{}').n ?? 0; } catch { /* пусто */ } n += 1; kv.set(TRIES, JSON.stringify(n >= 5 ? { n: 0, until: Date.now() + 60000 } : { n, until: 0 })); };
-async function hashPin(pin: string): Promise<string> {
-  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`katoba:${pin}`)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
-  catch { if (ADMIN_PIN_HASH) throw new Error('Этот браузер не поддерживает проверку PIN-кода в небезопасном режиме. Откройте сайт по адресу https.'); let h = 5381; for (const ch of `katoba:${pin}`) h = ((h << 5) + h + ch.charCodeAt(0)) | 0; return `x${(h >>> 0).toString(16)}`; }
-}
-
 function AdminGate({ onOk }: { onOk: () => void }) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [isOwner, setIsOwner] = useState(false);
@@ -221,8 +206,7 @@ function AdminSharedPinSettings() {
 /* ---------- Данные и защита ---------- */
 function AdminData({ onLock }: { onLock: () => void }) {
   const { c, replace, reset } = useContentApi(); const { s, exportProfile, importProfile } = useApp();
-  const [msg, setMsg] = useState(''); const [pin, setPin] = useState(''); const [perr, setPerr] = useState(''); const [g, setG] = useState<Guard>(readGuard);
-  const savePin = async () => { if (pin.length < 4 || pin.length > 12) return setPerr('PIN-код должен содержать от 4 до 12 символов.'); const next: Guard = { mode: 'pin', hash: await hashPin(pin) }; kv.set(KEYS.admin, JSON.stringify(next)); setG(next); setPin(''); setPerr('Новый PIN-код сохранён.'); };
+  const [msg, setMsg] = useState('');
   return <div className="space-y-4"><H sub="Резервные копии и защита панели">Данные и защита</H>
     <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Правки хранятся только в этом браузере и видны только вам: у обычных пользователей сайт остаётся прежним. Чтобы изменения увидели все, выгрузите содержимое в JSON и добавьте его в исходные данные сайта (`src/data`) либо подключите сервер.</p>
     <JsonBox title="Содержимое сайта (курсы, уроки, вопросы, подготовка, уровни, экзамен)" file="katoba-content.json" hint="Загрузка заменит всё текущее содержимое сайта."
