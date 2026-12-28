@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LevelId, SECTIONS, SKILLS } from '../data/catalog';
+import { GOOGLE_CLIENT_ID } from '../config';
 import { bestStreakOf, iso, nextExam, streakOf, useApp } from '../store';
 import { useContent } from '../contentStore';
 import { Btn, Card, EmptyState, H } from '../components/ui';
@@ -7,10 +8,42 @@ import { Btn, Card, EmptyState, H } from '../components/ui';
 
 export default function Profile() {
   const { levels: LEVELS, exam, questions } = useContent();
-  const { s, patch, go, reset } = useApp(); const [ask, setAsk] = useState(false);
+  const { s, patch, go, reset } = useApp(); const [ask, setAsk] = useState(false); const [googleLinkMessage, setGoogleLinkMessage] = useState(''); const [googleLinkError, setGoogleLinkError] = useState(''); const googleLinkRef = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => { try { return localStorage.getItem('katoba:theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   const changeTheme = (next: 'light' | 'dark') => { setTheme(next); try { localStorage.setItem('katoba:theme', next); } catch { /* Выбор темы остаётся в текущем сеансе. */ } document.documentElement.setAttribute('data-theme', next); };
   useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
+  useEffect(() => {
+    if (!s.account || !googleLinkRef.current) return;
+    let alive = true;
+    const container = googleLinkRef.current;
+    container.replaceChildren();
+    const loadGoogle = () => new Promise<any>((resolve, reject) => {
+      const w = window as any;
+      if (w.google?.accounts?.id) return resolve(w.google);
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client'; script.async = true;
+      script.onload = () => w.google?.accounts?.id ? resolve(w.google) : reject(new Error('Google SDK unavailable'));
+      script.onerror = () => reject(new Error('Google SDK load failed'));
+      document.head.appendChild(script);
+    });
+    loadGoogle().then(g => {
+      if (!alive || !container) return;
+      g.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: async (response: any) => {
+        if (!response?.credential) { setGoogleLinkError('Google не вернул токен авторизации.'); return; }
+        let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* storage disabled */ }
+        if (!token) { setGoogleLinkError('Сессия Katoba не найдена. Войдите повторно.'); return; }
+        setGoogleLinkError(''); setGoogleLinkMessage('');
+        try {
+          const res = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'google-link', credential: response.credential }) });
+          const result = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(result.error || `Ошибка сервера (${res.status}).`);
+          setGoogleLinkMessage('Google успешно привязан. Теперь можно входить через Google.');
+        } catch (e: any) { setGoogleLinkError(e?.message || 'Не удалось привязать Google.'); }
+      } });
+      g.accounts.id.renderButton(container, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left', width: Math.min(360, container.clientWidth || 360) });
+    }).catch(() => { if (alive) setGoogleLinkError('Не удалось загрузить Google Sign-In. Проверьте подключение.'); });
+    return () => { alive = false; container.replaceChildren(); };
+  }, [s.account]);
   const today = iso(new Date()); const due = s.review.filter(r => r.due <= today).length; const done = s.reviewed[today] ?? 0;
   const mine = s.attempts.filter(a => a.level === s.level); const avg = mine.length ? Math.round(mine.reduce((a, t) => a + t.score / t.total, 0) / mine.length * 100) : null;
   const xp = s.attempts.reduce((a, t) => a + t.score * 10, 0) + Object.values(s.reviewed).reduce((a, n) => a + n, 0) * 2;
@@ -35,6 +68,7 @@ export default function Profile() {
       <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-4"><Btn kind="ghost" onClick={() => go('review.mistakes')}>Ошибки · {s.mistakes.length}</Btn><Btn kind="ghost" onClick={() => go('review.mistakes')}>Слабые места</Btn><Btn kind="ghost" onClick={() => go('practice.run.study')}>Тренировка слабых мест</Btn></div></Card>
     <Card className={s.account?.premium ? 'border-amber-300 bg-gradient-to-br from-amber-50 to-white' : ''}><H sub="Аналитика по сохранённым результатам">{s.account?.premium ? 'Premium · Слабые места и динамика' : 'Аналитика Premium'}</H>{s.account?.premium ? <><div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border bg-white p-3"><p className="text-xs text-slate-500">Средний результат последних 10 попыток</p><p className="mt-1 text-2xl font-bold">{recentAverage === null ? '—' : recentAverage + '%'}</p><p className="text-xs text-slate-500">{recentAttempts.length} сохранённых попыток в выборке</p></div><div className="rounded-xl border bg-white p-3"><p className="text-xs text-slate-500">Ошибки в журнале</p><p className="mt-1 text-2xl font-bold">{s.mistakes.length}</p><p className="text-xs text-slate-500">Ошибки сгруппированы по уровню и разделу</p></div></div><div className="mt-3"><p className="mb-2 text-sm font-semibold">Топ слабых областей</p>{weakAreaRows.length ? <ul className="space-y-2">{weakAreaRows.map(([key, count]) => { const [level, section] = key.split('|'); return <li key={key} className="flex items-center justify-between gap-3 rounded-lg border bg-white px-3 py-2 text-sm"><span>{level} · {SECTIONS[section]?.ru ?? section}</span><b>{count} {count === 1 ? 'ошибка' : 'ошибок'}</b></li>; })}</ul> : <p className="text-sm text-slate-500">Пока нет сохранённых ошибок. Пройдите практику, чтобы сформировать персональную аналитику.</p>}</div><Btn className="mt-3" onClick={() => go('review.mistakes')}>Разобрать журнал ошибок →</Btn></> : <><p className="text-sm text-slate-600">Premium показывает распределение ошибок по уровню и разделам, а также средний результат последних попыток. Базовые статистика и журнал ошибок остаются доступны.</p><Btn className="mt-3" onClick={() => go('premium')}>Открыть аналитические инструменты ✦</Btn></>}</Card>
     <Card><H sub="Материалы для подготовки">Учебный контент</H><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{SKILLS.filter(k => ['vocab', 'grammar', 'reading', 'listening'].includes(k.id)).map(k => <Btn key={k.id} kind="ghost" onClick={() => go(`learn.skill.${k.id}`)}>{k.ru}</Btn>)}</div></Card>
+    {s.account && <Card><H sub="Безопасность аккаунта">Привязка Google</H><p className="mb-3 text-sm text-slate-600">Привяжите Google с тем же подтверждённым email, что указан в Katoba. Прогресс, роль и Premium останутся в текущем аккаунте.</p><div className="flex justify-center"><div ref={googleLinkRef} className="min-h-10 max-w-full" /></div>{googleLinkError && <p role="alert" className="mt-3 text-sm text-rose-600">{googleLinkError}</p>}{googleLinkMessage && <p role="status" className="mt-3 text-sm text-emerald-700">{googleLinkMessage}</p>}</Card>}
     <Card className="scroll-mt-20"><div id="settings"><H sub="Сохраняется в браузере">Настройки и цель</H></div>
       <div className="grid gap-3 md:grid-cols-2">
         <label className="text-sm">Целевой уровень<select value={s.level} onChange={e => patch({ level: e.target.value as LevelId })} className="mt-1 block w-full rounded-lg border px-3 py-2">{LEVELS.map(l => <option key={l.id} value={l.id}>{l.id} — {l.ru}</option>)}</select></label></div>
