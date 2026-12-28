@@ -44,7 +44,7 @@ export default {
     }
     if (path === '/api/admin-storage') {
       if (request.method !== 'POST') return new Response(JSON.stringify({ error: 'Метод не поддерживается.' }), { status: 405, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
-      return adminStoragePost({ request, env });
+      return adminStoragePost({ request, env: env as Parameters<typeof adminStoragePost>[0]['env'] });
     }
     if (path.startsWith('/api/')) return new Response(JSON.stringify({ error: 'Маршрут API не найден.' }), { status: 404, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
     try { return await env.ASSETS.fetch(request); } catch { return new Response('Внутренняя ошибка сервера.', { status: 500 }); }
