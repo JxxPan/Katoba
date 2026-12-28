@@ -188,6 +188,36 @@ function AdminExam() {
     <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm">Ближайший экзамен: <b>{next.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' })}</b>{!c.exam.auto && c.exam.dates.length === 0 ? ' (список дат пуст, поэтому действует автоматическое правило)' : ''}</p></Card>;
 }
 
+function AdminSharedPinSettings() {
+  const [isOwner, setIsOwner] = useState(false);
+  const [configured, setConfigured] = useState(false);
+  const [pin, setPin] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const request = async (action: string, extra: Record<string, unknown> = {}) => {
+    const token = localStorage.getItem('katoba:auth:token') || '';
+    const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action, ...extra }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Ошибка сервера.');
+    return data;
+  };
+  useEffect(() => { let alive = true; request('admin-pin-status').then(data => { if (alive) { setIsOwner(data.isOwner === true); setConfigured(data.configured === true); } }).catch(e => { if (alive) setMessage(e instanceof Error ? e.message : 'Не удалось загрузить статус.'); }); return () => { alive = false; }; }, []);
+  const save = async () => {
+    if (pin.length < 8 || pin.length > 128) return setMessage('Пароль должен содержать от 8 до 128 символов.');
+    setBusy(true); setMessage('');
+    try { await request('admin-pin-set', { pin }); setPin(''); setConfigured(true); setMessage('Общий пароль сохранён. Теперь он действует для всех пользователей с доступом.'); }
+    catch (e) { setMessage(e instanceof Error ? e.message : 'Не удалось сохранить пароль.'); }
+    finally { setBusy(false); }
+  };
+  return <Card><b>Единый пароль админ-панели</b>
+    {isOwner ? <><p className="mt-1 mb-3 text-sm text-slate-500">{configured ? 'Общий пароль настроен. Владелец может изменить его; новый пароль сразу применяется для всех разрешённых аккаунтов.' : 'Общий пароль пока не настроен. Установите его для всех аккаунтов, которым разрешён вход.'}</p>
+      <label className="block text-sm">{configured ? 'Новый общий пароль' : 'Общий пароль (от 8 символов)'}<input type="password" autoComplete="new-password" value={pin} onChange={e => { setPin(e.target.value); setMessage(''); }} className="mt-1 block w-full rounded-lg border px-3 py-2" /></label>
+      <div className="mt-3"><Btn disabled={busy} onClick={() => void save()}>{busy ? 'Сохраняем…' : configured ? 'Изменить общий пароль' : 'Установить общий пароль'}</Btn></div></> :
+      <p className="mt-1 text-sm text-slate-500">Пароль централизованно управляется владельцем Katoba. Для всех пользователей с разрешением на админ-панель действует один пароль.</p>}
+    {message && <p className="mt-2 text-sm text-rose-600">{message}</p>}
+  </Card>;
+}
+
 /* ---------- Данные и защита ---------- */
 function AdminData({ onLock }: { onLock: () => void }) {
   const { c, replace, reset } = useContentApi(); const { s, exportProfile, importProfile } = useApp();
@@ -202,12 +232,7 @@ function AdminData({ onLock }: { onLock: () => void }) {
       onImport={t => { const d = parseEnvelope(t, 'backup'); if (!d || !d.content || !d.profile) throw new Error('В копии нет содержимого или профиля.'); replace(d.content); importProfile(JSON.stringify(envelope('profile', migrateUser(d.profile))), 'replace'); return 'Полная копия загружена.'; }} />
     <Card><b>Сброс к исходным данным</b><p className="mb-3 mt-1 text-sm text-slate-500">Все правки содержимого будут удалены, вернутся уроки, курсы и вопросы из исходной версии. Профиль пользователя не затрагивается.</p>
       <Confirm label="Сбросить содержимое к исходному" sure="Да, сбросить" onYes={() => { reset(); setMsg('Содержимое сброшено к исходным данным.'); }} />{msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}</Card>
-    <Card><b>Защита админ-панели</b>
-      {ADMIN_PIN_HASH ? <p className="mt-1 text-sm text-slate-500">PIN-код задан в настройках сайта (`src/config.ts`), здесь его изменить нельзя.</p> : <>
-        <p className="mb-3 mt-1 text-sm text-slate-500">Сейчас: {g?.mode === 'pin' ? 'защита PIN-кодом' : g?.mode === 'local' ? 'локальный режим для разработки' : 'не настроена'}. Чтобы PIN-код нельзя было задать на чужом устройстве, впишите его хеш в `src/config.ts` (инструкция в README).</p>
-        <label className="block text-sm">Новый PIN-код (4–12 символов)<input type="password" value={pin} onChange={e => { setPin(e.target.value); setPerr(''); }} className="mt-1 block w-full rounded-lg border px-3 py-2" /></label>
-        {perr && <p className={`mt-2 text-sm ${perr.startsWith('Новый') ? 'text-emerald-700' : 'text-rose-600'}`}>{perr}</p>}
-        <div className="mt-3 flex flex-wrap gap-2"><Btn onClick={savePin}>Сохранить PIN-код</Btn>{isDev() && <Btn kind="ghost" onClick={() => { const next: Guard = { mode: 'local' }; kv.set(KEYS.admin, JSON.stringify(next)); setG(next); }}>Локальный режим без PIN-кода</Btn>}</div></>}
+    <AdminSharedPinSettings />
       <div className="mt-3"><Btn kind="ghost" onClick={onLock}>Заблокировать панель</Btn></div></Card></div>;
 }
 
