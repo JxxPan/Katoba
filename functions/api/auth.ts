@@ -137,7 +137,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const eventType = typeof body.eventType === 'string' ? body.eventType : '';
     if (!['page_view','heartbeat','action'].includes(eventType)) return fail('Недопустимый тип события.');
     const details = typeof body.details === 'string' ? body.details.slice(0,120) : null;
-    const duration = eventType === 'heartbeat' && Number.isInteger(body.durationSeconds) ? Math.min(120, Math.max(0, body.durationSeconds)) : 0;
+    // Не доверяем durationSeconds от клиента: считаем интервал по серверному времени между heartbeat.
+    let duration = 0;
+    if (eventType === 'heartbeat') {
+      const previous = await env.USERS_DB.prepare("SELECT CAST((julianday('now') - julianday(created_at)) * 86400 AS INTEGER) AS gap_seconds FROM user_activity WHERE user_id = ? AND event_type = 'heartbeat' ORDER BY created_at DESC LIMIT 1").bind(user.id).first<{gap_seconds:number}>();
+      const gap = Number(previous?.gap_seconds ?? 0);
+      if (Number.isFinite(gap) && gap >= 30 && gap <= 90) duration = gap;
+    }
     await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,eventType,details,duration).run();
     return json({saved:true});
   }
