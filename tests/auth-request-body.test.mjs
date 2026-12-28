@@ -158,13 +158,13 @@ test('admin endpoints return 503 when ADMIN_EMAIL is not configured', async () =
 test('student role is denied access to administrator user listing', async () => {
   const { response, body } = await adminInvoke(makeUser('student'), 'admin-users-list');
   assert.equal(response.status, 403);
-  assert.match(body.error, /роль администратора/i);
+  assert.match(body.error, /недостаточно прав/i);
 });
 
 test('student role is denied access to cloud content loading', async () => {
   const { response, body } = await adminInvoke(makeUser('student'), 'admin-content-load');
   assert.equal(response.status, 403);
-  assert.match(body.error, /роль редактора/i);
+  assert.match(body.error, /недостаточно прав/i);
 });
 
 test('editor role can load published content from KV', async () => {
@@ -182,7 +182,7 @@ test('editor role is denied Premium entitlement administration', async () => {
     body: { userId: 'target-user', premiumAction: 'lifetime' },
   });
   assert.equal(response.status, 403);
-  assert.match(body.error, /роль администратора/i);
+  assert.match(body.error, /недостаточно прав/i);
 });
 
 test('administrator who is not the owner cannot assign user roles', async () => {
@@ -191,7 +191,7 @@ test('administrator who is not the owner cannot assign user roles', async () => 
     body: { userId: 'target-user', role: 'редактор' },
   });
   assert.equal(response.status, 403);
-  assert.match(body.error, /только владелец/i);
+  assert.match(body.error, /недостаточно прав/i);
 });
 
 

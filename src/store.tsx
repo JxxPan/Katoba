@@ -43,8 +43,16 @@ const Ctx = createContext<Api>(null as unknown as Api);
 export const useApp = () => useContext(Ctx);
 
 export function Provider({ children }: { children: ReactNode }) {
-  const [s, set] = useState<State>(() => { const saved = loadUser(); try { const hash = window.location.hash; const routeFromUrl = hash.startsWith('#view=') ? decodeURIComponent(hash.slice(6)) : ''; const route = routeFromUrl || sessionStorage.getItem('katoba:route:last'); return route ? { ...saved, view: route, tab: TABS.some(t => t.id === route.split('.')[0]) ? route.split('.')[0] : saved.tab } : saved; } catch { return saved; } });
-  const remote = useMemo(() => (REMOTE_URL ? httpRemote(REMOTE_URL, REMOTE_TOKEN) : null), []);
+  const [testMode] = useState(() => { try { return Boolean(sessionStorage.getItem('katoba:test-bot:active')); } catch { return false; } });
+  const [s, set] = useState<State>(() => {
+    try {
+      const activeId = sessionStorage.getItem('katoba:test-bot:active');
+      const rawBotProfile = activeId ? localStorage.getItem('katoba:test-bot:profile:' + activeId) : null;
+      if (rawBotProfile) return migrateUser(JSON.parse(rawBotProfile));
+      if (activeId) return { ...INIT, updatedAt: nowIso(), account: { id: 'test-bot-' + activeId, name: 'Тестовый бот', email: activeId + '@test.katoba.local', role: 'ученик', premium: false } };
+    } catch { /* повреждённый тестовый профиль не должен ломать запуск приложения */ }
+    const saved = loadUser(); try { const hash = window.location.hash; const routeFromUrl = hash.startsWith('#view=') ? decodeURIComponent(hash.slice(6)) : ''; const route = routeFromUrl || sessionStorage.getItem('katoba:route:last'); return route ? { ...saved, view: route, tab: TABS.some(t => t.id === route.split('.')[0]) ? route.split('.')[0] : saved.tab } : saved; } catch { return saved; } });
+  const remote = useMemo(() => (!testMode && REMOTE_URL ? httpRemote(REMOTE_URL, REMOTE_TOKEN) : null), [testMode]);
   const [sync, setSync] = useState<SyncInfo>({ status: remote ? 'pending' : 'off', last: '', error: '' });
   const latest = useRef(s); latest.current = s; const pushed = useRef(''); const timer = useRef<any>(null); const authProfileTimer = useRef<any>(null);
 
@@ -56,6 +64,13 @@ export function Provider({ children }: { children: ReactNode }) {
     catch (e: any) { setSync(x => ({ ...x, status: 'error', error: e?.message ?? 'Не удалось синхронизировать.' })); }
   };
   useEffect(() => {
+    if (testMode) {
+      try {
+        const activeId = sessionStorage.getItem('katoba:test-bot:active');
+        if (activeId) localStorage.setItem('katoba:test-bot:profile:' + activeId, JSON.stringify(s));
+      } catch { /* тестовый профиль остаётся в памяти, если storage недоступен */ }
+      return;
+    }
     saveUser(s);
     if (s.account) {
       let authToken = ''; try { authToken = localStorage.getItem('katoba:auth:token') || ''; } catch { /* storage disabled */ }
@@ -67,7 +82,7 @@ export function Provider({ children }: { children: ReactNode }) {
     if (!remote || s.updatedAt === pushed.current) return;
     setSync(x => (x.status === 'syncing' ? x : { ...x, status: 'pending' })); clearTimeout(timer.current); timer.current = setTimeout(run, 2000);
   }, [s]);
-  useEffect(() => { if (!remote) return; window.addEventListener('online', run); run(); return () => window.removeEventListener('online', run); }, []);
+  useEffect(() => { if (!remote || testMode) return; window.addEventListener('online', run); run(); return () => window.removeEventListener('online', run); }, [testMode]);
 
   const patch = (p: Partial<State>) => set(x => ({ ...x, ...p, updatedAt: nowIso() }));
   const go = (view: string) => { try { sessionStorage.setItem('katoba:route:last', view); const nextHash = '#view=' + encodeURIComponent(view); if (!(view === 'auth' && window.location.hash.startsWith('#auth-reset=')) && window.location.hash !== nextHash) window.history.pushState(null, '', window.location.pathname + window.location.search + nextHash); } catch { /* route state will still update in memory */ } set(x => x.view === view ? x : ({ ...x, view, tab: TABS.some(t => t.id === view.split('.')[0]) ? view.split('.')[0] : x.tab })); window.scrollTo(0, 0); };

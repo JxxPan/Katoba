@@ -64,7 +64,10 @@ function Router() {
   if (a === 'tools') return <Tools id={b} />;
   if (a === 'prep' && b === 'vocabgames') return <WordGames />;
   if (a === 'prep') return <Prep skill={b} />;
-  if (a === 'auth') return <Auth />;
+  if (a === 'auth') {
+    try { if (sessionStorage.getItem('katoba:test-bot:active')) return <section className="mx-auto max-w-xl rounded-2xl border bg-white p-6 text-center"><h1 className="text-xl font-bold">Вход отключён в режиме тестового бота</h1><p className="mt-2 text-sm text-slate-600">Чтобы не создавать реальные аккаунты во время проверки, авторизация временно недоступна. Завершите тестовый режим и повторите действие.</p></section>; } catch { /* обычный режим */ }
+    return <Auth />;
+  }
   if (a === 'admin') return <AdminAccess />;
   if (a === 'stub') return <StubScreen k={b} />;
   return <Home />;
@@ -167,9 +170,21 @@ function AccountDropdown({ onLogout }: { onLogout: () => void }) {
 }
 
 function Shell() {
+  const [testBotMode, setTestBotMode] = useState(() => { try { return Boolean(sessionStorage.getItem('katoba:test-bot:active')); } catch { return false; } });
+  const exitTestBot = () => {
+    try {
+      const pausedToken = sessionStorage.getItem('katoba:test-bot:paused-auth-token');
+      if (pausedToken) localStorage.setItem('katoba:auth:token', pausedToken);
+      sessionStorage.removeItem('katoba:test-bot:paused-auth-token');
+      sessionStorage.removeItem('katoba:test-bot:active');
+      sessionStorage.removeItem('katoba:route:last');
+    } catch { /* best effort */ }
+    setTestBotMode(false); window.location.hash = '#view=home'; window.location.reload();
+  };
   useEffect(() => { try { document.documentElement.setAttribute('data-theme', localStorage.getItem('katoba:theme') === 'dark' ? 'dark' : 'light'); } catch { document.documentElement.setAttribute('data-theme', 'light'); } }, []);
   // Проверяем сохранённую авторизацию при запуске, а не только при открытии экрана входа.
   useEffect(() => {
+    if (testBotMode) return;
     let alive = true;
     (async () => {
       let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* браузерное хранилище недоступно */ }
@@ -196,6 +211,7 @@ function Shell() {
   const [announcement, setAnnouncement] = useState<{ title: string; message: string } | null>(null);
   const [announcementHidden, setAnnouncementHidden] = useState(false);
   useEffect(() => {
+    if (testBotMode) return;
     let alive = true;
     fetch('/api/announcement', { cache: 'no-store' }).then(response => response.ok ? response.json() : null).then(result => {
       const item = result?.announcement;
@@ -204,6 +220,7 @@ function Shell() {
     return () => { alive = false; };
   }, []);
   const logout = () => {
+    if (testBotMode) { exitTestBot(); return; }
     try { localStorage.removeItem('katoba:auth:token'); } catch { /* браузерное хранилище недоступно */ }
     patch({ account: null });
     go('home');
@@ -216,7 +233,8 @@ function Shell() {
   }, []);
   const link = (id: string, ru: string) => <button key={id} onClick={() => go(id)} className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${s.tab === id ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>{ru}</button>;
   return <div className={`katoba-page min-h-screen bg-slate-50 text-slate-900 ${s.compact ? 'text-sm' : ''} ${s.view.split('.')[0] === 'admin' ? 'katoba-admin-route' : ''}`}>
-    <header className="sticky top-0 z-10 border-b bg-white katoba-card"><div className="mx-auto flex max-w-5xl flex-nowrap items-center gap-2 px-2 py-2 sm:px-4 sm:py-3">
+    {testBotMode && <div role="status" className="sticky top-0 z-[200] flex flex-wrap items-center gap-2 border-b border-amber-300 bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-950 sm:text-sm"><span className="mr-auto">РЕЖИМ ТЕСТОВОГО БОТА · изменения не затрагивают реальные аккаунты</span><button type="button" onClick={exitTestBot} className="rounded-lg border border-amber-400 bg-white px-3 py-1.5">Завершить тест</button></div>}
+    <header className={`sticky ${testBotMode ? "top-10" : "top-0"} z-10 border-b bg-white katoba-card`}><div className="mx-auto flex max-w-5xl flex-nowrap items-center gap-2 px-2 py-2 sm:px-4 sm:py-3">
       <button onClick={logo} className="min-w-0 shrink-0 text-base font-bold text-rose-600 sm:text-lg">Katoba <span className="hidden text-xs font-normal text-slate-400 sm:inline">かとば</span></button>
       <nav aria-label="Основная навигация" className="ml-2 hidden min-w-0 flex-1 gap-1 overflow-x-auto whitespace-nowrap rounded-xl bg-slate-100 p-1 lg:ml-4 lg:flex">{TABS.map(t => link(t.id, t.ru))}{link('tools', 'Инструменты')}</nav>
       <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1 whitespace-nowrap sm:gap-2">
