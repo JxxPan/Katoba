@@ -27,8 +27,10 @@ jobs:
           node-version: 20
       - name: Установить зависимости
         run: npm install
-      - name: Проверить TypeScript
+      - name: Проверить TypeScript frontend
         run: npm run typecheck
+      - name: Проверить TypeScript Worker и API
+        run: npm run typecheck:worker
       - name: Запустить тесты API
         run: npm test
       - name: Проверить учебные данные
