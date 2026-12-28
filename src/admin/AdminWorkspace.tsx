@@ -28,7 +28,7 @@ type UserDetails = {
   user: { id: string; email: string; name: string; role: UserRole; created_at: string | null; hasPassword: boolean; googleLinked: boolean; premium: boolean; premium_until: number | null; premium_lifetime: boolean; phone: string | null; country: string | null };
   stats: { events: number; logins: number; duration_seconds: number; last_seen: string | null };
   activity: Array<{ event_type: string; details: string | null; duration_seconds: number; created_at: string }>;
-  profile: { level?: string; days?: string[]; done?: string[]; review?: unknown[]; mistakes?: unknown[]; attempts?: Array<{id?:string;mode?:string;level?:string;score?:number;total?:number;at?:string}> };
+  profile: { level?: string | null; daysCount: number; doneCount: number; reviewCount: number; mistakesCount: number; attempts: Array<{id?:string;mode?:string;level?:string;score?:number;total?:number;at?:string}> };
 };
 type FileEntry = { path: string; content: string };
 const CHANGES_KEY = 'katoba:admin:changes';
@@ -447,12 +447,12 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
         </div>
         <div><h4 className="font-semibold">Учебный прогресс</h4><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
           <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Уровень</p><b>{selectedUserDetails.profile?.level || 'N5'}</b></div>
-          <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Учебные дни</p><b>{selectedUserDetails.profile?.days?.length ?? 0}</b></div>
-          <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Уроки</p><b>{selectedUserDetails.profile?.done?.length ?? 0}</b></div>
-          <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Повторение</p><b>{selectedUserDetails.profile?.review?.length ?? 0}</b></div>
-          <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Ошибки</p><b>{selectedUserDetails.profile?.mistakes?.length ?? 0}</b></div>
+          <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Учебные дни</p><b>{selectedUserDetails.profile?.daysCount ?? 0}</b></div>
+          <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Уроки</p><b>{selectedUserDetails.profile?.doneCount ?? 0}</b></div>
+          <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Повторение</p><b>{selectedUserDetails.profile?.reviewCount ?? 0}</b></div>
+          <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Ошибки</p><b>{selectedUserDetails.profile?.mistakesCount ?? 0}</b></div>
         </div>
-        <h4 className="mt-3 font-semibold">Результаты попыток</h4>{(selectedUserDetails.profile?.attempts ?? []).length ? <div className="mt-2 space-y-2">{selectedUserDetails.profile.attempts!.slice(-10).reverse().map((attempt,i)=><div key={attempt.id || i} className="flex flex-wrap gap-2 rounded-lg border p-2 text-sm"><b>{attempt.level || '—'} · {attempt.mode || 'практика'}</b><span>{attempt.score ?? 0} / {attempt.total ?? 0}</span><span className="ml-auto text-xs text-slate-500">{attempt.at ? new Date(attempt.at).toLocaleString('ru-RU') : 'Дата неизвестна'}</span></div>)}</div> : <p className="mt-2 text-sm text-slate-500">Попыток пока нет.</p>}
+        <h4 className="mt-3 font-semibold">Результаты попыток</h4>{selectedUserDetails.profile.attempts.length ? <div className="mt-2 space-y-2">{selectedUserDetails.profile.attempts.slice().reverse().map((attempt,i)=><div key={attempt.id || i} className="flex flex-wrap gap-2 rounded-lg border p-2 text-sm"><b>{attempt.level || '—'} · {attempt.mode || 'практика'}</b><span>{attempt.score ?? 0} / {attempt.total ?? 0}</span><span className="ml-auto text-xs text-slate-500">{attempt.at ? new Date(attempt.at).toLocaleString('ru-RU') : 'Дата неизвестна'}</span></div>)}</div> : <p className="mt-2 text-sm text-slate-500">Попыток пока нет.</p>}
         </div>
         <div><h4 className="font-semibold">Активность аккаунта</h4><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Входы</p><b>{selectedUserDetails.stats.logins}</b></div>
