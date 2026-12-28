@@ -430,7 +430,19 @@ async function handle(request: Request, env: Env): Promise<Response> {
       try { profile = target.profile_json ? JSON.parse(target.profile_json) : {}; } catch { profile = { profileDataUnavailable: true }; }
       const stats = await env.USERS_DB.prepare("SELECT COUNT(*) AS events, SUM(CASE WHEN event_type='login' THEN 1 ELSE 0 END) AS logins, SUM(duration_seconds) AS duration_seconds, MAX(created_at) AS last_seen FROM user_activity WHERE user_id = ?").bind(userId).first<any>();
       const events = await env.USERS_DB.prepare('SELECT event_type,details,duration_seconds,created_at FROM user_activity WHERE user_id = ? ORDER BY created_at DESC LIMIT 100').bind(userId).run();
-      return json({user:{id:target.id,email:target.email,name:target.name,role:target.email.toLowerCase()===env.ADMIN_EMAIL.toLowerCase()?'владелец':roleRu(target.role),created_at:target.created_at,hasPassword:Boolean(target.password_hash),googleLinked:Boolean(target.google_sub),premium:Number(target.premium_lifetime??0)===1||Number(target.premium_until??0)>Math.floor(Date.now()/1000),premium_until:target.premium_until,premium_lifetime:Number(target.premium_lifetime??0)===1,phone:typeof profile.phone==='string'?profile.phone:null,country:typeof profile.country==='string'?profile.country:null,profile},stats:{events:Number(stats?.events??0),logins:Number(stats?.logins??0),duration_seconds:Number(stats?.duration_seconds??0),last_seen:stats?.last_seen??null},activity:events.results??[]});
+      return json({
+        user:{id:target.id,email:target.email,name:target.name,role:target.email.toLowerCase()===env.ADMIN_EMAIL.toLowerCase()?'владелец':roleRu(target.role),created_at:target.created_at,hasPassword:Boolean(target.password_hash),googleLinked:Boolean(target.google_sub),premium:Number(target.premium_lifetime??0)===1||Number(target.premium_until??0)>Math.floor(Date.now()/1000),premium_until:target.premium_until,premium_lifetime:Number(target.premium_lifetime??0)===1,phone:typeof profile.phone==='string'?profile.phone:null,country:typeof profile.country==='string'?profile.country:null},
+        profile:{
+          level:typeof profile.level==='string'?profile.level:null,
+          daysCount:Array.isArray(profile.days)?profile.days.length:0,
+          doneCount:Array.isArray(profile.done)?profile.done.length:0,
+          reviewCount:Array.isArray(profile.review)?profile.review.length:0,
+          mistakesCount:Array.isArray(profile.mistakes)?profile.mistakes.length:0,
+          attempts:Array.isArray(profile.attempts)?profile.attempts.slice(-10).map((item:any)=>({id:typeof item?.id==='string'?item.id:undefined,mode:typeof item?.mode==='string'?item.mode:undefined,level:typeof item?.level==='string'?item.level:undefined,score:Number.isFinite(item?.score)?item.score:0,total:Number.isFinite(item?.total)?item.total:0,at:typeof item?.at==='string'?item.at:undefined})):[],
+        },
+        stats:{events:Number(stats?.events??0),logins:Number(stats?.logins??0),duration_seconds:Number(stats?.duration_seconds??0),last_seen:stats?.last_seen??null},
+        activity:events.results??[]
+      });
     }
     if (action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set') {
       const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
