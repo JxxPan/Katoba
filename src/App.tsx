@@ -206,6 +206,18 @@ function Shell() {
     return () => { alive = false; };
   }, []);
   const { s, patch, go } = useApp(); const taps = useRef<number[]>([]);
+  // Серверная активность: только для авторизованных реальных аккаунтов, без тестовых ботов.
+  useEffect(() => {
+    if (testBotMode || !s.account?.id) return;
+    const token = (() => { try { return localStorage.getItem('katoba:auth:token') || ''; } catch { return ''; } })();
+    if (!token) return;
+    const track = (eventType: 'page_view' | 'heartbeat', durationSeconds = 0) => {
+      void fetch('/api/auth', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'activity-track', eventType, details: eventType === 'page_view' ? s.view.slice(0, 120) : undefined, durationSeconds }) }).catch(() => { /* аналитика не должна мешать работе сайта */ });
+    };
+    track('page_view');
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') track('heartbeat', 60); }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [testBotMode, s.account?.id, s.view]);
   // The page editor unlock is scoped to the admin route; leaving the admin panel clears it.
   useEffect(() => { if (s.view.split('.')[0] !== 'admin') { try { sessionStorage.removeItem('katoba:admin:open'); } catch { /* best effort */ } } }, [s.view]);
   const [announcement, setAnnouncement] = useState<{ title: string; message: string } | null>(null);
