@@ -206,6 +206,22 @@ function Shell() {
     return () => { alive = false; };
   }, []);
   const { s, patch, go } = useApp(); const taps = useRef<number[]>([]);
+  // Записываем просмотр маршрута отдельно от heartbeat, чтобы навигация не сбрасывала таймер активности.
+  useEffect(() => {
+    if (testBotMode || !s.account?.id) return;
+    let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
+    if (!token) return;
+    void fetch('/api/auth', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'activity-track', eventType: 'page_view', details: s.view.slice(0, 120) }) }).catch(() => { /* аналитика не должна мешать работе сайта */ });
+  }, [testBotMode, s.account?.id, s.view]);
+  useEffect(() => {
+    if (testBotMode || !s.account?.id) return;
+    let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
+    if (!token) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void fetch('/api/auth', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'activity-track', eventType: 'heartbeat' }) }).catch(() => { /* аналитика не должна мешать работе сайта */ });
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [testBotMode, s.account?.id]);
   // The page editor unlock is scoped to the admin route; leaving the admin panel clears it.
   useEffect(() => { if (s.view.split('.')[0] !== 'admin') { try { sessionStorage.removeItem('katoba:admin:open'); } catch { /* best effort */ } } }, [s.view]);
   const [announcement, setAnnouncement] = useState<{ title: string; message: string } | null>(null);

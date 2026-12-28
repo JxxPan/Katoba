@@ -143,6 +143,51 @@ test('admin actions require a valid authenticated session', async () => {
   assert.match(body.error, /Сессия истекла/i);
 });
 
+test('owner can read another user detailed card without exposing password hashes', async () => {
+  const owner = makeUser('owner', 'owner@katoba.test');
+  const target = makeUser('student');
+  target.password_hash = 'pbkdf2$secret-hash-must-never-leak';
+  target.google_sub = 'google-sub-123';
+  target.profile_json = JSON.stringify({ level: 'N4', days: ['2026-12-01'], done: ['lesson-1'], review: [{id:'r1'}], mistakes: [], attempts: [{id:'a1',level:'N4',mode:'quick',score:8,total:10,at:'2026-12-01T10:00:00Z'}], phone: '+33123456789', country: 'France' });
+  const db = { prepare(sql) { let bound=[]; const stmt={bind(...values){bound=values;return stmt;},async first(){if(sql.includes('FROM users WHERE id = ?')) return bound[0]===owner.id?owner:bound[0]===target.id?target:null; if(sql.includes('FROM user_activity')) return {events:4,logins:2,duration_seconds:120,last_seen:'2026-12-01 10:00:00'}; return null;},async run(){if(sql.includes('FROM user_activity')) return {success:true,results:[{event_type:'login',details:'password',duration_seconds:0,created_at:'2026-12-01 10:00:00'}]};return {success:true,results:[]};}};return stmt;} };
+  const permissionsKv = { async get(key) { return key === 'katoba:user-permissions:' + target.id ? JSON.stringify({allow:['manage_premium'],deny:['view_audit']}) : null; }, async put() {}, async delete() {} };
+  const { response, body } = await adminInvoke(owner, 'admin-user-details', { body: { userId: target.id }, db, kv: permissionsKv });
+  assert.equal(response.status, 200);
+  assert.equal(body.user.id, target.id);
+  assert.equal(body.user.hasPassword, true);
+  assert.equal(body.user.googleLinked, true);
+  assert.equal(body.user.phone, '+33123456789');
+  assert.equal(body.user.country, 'France');
+  assert.equal(body.profile.level, 'N4');
+  assert.equal(body.profile.attempts[0].score, 8);
+  assert.equal(body.stats.logins, 2);
+  assert.deepEqual(body.permissions.allow, ['manage_premium']);
+  assert.deepEqual(body.permissions.deny, ['view_audit']);
+  assert.deepEqual(body.permissions.rolePermissions, []);
+  assert.equal(body.stats.duration_seconds, 120);
+  assert.equal(body.activity[0].event_type, 'login');
+  assert.equal(JSON.stringify(body).includes('secret-hash-must-never-leak'), false);
+  assert.equal(JSON.stringify(body).includes('password_hash'), false);
+});
+
+test('heartbeat duration is calculated from server timestamps, not client input', async () => {
+  const actor = makeUser('student');
+  let inserted = null;
+  const db = { prepare(sql) { let bound=[]; const stmt={bind(...values){bound=values;return stmt;},async first(){if(sql.includes('FROM users WHERE id = ?')) return actor; if(sql.includes('julianday')) return {gap_seconds:60}; return null;},async run(){if(sql.includes('INSERT INTO user_activity')) inserted=bound;return {success:true,results:[]};}};return stmt;} };
+  const { response, body } = await adminInvoke(actor, 'activity-track', { body: { eventType: 'heartbeat', durationSeconds: 120 }, db });
+  assert.equal(response.status, 200);
+  assert.equal(body.saved, true);
+  assert.equal(inserted[2], 'heartbeat');
+  assert.equal(inserted[4], 60);
+});
+
+test('administrator cannot read owner-only detailed user cards', async () => {
+  const admin = makeUser('admin');
+  const { response, body } = await adminInvoke(admin, 'admin-user-details', { body: { userId: admin.id } });
+  assert.equal(response.status, 403);
+  assert.match(body.error, /только владельцу/i);
+});
+
 test('admin endpoints return 503 when ADMIN_EMAIL is not configured', async () => {
   const actor = makeUser('admin');
   const token = await bearerToken(actor);

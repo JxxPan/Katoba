@@ -137,7 +137,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const eventType = typeof body.eventType === 'string' ? body.eventType : '';
     if (!['page_view','heartbeat','action'].includes(eventType)) return fail('Недопустимый тип события.');
     const details = typeof body.details === 'string' ? body.details.slice(0,120) : null;
-    const duration = eventType === 'heartbeat' && Number.isInteger(body.durationSeconds) ? Math.min(120, Math.max(0, body.durationSeconds)) : 0;
+    // Не доверяем durationSeconds от клиента: считаем интервал по серверному времени между heartbeat.
+    let duration = 0;
+    if (eventType === 'heartbeat') {
+      const previous = await env.USERS_DB.prepare("SELECT CAST((julianday('now') - julianday(created_at)) * 86400 AS INTEGER) AS gap_seconds FROM user_activity WHERE user_id = ? AND event_type = 'heartbeat' ORDER BY created_at DESC LIMIT 1").bind(user.id).first<{gap_seconds:number}>();
+      const gap = Number(previous?.gap_seconds ?? 0);
+      if (Number.isFinite(gap) && gap >= 30 && gap <= 90) duration = gap;
+    }
     await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,eventType,details,duration).run();
     return json({saved:true});
   }
@@ -287,6 +293,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       }
     }
     if (!user) return fail('Не удалось войти через Google.',500);
+    if (created) await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'account_created','Регистрация через Google',0).run();
+    await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'login','Google',0).run();
     return json({ ...(await issue(user, env)), created });
   }
   if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete' || action === 'admin-panel-access-check' || action === 'admin-user-create' || action === 'admin-user-details' || action === 'admin-pin-status' || action === 'admin-pin-verify' || action === 'admin-pin-set') {
@@ -428,7 +436,31 @@ async function handle(request: Request, env: Env): Promise<Response> {
       try { profile = target.profile_json ? JSON.parse(target.profile_json) : {}; } catch { profile = { profileDataUnavailable: true }; }
       const stats = await env.USERS_DB.prepare("SELECT COUNT(*) AS events, SUM(CASE WHEN event_type='login' THEN 1 ELSE 0 END) AS logins, SUM(duration_seconds) AS duration_seconds, MAX(created_at) AS last_seen FROM user_activity WHERE user_id = ?").bind(userId).first<any>();
       const events = await env.USERS_DB.prepare('SELECT event_type,details,duration_seconds,created_at FROM user_activity WHERE user_id = ? ORDER BY created_at DESC LIMIT 100').bind(userId).run();
-      return json({user:{id:target.id,email:target.email,name:target.name,role:target.email.toLowerCase()===env.ADMIN_EMAIL.toLowerCase()?'владелец':roleRu(target.role),created_at:target.created_at,hasPassword:Boolean(target.password_hash),googleLinked:Boolean(target.google_sub),premium:Number(target.premium_lifetime??0)===1||Number(target.premium_until??0)>Math.floor(Date.now()/1000),premium_until:target.premium_until,premium_lifetime:Number(target.premium_lifetime??0)===1,phone:typeof profile.phone==='string'?profile.phone:null,country:typeof profile.country==='string'?profile.country:null,profile},stats:{events:Number(stats?.events??0),logins:Number(stats?.logins??0),duration_seconds:Number(stats?.duration_seconds??0),last_seen:stats?.last_seen??null},activity:events.results??[]});
+      const rawPermissions = env.ADMIN_KV ? await env.ADMIN_KV.get('katoba:user-permissions:' + userId) : null;
+      let permissionOverride: {allow:string[];deny:string[]} = {allow:[],deny:[]};
+      try {
+        const parsed = rawPermissions ? JSON.parse(rawPermissions) : {};
+        permissionOverride = {
+          allow: Array.isArray(parsed.allow) ? parsed.allow.filter((x:unknown):x is string=>typeof x==='string' && permissionIds.includes(x)) : [],
+          deny: Array.isArray(parsed.deny) ? parsed.deny.filter((x:unknown):x is string=>typeof x==='string' && permissionIds.includes(x)) : [],
+        };
+      } catch { return fail('Индивидуальные права пользователя повреждены.',500); }
+      const targetRole = target.email.toLowerCase()===env.ADMIN_EMAIL.toLowerCase()?'владелец':roleRu(target.role);
+      const rolePermissions = roleDefaults[targetRole] ?? [];
+      return json({
+        user:{id:target.id,email:target.email,name:target.name,role:target.email.toLowerCase()===env.ADMIN_EMAIL.toLowerCase()?'владелец':roleRu(target.role),created_at:target.created_at,hasPassword:Boolean(target.password_hash),googleLinked:Boolean(target.google_sub),premium:Number(target.premium_lifetime??0)===1||Number(target.premium_until??0)>Math.floor(Date.now()/1000),premium_until:target.premium_until,premium_lifetime:Number(target.premium_lifetime??0)===1,phone:typeof profile.phone==='string'?profile.phone:null,country:typeof profile.country==='string'?profile.country:null},
+        permissions:{...permissionOverride,rolePermissions},
+        profile:{
+          level:typeof profile.level==='string'?profile.level:null,
+          daysCount:Array.isArray(profile.days)?profile.days.length:0,
+          doneCount:Array.isArray(profile.done)?profile.done.length:0,
+          reviewCount:Array.isArray(profile.review)?profile.review.length:0,
+          mistakesCount:Array.isArray(profile.mistakes)?profile.mistakes.length:0,
+          attempts:Array.isArray(profile.attempts)?profile.attempts.slice(-10).map((item:any)=>({id:typeof item?.id==='string'?item.id:undefined,mode:typeof item?.mode==='string'?item.mode:undefined,level:typeof item?.level==='string'?item.level:undefined,score:Number.isFinite(item?.score)?item.score:0,total:Number.isFinite(item?.total)?item.total:0,at:typeof item?.at==='string'?item.at:undefined})):[],
+        },
+        stats:{events:Number(stats?.events??0),logins:Number(stats?.logins??0),duration_seconds:Number(stats?.duration_seconds??0),last_seen:stats?.last_seen??null},
+        activity:events.results??[]
+      });
     }
     if (action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set') {
       const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
