@@ -6,7 +6,7 @@ export const KEYS = { user: 'katoba:v2:user', content: 'katoba:v2:content', admi
 
 export interface State {
   schema: number; updatedAt: string; level: LevelId; tab: string; view: string;
-  account: { name: string; email: string; role?: string; premium?: boolean; premiumUntil?: number | null; premiumLifetime?: boolean } | null;
+  account: { name: string; email: string; role?: string; premium?: boolean; premiumUntil?: number | null; premiumLifetime?: boolean; googleLinked?: boolean; hasPassword?: boolean } | null;
   days: string[]; done: string[]; review: ReviewItem[]; mistakes: MistakeItem[]; attempts: Attempt[];
   furigana: boolean; compact: boolean; reviewed: Record<string, number>;
 }
