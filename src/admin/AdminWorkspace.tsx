@@ -58,6 +58,12 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
   const [roleFilter, setRoleFilter] = useState<UserRole | 'все'>('все');
   const [usersStatus, setUsersStatus] = useState('Откройте вкладку, чтобы загрузить список аккаунтов с сервера.');
   const [usersLoading, setUsersLoading] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserRole, setNewUserRole] = useState<UserRole>('ученик');
+  const [createUserBusy, setCreateUserBusy] = useState(false);
   const [editingPermissionsUserId, setEditingPermissionsUserId] = useState<string | null>(null);
   const [permissionDraft, setPermissionDraft] = useState<PermissionOverride>({allow:[],deny:[]});
   const [permissionsLoading, setPermissionsLoading] = useState(false);
@@ -149,9 +155,29 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || `Ошибка сервера: ${response.status}`);
       setUsers(Array.isArray(result.users) ? result.users : []);
+      setIsOwner(result.isOwner === true);
       setUsersStatus(`Загружено аккаунтов: ${Array.isArray(result.users) ? result.users.length : 0}. Роли хранятся на сервере.`);
     } catch (e) { setUsersStatus(e instanceof Error ? e.message : 'Не удалось загрузить пользователей.'); setUsers([]); }
     finally { setUsersLoading(false); }
+  };
+  const createUser = async () => {
+    const name = newUserName.trim();
+    const email = newUserEmail.trim().toLowerCase();
+    if (name.length < 2 || name.length > 80) { setUsersStatus('Имя должно содержать от 2 до 80 символов.'); return; }
+    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) || email.length > 254) { setUsersStatus('Введите корректный email.'); return; }
+    if (newUserPassword.length < 8 || newUserPassword.length > 128) { setUsersStatus('Пароль должен содержать от 8 до 128 символов.'); return; }
+    setCreateUserBusy(true); setUsersStatus('Создаём аккаунт в D1…');
+    try {
+      const token = localStorage.getItem('katoba:auth:token') || '';
+      if (!token) throw new Error('Войдите под разрешённым администраторским аккаунтом.');
+      const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'admin-user-create', name, email, password: newUserPassword, role: isOwner ? newUserRole : 'ученик' }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Ошибка сервера: ' + response.status);
+      setNewUserName(''); setNewUserEmail(''); setNewUserPassword(''); setNewUserRole('ученик');
+      setUsersStatus('Аккаунт ' + (result.user?.email || email) + ' создан в базе D1.');
+      await loadUsers();
+    } catch (e) { setUsersStatus(e instanceof Error ? e.message : 'Не удалось создать аккаунт.'); }
+    finally { setCreateUserBusy(false); }
   };
   const loadAudit = async () => {
     let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
