@@ -129,7 +129,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const password = typeof body.password === 'string' ? body.password : '';
     const user = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version,premium_until,premium_lifetime FROM users WHERE email = ?').bind(email).first<UserRow>();
     if (!user?.password_hash || !(await verifyPassword(password, user.password_hash))) return fail('Неверный email или пароль.', 401);
+    await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'login',null,0).run();
     return json(await issue(user, env));
+  }
+  if (action === 'activity-track') {
+    const user = await authUser(request, env); if (!user) return fail('Сессия истекла. Войдите снова.',401);
+    const eventType = typeof body.eventType === 'string' ? body.eventType : '';
+    if (!['page_view','heartbeat','action'].includes(eventType)) return fail('Недопустимый тип события.');
+    const details = typeof body.details === 'string' ? body.details.slice(0,120) : null;
+    const duration = eventType === 'heartbeat' && Number.isInteger(body.durationSeconds) ? Math.min(120, Math.max(0, body.durationSeconds)) : 0;
+    await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,eventType,details,duration).run();
+    return json({saved:true});
   }
   if (action === 'password-reset-request') {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -279,7 +289,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!user) return fail('Не удалось войти через Google.',500);
     return json({ ...(await issue(user, env)), created });
   }
-  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete' || action === 'admin-panel-access-check') {
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete' || action === 'admin-panel-access-check' || action === 'admin-user-create' || action === 'admin-user-details') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
@@ -296,7 +306,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       'admin-content-load':'manage_content','admin-content-publish':'publish_content',
       'admin-announcement-get':'manage_announcements','admin-announcement-save':'manage_announcements','admin-announcement-clear':'manage_announcements',
       'admin-premium-set':'manage_premium','admin-user-sessions-reset':'reset_sessions',
-      'admin-user-permissions-get':'manage_permissions','admin-user-permissions-set':'manage_permissions','admin-user-delete':'delete_users','admin-panel-access-check':'admin_panel_access',
+      'admin-user-permissions-get':'manage_permissions','admin-user-permissions-set':'manage_permissions','admin-user-delete':'delete_users','admin-panel-access-check':'admin_panel_access','admin-user-create':'manage_users','admin-user-details':'manage_users',
     };
     const effectivePermission = async (user: UserRow, permissionId: string): Promise<boolean> => {
       if (env.ADMIN_EMAIL && user.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return true;
@@ -311,7 +321,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     };
     const requiredPermission = permissionForAction[action];
     if (requiredPermission && !await effectivePermission(actor, requiredPermission)) return fail('Недостаточно прав для этого действия.', 403);
-    if (['admin-user-role','admin-user-permissions-set','admin-user-delete'].includes(action) && !isOwner) return fail('Это действие доступно только владельцу Katoba.', 403);
+    if (['admin-user-role','admin-user-permissions-set','admin-user-delete','admin-user-details'].includes(action) && !isOwner) return fail('Это действие доступно только владельцу Katoba.', 403);
     if (action === 'admin-panel-access-check') return json({ allowed: true });
     if (action === 'admin-content-load') {
       if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
@@ -356,7 +366,38 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (action === 'admin-users-list') {
       const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at,premium_until,premium_lifetime FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
       const users = (rows.results ?? []).map((user: any) => ({ ...user, role: env.ADMIN_EMAIL && String(user.email ?? '').toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'владелец' : roleRu(String(user.role ?? 'ученик')), premium: Number(user.premium_lifetime ?? 0) === 1 || Number(user.premium_until ?? 0) > Math.floor(Date.now() / 1000) }));
-      return json({ users, total: users.length });
+      return json({ users, total: users.length, isOwner });
+    }
+    if (action === 'admin-user-create') {
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+      const requestedRole = typeof body.role === 'string' ? body.role : 'ученик';
+      if (name.length < 2 || name.length > 80) return fail('Имя должно содержать от 2 до 80 символов.');
+      if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) || email.length > 254) return fail('Введите корректный email.');
+      if (password.length < 8 || password.length > 128) return fail('Пароль должен содержать от 8 до 128 символов.');
+      if (!['ученик','редактор','администратор'].includes(requestedRole)) return fail('Недопустимая роль.');
+      if (!isOwner && requestedRole !== 'ученик') return fail('Администратор может создавать только аккаунты учеников.',403);
+      if (env.ADMIN_EMAIL && email === env.ADMIN_EMAIL.trim().toLowerCase()) return fail('Email владельца зарезервирован.',403);
+      const exists = await env.USERS_DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+      if (exists) return fail('Аккаунт с таким email уже существует.',409);
+      const id = crypto.randomUUID(); const hashed = await passwordHash(password);
+      try { await env.USERS_DB.prepare('INSERT INTO users (id,email,name,password_hash,role) VALUES (?,?,?,?,?)').bind(id,email,name,hashed,requestedRole === 'ученик' ? 'student' : requestedRole === 'редактор' ? 'editor' : 'admin').run(); }
+      catch { return fail('Не удалось создать аккаунт. Возможно, email уже используется.',409); }
+      await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'user_created',id,email,null,requestedRole).run();
+      await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),id,'account_created','Создан через админ-панель',0).run();
+      return json({saved:true,user:{id,email,name,role:requestedRole,hasPassword:true,googleLinked:false}},201);
+    }
+    if (action === 'admin-user-details') {
+      const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
+      if (!userId) return fail('Укажите пользователя.');
+      const target = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,created_at,premium_until,premium_lifetime FROM users WHERE id = ?').bind(userId).first<any>();
+      if (!target) return fail('Пользователь не найден.',404);
+      let profile: any = {};
+      try { profile = target.profile_json ? JSON.parse(target.profile_json) : {}; } catch { profile = { profileDataUnavailable: true }; }
+      const stats = await env.USERS_DB.prepare("SELECT COUNT(*) AS events, SUM(CASE WHEN event_type='login' THEN 1 ELSE 0 END) AS logins, SUM(duration_seconds) AS duration_seconds, MAX(created_at) AS last_seen FROM user_activity WHERE user_id = ?").bind(userId).first<any>();
+      const events = await env.USERS_DB.prepare('SELECT event_type,details,duration_seconds,created_at FROM user_activity WHERE user_id = ? ORDER BY created_at DESC LIMIT 100').bind(userId).run();
+      return json({user:{id:target.id,email:target.email,name:target.name,role:target.email.toLowerCase()===env.ADMIN_EMAIL.toLowerCase()?'владелец':roleRu(target.role),created_at:target.created_at,hasPassword:Boolean(target.password_hash),googleLinked:Boolean(target.google_sub),premium:Number(target.premium_lifetime??0)===1||Number(target.premium_until??0)>Math.floor(Date.now()/1000),premium_until:target.premium_until,premium_lifetime:Number(target.premium_lifetime??0)===1,phone:typeof profile.phone==='string'?profile.phone:null,country:typeof profile.country==='string'?profile.country:null,profile},stats:{events:Number(stats?.events??0),logins:Number(stats?.logins??0),duration_seconds:Number(stats?.duration_seconds??0),last_seen:stats?.last_seen??null},activity:events.results??[]});
     }
     if (action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set') {
       const userId = typeof body.userId === 'string' ? body.userId.trim() : '';
