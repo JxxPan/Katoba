@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LevelId, SECTIONS, SKILLS } from '../data/catalog';
+import { GOOGLE_CLIENT_ID } from '../config';
 import { bestStreakOf, iso, nextExam, streakOf, useApp } from '../store';
 import { useContent } from '../contentStore';
 import { Btn, Card, EmptyState, H } from '../components/ui';
@@ -27,7 +28,7 @@ export default function Profile() {
     });
     loadGoogle().then(g => {
       if (!alive || !container) return;
-      g.accounts.id.initialize({ client_id: (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '', callback: async (response: any) => {
+      g.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: async (response: any) => {
         if (!response?.credential) { setGoogleLinkError('Google не вернул токен авторизации.'); return; }
         let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* storage disabled */ }
         if (!token) { setGoogleLinkError('Сессия Katoba не найдена. Войдите повторно.'); return; }
