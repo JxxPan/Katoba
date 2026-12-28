@@ -285,10 +285,10 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
     const isOwner = actor.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase();
     const actorRole = roleRu(actor.role);
-    const permissionIds = ['manage_users','manage_roles','manage_permissions','delete_users','manage_premium','reset_sessions','view_audit','manage_content','publish_content','manage_announcements','manage_storage'];
+    const permissionIds = ['access_admin_panel','manage_users','manage_roles','manage_permissions','delete_users','manage_premium','reset_sessions','view_audit','manage_content','publish_content','manage_announcements','manage_storage'];
     const roleDefaults: Record<string, string[]> = {
       'ученик': [],
-      'редактор': ['manage_content','publish_content'],
+      'редактор': ['access_admin_panel','manage_content','publish_content'],
       'администратор': permissionIds.filter(id => !['manage_roles','manage_permissions','delete_users'].includes(id)),
     };
     const permissionForAction: Record<string, string> = {
@@ -366,7 +366,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (action === 'admin-user-permissions-get') {
         const raw = env.ADMIN_KV ? await env.ADMIN_KV.get('katoba:user-permissions:' + userId) : null;
         let permissions: {allow:string[];deny:string[]} = {allow:[],deny:[]};
-        try { const parsed = raw ? JSON.parse(raw) : {}; permissions = {allow:Array.isArray(parsed.allow) ? parsed.allow.filter((x:string)=>permissionIds.includes(x)) : [],deny:Array.isArray(parsed.deny) ? parsed.deny.filter((x:string)=>permissionIds.includes(x)) : []}; }
+        try { const parsed = raw ? JSON.parse(raw) : {}; permissions = {allow:Array.isArray(parsed.allow) ? parsed.allow.filter((x:unknown)=>typeof x==='string' && permissionIds.includes(x)) : [],deny:Array.isArray(parsed.deny) ? parsed.deny.filter((x:unknown)=>typeof x==='string' && permissionIds.includes(x)) : []}; }
         catch { return fail('Индивидуальные права повреждены.',500); }
         return json({userId,role:roleRu(target.role),permissions,rolePermissions:roleDefaults[roleRu(target.role)] ?? []});
       }
@@ -445,7 +445,18 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (action === 'session' || action === 'profile-get') {
     const user = await authUser(request, env); if (!user) return fail('Сессия истекла. Войдите снова.',401);
-    return json({ user: publicUser(user, env), profile: user.profile_json ? JSON.parse(user.profile_json) : null });
+    const isOwner = Boolean(env.ADMIN_EMAIL && user.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase());
+    const role = roleRu(user.role);
+    let adminPanelAccess = isOwner || role === 'администратор' || role === 'редактор';
+    if (!isOwner && env.ADMIN_KV) {
+      try {
+        const raw = await env.ADMIN_KV.get('katoba:user-permissions:' + user.id);
+        const overrides = raw ? JSON.parse(raw) : {};
+        if (Array.isArray(overrides.deny) && overrides.deny.includes('access_admin_panel')) adminPanelAccess = false;
+        else if (Array.isArray(overrides.allow) && overrides.allow.includes('access_admin_panel')) adminPanelAccess = true;
+      } catch { adminPanelAccess = false; }
+    }
+    return json({ user: publicUser(user, env), profile: user.profile_json ? JSON.parse(user.profile_json) : null, adminPanelAccess });
   }
   if (action === 'profile-save') {
     const user = await authUser(request, env); if (!user) return fail('Сессия истекла. Войдите снова.',401);
