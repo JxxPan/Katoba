@@ -15,6 +15,7 @@ import PracticeResult from './pages/PracticeResult';
 import Runner from './pages/Runner';
 import Review from './pages/Review';
 import Profile from './pages/Profile';
+import ProfileSettings from './pages/ProfileSettings';
 import Tools from './pages/Tools';
 import Prep from './pages/Prep';
 import Auth from './pages/Auth';
@@ -36,6 +37,7 @@ function Router() {
   if (a === 'stub' && b === 'vip') return <Premium />;
   if (a === 'stub' && ['about','contact','bug','community','privacy','terms'].includes(b)) return <ProjectPages page={b as 'about'|'contact'|'bug'|'community'|'privacy'|'terms'} />;
   if (a === 'review') return <Review sub={b} />;
+  if (a === 'profile' && b === 'settings') return <ProfileSettings />;
   if (a === 'profile') return <Profile />;
   if (a === 'premium') return <Premium />;
   if (a === 'tools') return <Tools id={b} />;
@@ -127,7 +129,7 @@ function AccountDropdown({ onLogout }: { onLogout: () => void }) {
           ['Мой прогресс и история тестов', 'profile'],
           ['Умное повторение', 'review'],
           ['Инструменты', 'tools'],
-          ['Настройки', 'profile'],
+          ['Настройки профиля', 'profile.settings'],
         ] as const).map(([label, view]) => <button key={label} role="menuitem" type="button" onClick={() => navigate(view)} className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm hover:bg-slate-50">{label}</button>)}
       </div>
       <div className="border-t border-slate-100 p-2">
