@@ -58,12 +58,6 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
   const [roleFilter, setRoleFilter] = useState<UserRole | 'все'>('все');
   const [usersStatus, setUsersStatus] = useState('Откройте вкладку, чтобы загрузить список аккаунтов с сервера.');
   const [usersLoading, setUsersLoading] = useState(false);
-  const [isOwner, setIsOwner] = useState(false);
-  const [newUserName, setNewUserName] = useState('');
-  const [newUserEmail, setNewUserEmail] = useState('');
-  const [newUserPassword, setNewUserPassword] = useState('');
-  const [newUserRole, setNewUserRole] = useState<UserRole>('ученик');
-  const [createUserBusy, setCreateUserBusy] = useState(false);
   const [editingPermissionsUserId, setEditingPermissionsUserId] = useState<string | null>(null);
   const [permissionDraft, setPermissionDraft] = useState<PermissionOverride>({allow:[],deny:[]});
   const [permissionsLoading, setPermissionsLoading] = useState(false);
@@ -155,29 +149,9 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || `Ошибка сервера: ${response.status}`);
       setUsers(Array.isArray(result.users) ? result.users : []);
-      setIsOwner(result.isOwner === true);
       setUsersStatus(`Загружено аккаунтов: ${Array.isArray(result.users) ? result.users.length : 0}. Роли хранятся на сервере.`);
     } catch (e) { setUsersStatus(e instanceof Error ? e.message : 'Не удалось загрузить пользователей.'); setUsers([]); }
     finally { setUsersLoading(false); }
-  };
-  const createUser = async () => {
-    const name = newUserName.trim();
-    const email = newUserEmail.trim().toLowerCase();
-    if (name.length < 2 || name.length > 80) { setUsersStatus('Имя должно содержать от 2 до 80 символов.'); return; }
-    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) || email.length > 254) { setUsersStatus('Введите корректный email.'); return; }
-    if (newUserPassword.length < 8 || newUserPassword.length > 128) { setUsersStatus('Пароль должен содержать от 8 до 128 символов.'); return; }
-    setCreateUserBusy(true); setUsersStatus('Создаём аккаунт в D1…');
-    try {
-      const token = localStorage.getItem('katoba:auth:token') || '';
-      if (!token) throw new Error('Войдите под разрешённым администраторским аккаунтом.');
-      const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action: 'admin-user-create', name, email, password: newUserPassword, role: isOwner ? newUserRole : 'ученик' }) });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || 'Ошибка сервера: ' + response.status);
-      setNewUserName(''); setNewUserEmail(''); setNewUserPassword(''); setNewUserRole('ученик');
-      setUsersStatus('Аккаунт ' + (result.user?.email || email) + ' создан в базе D1.');
-      await loadUsers();
-    } catch (e) { setUsersStatus(e instanceof Error ? e.message : 'Не удалось создать аккаунт.'); }
-    finally { setCreateUserBusy(false); }
   };
   const loadAudit = async () => {
     let token = ''; try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
@@ -347,17 +321,6 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
     {tab === 'users' && <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2"><input className={fieldClass} placeholder="Поиск ID, имени или email" value={query} onChange={(e) => { setQuery(e.target.value); }}/><select className={fieldClass} value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value as UserRole | 'все'); }}><option value="все">Все роли</option><option value="ученик">Ученик</option><option value="редактор">Редактор</option><option value="администратор">Администратор</option><option value="владелец">Владелец</option></select><button className={buttonClass} onClick={() => void loadUsers()} disabled={usersLoading}>{usersLoading ? 'Загрузка…' : 'Обновить список'}</button></div>
       <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">{usersStatus}</p>
-      <section className="space-y-3 rounded-xl border border-rose-200 bg-rose-50/50 p-4" aria-label="Создание пользовательского аккаунта">
-        <h3 className="font-semibold">Создать аккаунт пользователя</h3>
-        <p className="text-xs text-slate-600">{isOwner ? 'Владелец может создать ученика, редактора или администратора.' : 'Администратор может создавать аккаунты учеников. Назначение расширенных ролей доступно владельцу.'} Новый аккаунт будет записан в D1, пароль сохранится только в виде хеша.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm">Имя<input className={fieldClass + ' mt-1'} autoComplete="name" value={newUserName} onChange={e => setNewUserName(e.target.value)} maxLength={80} placeholder="Имя пользователя"/></label>
-          <label className="block text-sm">Email<input className={fieldClass + ' mt-1'} type="email" autoComplete="email" value={newUserEmail} onChange={e => setNewUserEmail(e.target.value)} maxLength={254} placeholder="user@example.com"/></label>
-          <label className="block text-sm">Пароль (не менее 8 символов)<input className={fieldClass + ' mt-1'} type="password" autoComplete="new-password" value={newUserPassword} onChange={e => setNewUserPassword(e.target.value)} minLength={8} maxLength={128} placeholder="Первоначальный пароль"/></label>
-          {isOwner ? <label className="block text-sm">Роль<select className={fieldClass + ' mt-1'} value={newUserRole} onChange={e => setNewUserRole(e.target.value as UserRole)}><option value="ученик">Ученик</option><option value="редактор">Редактор</option><option value="администратор">Администратор</option></select></label> : <div className="flex items-center rounded-lg border bg-white px-3 py-2 text-sm">Роль нового аккаунта: <b className="ml-1">Ученик</b></div>}
-        </div>
-        <button className={buttonClass} disabled={createUserBusy || usersLoading} onClick={() => void createUser()}>{createUserBusy ? 'Создаём аккаунт…' : 'Создать аккаунт'}</button>
-      </section>
       <section className="grid gap-3 md:grid-cols-3" aria-label="Описание ролей Katoba">
         
         <article className="rounded-xl border bg-white p-3"><h3 className="font-semibold">Ученик</h3><p className="mt-1 text-xs text-slate-600">Учится на курсах, проходит уроки и практику, использует профиль и личный прогресс. По умолчанию не имеет административных разрешений.</p></article>
