@@ -217,7 +217,7 @@ function AdminData({ onLock }: { onLock: () => void }) {
     <Card><b>Сброс к исходным данным</b><p className="mb-3 mt-1 text-sm text-slate-500">Все правки содержимого будут удалены, вернутся уроки, курсы и вопросы из исходной версии. Профиль пользователя не затрагивается.</p>
       <Confirm label="Сбросить содержимое к исходному" sure="Да, сбросить" onYes={() => { reset(); setMsg('Содержимое сброшено к исходным данным.'); }} />{msg && <p className="mt-2 text-sm text-emerald-700">{msg}</p>}</Card>
     <AdminSharedPinSettings />
-      <div className="mt-3"><Btn kind="ghost" onClick={onLock}>Заблокировать панель</Btn></div></Card></div>;
+      <div className="mt-3"><Btn kind="ghost" onClick={onLock}>Заблокировать панель</Btn></div></div>;
 }
 
 /* ---------- Обзор админ-панели ---------- */
