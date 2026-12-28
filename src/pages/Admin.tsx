@@ -4,7 +4,7 @@ import { SECTIONS } from '../data/catalog';
 import { useApp, nextExam } from '../store';
 import { useContentApi } from '../contentStore';
 import { KEYS, envelope, kv, migrateUser, parseEnvelope } from '../storage';
-import { ADMIN_PIN_HASH } from '../config';
+
 import { Btn, Card, Chip, H } from '../components/ui';
 import { Confirm, Field, Fields, blank } from '../admin/Form';
 import JsonBox from '../admin/JsonBox';
@@ -63,23 +63,38 @@ async function hashPin(pin: string): Promise<string> {
 }
 
 function AdminGate({ onOk }: { onOk: () => void }) {
-  const [g, setG] = useState<Guard>(readGuard); const [pin, setPin] = useState(''); const [err, setErr] = useState('');
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
+  const [pin, setPin] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const field = 'mt-1 block w-full rounded-lg border px-3 py-2';
-  const enter = () => { kv.del(TRIES); setOpen(true); onOk(); };
-  const save = async () => { if (pin.length < 4 || pin.length > 12) return setErr('PIN-код должен содержать от 4 до 12 символов.'); const next: Guard = { mode: 'pin', hash: await hashPin(pin) }; kv.set(KEYS.admin, JSON.stringify(next)); setG(next); enter(); };
-  const check = async () => {
-    const left = lockLeft(); if (left > 0) return setErr(`Слишком много попыток. Повторите через ${left} с.`);
-    try { if (g?.mode === 'pin' && (await hashPin(pin)) === g.hash) return enter(); } catch (e: any) { return setErr(e.message); }
-    noteFail(); setPin(''); const after = lockLeft(); setErr(after > 0 ? `Слишком много попыток. Повторите через ${after} с.` : 'Неверный PIN-код.');
+  const request = async (action: string, extra: Record<string, unknown> = {}) => {
+    const token = localStorage.getItem('katoba:auth:token') || '';
+    const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ action, ...extra }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Не удалось выполнить запрос.');
+    return data;
   };
-  return <Card className="katoba-admin-gate mx-auto max-w-md"><H sub="Закрытый раздел для владельца сайта.">Вход для администратора</H>
-    {g === null ? <div className="space-y-3"><p className="text-sm">Первый вход. Задайте PIN-код: без него панель не откроется.</p>
-      <label className="block text-sm">Новый PIN-код (4–12 символов)<input type="password" value={pin} onChange={e => { setPin(e.target.value); setErr(''); }} className={field} /></label>
-      {err && <p className="text-sm text-rose-600">{err}</p>}<Btn className="w-full" onClick={save}>Задать PIN-код и войти</Btn>
-      {isDev() && <Btn kind="ghost" className="w-full" onClick={() => { const next: Guard = { mode: 'local' }; kv.set(KEYS.admin, JSON.stringify(next)); setG(next); enter(); }}>Локальный режим для разработки (без PIN-кода)</Btn>}</div>
-    : g.mode === 'pin' ? <div className="space-y-3"><label className="block text-sm">PIN-код<input type="password" value={pin} onChange={e => { setPin(e.target.value); setErr(''); }} onKeyDown={e => e.key === 'Enter' && check()} className={field} /></label>
-      {err && <p className="text-sm text-rose-600">{err}</p>}<Btn className="w-full" onClick={check}>Войти</Btn></div>
-    : <div className="space-y-3"><p className="text-sm text-slate-600">Включён локальный режим для разработки: PIN-код не нужен. На рабочем сайте этот режим отключается, задайте PIN-код во вкладке «Данные и защита».</p><Btn className="w-full" onClick={enter}>Войти</Btn></div>}</Card>;
+  useEffect(() => { let alive = true; request('admin-pin-status').then(data => { if (alive) { setConfigured(data.configured === true); setIsOwner(data.isOwner === true); } }).catch(e => { if (alive) setErr(e instanceof Error ? e.message : 'Не удалось проверить пароль.'); }); return () => { alive = false; }; }, []);
+  const submit = async () => {
+    if (pin.length < 8 || pin.length > 128) return setErr('Общий пароль должен содержать от 8 до 128 символов.');
+    setBusy(true); setErr('');
+    try {
+      if (!configured && isOwner) await request('admin-pin-set', { pin });
+      else await request('admin-pin-verify', { pin });
+      setOpen(true); onOk();
+    } catch (e) { setErr(e instanceof Error ? e.message : 'Ошибка проверки пароля.'); }
+    finally { setBusy(false); }
+  };
+  return <Card className="katoba-admin-gate mx-auto max-w-md"><H sub="Общий пароль для пользователей, которым разрешён вход.">Вход для администратора</H>
+    {configured === null ? <p className="text-sm text-slate-500">Проверяем настройку общего пароля…</p> :
+      !configured && !isOwner ? <p className="text-sm">Общий пароль ещё не установлен владельцем Katoba. Обратитесь к владельцу; PIN на вашем устройстве создавать не нужно.</p> :
+      <div className="space-y-3"><p className="text-sm">{!configured ? 'Первый вход владельца: установите единый пароль (не менее 8 символов). Он будет использоваться всеми пользователями с разрешением на админ-панель.' : 'Введите единый пароль админ-панели.'}</p>
+        <label className="block text-sm">{!configured ? 'Новый общий пароль' : 'Общий пароль'}<input type="password" autoComplete="current-password" value={pin} onChange={e => { setPin(e.target.value); setErr(''); }} onKeyDown={e => e.key === 'Enter' && void submit()} className={field} /></label>
+        {err && <p className="text-sm text-rose-600">{err}</p>}<Btn className="w-full" disabled={busy} onClick={() => void submit()}>{busy ? 'Проверяем…' : !configured ? 'Установить пароль и войти' : 'Войти'}</Btn></div>}
+    {err && configured === null && <p className="mt-2 text-sm text-rose-600">{err}</p>}
+  </Card>;
 }
 
 /* ---------- Редактор уроков ---------- */
