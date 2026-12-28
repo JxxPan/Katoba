@@ -103,6 +103,10 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
     try { localStorage.removeItem(TEST_BOT_PROFILE_PREFIX + id); } catch { /* локальный профиль недоступен */ }
     setStatus('Тестовый бот удалён. Реальные аккаунты не затронуты.');
   };
+  const resetTestBot = (id: string) => {
+    try { localStorage.removeItem(TEST_BOT_PROFILE_PREFIX + id); setStatus('Прогресс бота сброшен. Новый профиль создастся при следующем запуске.'); }
+    catch { setStatus('Не удалось сбросить тестовый профиль: хранилище недоступно.'); }
+  };
   const launchTestBot = (bot: TestBot) => {
     const now = new Date();
     const profile = {
@@ -111,7 +115,7 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
       days: [], done: [], review: [], mistakes: [], attempts: [], furigana: true, compact: false, reviewed: {},
     };
     try {
-      localStorage.setItem(TEST_BOT_PROFILE_PREFIX + bot.id, JSON.stringify(profile));
+      if (!localStorage.getItem(TEST_BOT_PROFILE_PREFIX + bot.id)) localStorage.setItem(TEST_BOT_PROFILE_PREFIX + bot.id, JSON.stringify(profile));
       const realToken = localStorage.getItem('katoba:auth:token');
       if (realToken) sessionStorage.setItem('katoba:test-bot:paused-auth-token', realToken);
       localStorage.removeItem('katoba:auth:token');
@@ -374,7 +378,7 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
         <div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto font-semibold">Сохранённые боты ({testBots.length})</h3><button className={buttonClass} onClick={() => { testBots.forEach(bot => { try { localStorage.removeItem(TEST_BOT_PROFILE_PREFIX + bot.id); } catch { /* best effort */ } }); setTestBots([]); saveLocal(TEST_BOTS_KEY, []); setStatus('Список тестовых ботов и их профили очищены.'); }}>Очистить список</button></div>
         {testBots.length === 0 ? <p className="rounded-xl border border-dashed p-5 text-center text-sm text-slate-500">Пока нет тестовых ботов. Создайте первый профиль выше.</p> : testBots.map(bot => <article key={bot.id} className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-3">
           <div className="min-w-0 flex-1"><b className="block truncate">{bot.name}</b><p className="text-xs text-slate-500">{bot.role} · {bot.level} · {bot.premium ? 'Premium' : 'Без Premium'}</p><p className="text-[11px] text-slate-400">Локальный профиль · не аккаунт D1</p></div>
-          <button className={buttonClass} onClick={() => launchTestBot(bot)}>Запустить</button><button className={buttonClass + ' border-rose-200 text-rose-700'} onClick={() => removeTestBot(bot.id)}>Удалить</button>
+          <button className={buttonClass} onClick={() => launchTestBot(bot)}>Запустить</button><button className={buttonClass} onClick={() => resetTestBot(bot.id)}>Сбросить прогресс</button><button className={buttonClass + ' border-rose-200 text-rose-700'} onClick={() => removeTestBot(bot.id)}>Удалить</button>
         </article>)}
       </div>
     </section>}
