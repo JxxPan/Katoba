@@ -219,6 +219,17 @@ async function handle(request: Request, env: Env): Promise<Response> {
     } catch { return fail('Этот email уже используется другим аккаунтом.', 409); }
     return json({ message: 'Email изменён. Войдите в Katoba с новым адресом.' });
   }
+  if (action === 'google-unlink') {
+    const actor = await authUser(request, env);
+    if (!actor) return fail('Сессия истекла. Войдите повторно.', 401);
+    if (!actor.google_sub) return fail('Google уже отвязан от аккаунта.', 409);
+    // Keep an alternative sign-in method so the user cannot lock themselves out.
+    if (!actor.password_hash) return fail('Сначала создайте пароль в настройках профиля, чтобы сохранить альтернативный способ входа.', 409);
+    await env.USERS_DB.prepare('UPDATE users SET google_sub = NULL, auth_version = auth_version + 1 WHERE id = ? AND google_sub = ?').bind(actor.id, actor.google_sub).run();
+    const refreshed = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version,premium_until,premium_lifetime FROM users WHERE id = ?').bind(actor.id).first<UserRow>();
+    if (!refreshed || refreshed.google_sub) return fail('Не удалось отвязать Google. Повторите попытку.', 409);
+    return json(await issue(refreshed, env));
+  }
   if (action === 'google-link') {
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите в Katoba по email и паролю, затем повторите привязку.', 401);
