@@ -128,7 +128,7 @@ async function adminInvoke(actor, action, options = {}) {
   const kv = options.kv ?? { async get() { return null; }, async put() {}, async delete() {} };
   return invoke(request, {
     USERS_DB: options.db ?? mockDb(actor), AUTH_SECRET: secret, GOOGLE_CLIENT_ID: '',
-    ADMIN_EMAIL: 'owner@katoba.test', ADMIN_KV: kv,
+    ADMIN_EMAIL: 'owner@katoba.test', ADMIN_KV: kv, ...(options.env ?? {}),
   });
 }
 
@@ -154,7 +154,7 @@ test('owner can request a password reset for a selected account and the email is
   let mailPayload = null;
   globalThis.fetch = async (_url, options) => { mailPayload = JSON.parse(options.body); return new Response(JSON.stringify({id:'resend-message-id'}),{status:200,headers:{'Content-Type':'application/json'}}); };
   try {
-    const { response, body } = await adminInvoke(owner,'admin-password-reset-request',{body:{userId:target.id},db});
+    const { response, body } = await adminInvoke(owner,'admin-password-reset-request',{body:{userId:target.id},db,env:{RESEND_API_KEY:'test-resend-key',RESEND_FROM:'Katoba <noreply@katoba.test>'}});
     assert.equal(response.status,200);
     assert.equal(body.sent,true);
     assert.match(body.message,/student@katoba.test/);
