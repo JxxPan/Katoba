@@ -470,7 +470,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       let profile: any = {};
       try { profile = target.profile_json ? JSON.parse(target.profile_json) : {}; } catch { profile = { profileDataUnavailable: true }; }
       const stats = await env.USERS_DB.prepare("SELECT COUNT(*) AS events, SUM(CASE WHEN event_type='login' THEN 1 ELSE 0 END) AS logins, SUM(duration_seconds) AS duration_seconds, MAX(created_at) AS last_seen FROM user_activity WHERE user_id = ?").bind(userId).first<any>();
-      const events = await env.USERS_DB.prepare('SELECT event_type,details,duration_seconds,created_at FROM user_activity WHERE user_id = ? ORDER BY created_at DESC LIMIT 100').bind(userId).run();
+      const events = await env.USERS_DB.prepare("SELECT event_type,details,duration_seconds,created_at FROM user_activity WHERE user_id = ? AND event_type IN ('login','logout') ORDER BY created_at DESC LIMIT 100").bind(userId).run();
       const rawPermissions = env.ADMIN_KV ? await env.ADMIN_KV.get('katoba:user-permissions:' + userId) : null;
       let permissionOverride: {allow:string[];deny:string[]} = {allow:[],deny:[]};
       try {
