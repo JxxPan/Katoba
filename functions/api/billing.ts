@@ -1,5 +1,5 @@
 interface D1Statement { bind(...values: unknown[]): D1Statement; first<T = Record<string, unknown>>(): Promise<T | null>; run(): Promise<unknown> }
-interface D1Database { prepare(sql: string): D1Statement }
+interface D1Database { prepare(sql: string): D1Statement; batch<T = unknown>(statements: D1Statement[]): Promise<T[]> }
 interface Env {
   USERS_DB: D1Database;
   AUTH_SECRET: string;
