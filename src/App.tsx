@@ -64,7 +64,10 @@ function Router() {
   if (a === 'tools') return <Tools id={b} />;
   if (a === 'prep' && b === 'vocabgames') return <WordGames />;
   if (a === 'prep') return <Prep skill={b} />;
-  if (a === 'auth') return <Auth />;
+  if (a === 'auth') {
+    try { if (sessionStorage.getItem('katoba:test-bot:active')) return <section className="mx-auto max-w-xl rounded-2xl border bg-white p-6 text-center"><h1 className="text-xl font-bold">Вход отключён в режиме тестового бота</h1><p className="mt-2 text-sm text-slate-600">Чтобы не создавать реальные аккаунты во время проверки, авторизация временно недоступна. Завершите тестовый режим и повторите действие.</p></section>; } catch { /* обычный режим */ }
+    return <Auth />;
+  }
   if (a === 'admin') return <AdminAccess />;
   if (a === 'stub') return <StubScreen k={b} />;
   return <Home />;
@@ -168,7 +171,16 @@ function AccountDropdown({ onLogout }: { onLogout: () => void }) {
 
 function Shell() {
   const [testBotMode, setTestBotMode] = useState(() => { try { return Boolean(sessionStorage.getItem('katoba:test-bot:active')); } catch { return false; } });
-  const exitTestBot = () => { try { sessionStorage.removeItem('katoba:test-bot:active'); sessionStorage.removeItem('katoba:route:last'); } catch { /* best effort */ } setTestBotMode(false); window.location.hash = '#view=home'; window.location.reload(); };
+  const exitTestBot = () => {
+    try {
+      const pausedToken = sessionStorage.getItem('katoba:test-bot:paused-auth-token');
+      if (pausedToken) localStorage.setItem('katoba:auth:token', pausedToken);
+      sessionStorage.removeItem('katoba:test-bot:paused-auth-token');
+      sessionStorage.removeItem('katoba:test-bot:active');
+      sessionStorage.removeItem('katoba:route:last');
+    } catch { /* best effort */ }
+    setTestBotMode(false); window.location.hash = '#view=home'; window.location.reload();
+  };
   useEffect(() => { try { document.documentElement.setAttribute('data-theme', localStorage.getItem('katoba:theme') === 'dark' ? 'dark' : 'light'); } catch { document.documentElement.setAttribute('data-theme', 'light'); } }, []);
   // Проверяем сохранённую авторизацию при запуске, а не только при открытии экрана входа.
   useEffect(() => {
