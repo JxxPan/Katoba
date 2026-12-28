@@ -436,8 +436,20 @@ async function handle(request: Request, env: Env): Promise<Response> {
       try { profile = target.profile_json ? JSON.parse(target.profile_json) : {}; } catch { profile = { profileDataUnavailable: true }; }
       const stats = await env.USERS_DB.prepare("SELECT COUNT(*) AS events, SUM(CASE WHEN event_type='login' THEN 1 ELSE 0 END) AS logins, SUM(duration_seconds) AS duration_seconds, MAX(created_at) AS last_seen FROM user_activity WHERE user_id = ?").bind(userId).first<any>();
       const events = await env.USERS_DB.prepare('SELECT event_type,details,duration_seconds,created_at FROM user_activity WHERE user_id = ? ORDER BY created_at DESC LIMIT 100').bind(userId).run();
+      const rawPermissions = env.ADMIN_KV ? await env.ADMIN_KV.get('katoba:user-permissions:' + userId) : null;
+      let permissionOverride: {allow:string[];deny:string[]} = {allow:[],deny:[]};
+      try {
+        const parsed = rawPermissions ? JSON.parse(rawPermissions) : {};
+        permissionOverride = {
+          allow: Array.isArray(parsed.allow) ? parsed.allow.filter((x:unknown):x is string=>typeof x==='string' && permissionIds.includes(x)) : [],
+          deny: Array.isArray(parsed.deny) ? parsed.deny.filter((x:unknown):x is string=>typeof x==='string' && permissionIds.includes(x)) : [],
+        };
+      } catch { return fail('Индивидуальные права пользователя повреждены.',500); }
+      const targetRole = target.email.toLowerCase()===env.ADMIN_EMAIL.toLowerCase()?'владелец':roleRu(target.role);
+      const rolePermissions = roleDefaults[targetRole] ?? [];
       return json({
         user:{id:target.id,email:target.email,name:target.name,role:target.email.toLowerCase()===env.ADMIN_EMAIL.toLowerCase()?'владелец':roleRu(target.role),created_at:target.created_at,hasPassword:Boolean(target.password_hash),googleLinked:Boolean(target.google_sub),premium:Number(target.premium_lifetime??0)===1||Number(target.premium_until??0)>Math.floor(Date.now()/1000),premium_until:target.premium_until,premium_lifetime:Number(target.premium_lifetime??0)===1,phone:typeof profile.phone==='string'?profile.phone:null,country:typeof profile.country==='string'?profile.country:null},
+        permissions:{...permissionOverride,rolePermissions},
         profile:{
           level:typeof profile.level==='string'?profile.level:null,
           daysCount:Array.isArray(profile.days)?profile.days.length:0,
