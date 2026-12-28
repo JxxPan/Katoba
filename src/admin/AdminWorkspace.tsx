@@ -4,6 +4,10 @@ type Change = { id: string; createdAt: string; author: string; section: string; 
 type Note = { id: string; page: string; text: string; tags: string[]; done: boolean; updatedAt: string };
 type UserRole = 'ученик' | 'редактор' | 'администратор' | 'владелец';
 type UserAccess = { id: string; name: string; email: string; role: UserRole; created_at?: string; premium?: boolean; premium_until?: number | null; premium_lifetime?: number };
+type TestBot = { id: string; name: string; role: Exclude<UserRole, 'владелец'>; level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1'; premium: boolean; createdAt: string };
+const TEST_BOTS_KEY = 'katoba:test-bots';
+const TEST_BOT_PROFILE_PREFIX = 'katoba:test-bot:profile:';
+const TEST_BOT_ACTIVE_KEY = 'katoba:test-bot:active';
 type PermissionOverride = { allow: string[]; deny: string[] };
 const PERMISSIONS = [
   { id: 'admin_panel_access', title: 'Доступ в админ-панель', description: 'Разрешает вход и просмотр административного интерфейса Katoba. Отдельные действия внутри панели регулируются другими правами.' },
@@ -54,6 +58,11 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
   const [status, setStatus] = useState('Локальные данные доступны.');
   const [changes, setChanges] = useState<Change[]>(() => safeRead(CHANGES_KEY, []));
   const [notes, setNotes] = useState<Note[]>(() => safeRead(NOTES_KEY, []));
+  const [testBots, setTestBots] = useState<TestBot[]>(() => safeRead(TEST_BOTS_KEY, []));
+  const [newBotName, setNewBotName] = useState('');
+  const [newBotRole, setNewBotRole] = useState<Exclude<UserRole, 'владелец'>>('ученик');
+  const [newBotLevel, setNewBotLevel] = useState<TestBot['level']>('N5');
+  const [newBotPremium, setNewBotPremium] = useState(false);
   const [users, setUsers] = useState<UserAccess[]>([]);
   const [roleFilter, setRoleFilter] = useState<UserRole | 'все'>('все');
   const [usersStatus, setUsersStatus] = useState('Откройте вкладку, чтобы загрузить список аккаунтов с сервера.');
@@ -81,6 +90,34 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
   const draftChanged = draft !== sourceContent;
   const draftCount = changes.filter(c => c.status === 'draft').length;
   const pendingNotes = notes.filter(n => !n.done).length;
+  const createTestBot = () => {
+    const name = newBotName.trim();
+    if (name.length < 2 || name.length > 40) { setStatus('Имя тестового бота должно содержать от 2 до 40 символов.'); return; }
+    const bot: TestBot = { id: crypto.randomUUID(), name, role: newBotRole, level: newBotLevel, premium: newBotPremium, createdAt: new Date().toISOString() };
+    const next = [...testBots, bot];
+    setTestBots(next); saveLocal(TEST_BOTS_KEY, next); setNewBotName(''); setStatus('Тестовый бот создан только в этом браузере.');
+  };
+  const removeTestBot = (id: string) => {
+    const next = testBots.filter(bot => bot.id !== id);
+    setTestBots(next); saveLocal(TEST_BOTS_KEY, next);
+    try { localStorage.removeItem(TEST_BOT_PROFILE_PREFIX + id); } catch { /* локальный профиль недоступен */ }
+    setStatus('Тестовый бот удалён. Реальные аккаунты не затронуты.');
+  };
+  const launchTestBot = (bot: TestBot) => {
+    const now = new Date();
+    const profile = {
+      schema: 2, updatedAt: now.toISOString(), level: bot.level, tab: 'home', view: 'home',
+      account: { id: 'test-bot-' + bot.id, name: bot.name, email: bot.id + '@test.katoba.local', role: bot.role, premium: bot.premium, premiumUntil: bot.premium ? Math.floor(now.getTime() / 1000) + 30 * 86400 : null, premiumLifetime: false, googleLinked: false, hasPassword: false },
+      days: [], done: [], review: [], mistakes: [], attempts: [], furigana: true, compact: false, reviewed: {},
+    };
+    try {
+      localStorage.setItem(TEST_BOT_PROFILE_PREFIX + bot.id, JSON.stringify(profile));
+      sessionStorage.setItem(TEST_BOT_ACTIVE_KEY, bot.id);
+      sessionStorage.setItem('katoba:route:last', 'home');
+      window.location.hash = '#view=home';
+      window.location.reload();
+    } catch { setStatus('Не удалось запустить бота: браузер заблокировал локальное хранилище.'); }
+  };
   const exportBackup = () => {
     const fileDrafts: Record<string, string> = {};
     try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key?.startsWith('katoba:file-draft:')) { const value = localStorage.getItem(key); if (value !== null) fileDrafts[key] = value; } } } catch { /* экспортируем доступные локальные данные */ }
@@ -313,9 +350,31 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
   };
   const addNote = () => { if (!noteText.trim()) return; setNotesPersist([{ id: crypto.randomUUID(), page: pageKey, text: noteText.trim(), tags: noteTags.split(',').map(t => t.trim()).filter(Boolean), done: false, updatedAt: new Date().toISOString() }, ...notes]); setNoteText(''); setNoteTags(''); setStatus('Заметка сохранена локально.'); };
   return <section className="space-y-4 rounded-3xl border border-stone-200 bg-stone-50/70 p-3 text-stone-900 shadow-sm sm:p-5">
-    <div className="katoba-admin-workspace-head"><div className="katoba-admin-workspace-title"><span className="katoba-admin-eyebrow">KATOBA / SYSTEM</span><h2>Рабочая область администратора</h2><p>Инструменты управления, содержимым и системными данными.</p></div><div className="katoba-admin-workspace-actions"><button className={buttonClass} onClick={exportBackup}>↓ Резервная копия</button><button className={buttonClass} onClick={importBackup}>↑ Восстановить</button><button className={buttonClass} onClick={() => void saveCloudBackup()}>☁ Сохранить в облако</button><button className={buttonClass} onClick={() => void restoreCloudBackup()}>↻ Восстановить из облака</button></div></div><nav className="katoba-admin-workspace-tabs" aria-label="Разделы рабочей области">{(['files','users','changes','notes','audit','notifications'] as const).map(t => <button key={t} aria-current={tab === t ? 'page' : undefined} className={tab === t ? 'active' : ''} onClick={() => { setTab(t); if (t === 'users') void loadUsers(); if (t === 'audit') void loadAudit(); if (t === 'notifications') void loadAnnouncement(); }}>{({files:'Файлы',users:'Пользователи',changes:'Изменения',notes:'Заметки',audit:'Журнал действий',notifications:'Оповещения'})[t]}</button>)}</nav>
+    <div className="katoba-admin-workspace-head"><div className="katoba-admin-workspace-title"><span className="katoba-admin-eyebrow">KATOBA / SYSTEM</span><h2>Рабочая область администратора</h2><p>Инструменты управления, содержимым и системными данными.</p></div><div className="katoba-admin-workspace-actions"><button className={buttonClass} onClick={exportBackup}>↓ Резервная копия</button><button className={buttonClass} onClick={importBackup}>↑ Восстановить</button><button className={buttonClass} onClick={() => void saveCloudBackup()}>☁ Сохранить в облако</button><button className={buttonClass} onClick={() => void restoreCloudBackup()}>↻ Восстановить из облака</button></div></div><nav className="katoba-admin-workspace-tabs" aria-label="Разделы рабочей области">{(['files','users','test-bots','changes','notes','audit','notifications'] as const).map(t => <button key={t} aria-current={tab === t ? 'page' : undefined} className={tab === t ? 'active' : ''} onClick={() => { setTab(t); if (t === 'users') void loadUsers(); if (t === 'audit') void loadAudit(); if (t === 'notifications') void loadAnnouncement(); }}>{({files:'Файлы',users:'Пользователи','test-bots':'Тестовые боты',changes:'Изменения',notes:'Заметки',audit:'Журнал действий',notifications:'Оповещения'})[t]}</button>)}</nav>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4"><div className="rounded-2xl border border-stone-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-500">Файлов проекта</p><b className="text-lg">{files.length}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Черновиков</p><b className="text-lg">{draftCount}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Заметок в работе</p><b className="text-lg">{pendingNotes}</b></div><div className="rounded-xl border bg-slate-50 p-3"><p className="text-xs text-slate-500">Аккаунтов из D1</p><b className="text-lg">{users.length}</b></div></div>
     <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600" role="status" aria-live="polite">{status}</div>
+    {tab === 'test-bots' && <section className="space-y-4">
+      <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+        <b>Изолированный режим проверки.</b> Боты и их прогресс хранятся только в локальном хранилище этого браузера. Они не создают аккаунты в D1, не получают настоящие серверные права и не меняют данные реальных пользователей. Роль администратора/редактора здесь — только тестовая метка интерфейса; защищённые API продолжают проверять вашу настоящую сессию.
+      </div>
+      <div className="rounded-xl border bg-white p-4">
+        <h3 className="font-semibold">Создать тестового бота</h3>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">Имя профиля<input className={fieldClass + ' mt-1'} value={newBotName} maxLength={40} onChange={e => setNewBotName(e.target.value)} placeholder="Например, Ученик N5"/></label>
+          <label className="text-sm">Тестовая роль<select className={fieldClass + ' mt-1'} value={newBotRole} onChange={e => setNewBotRole(e.target.value as Exclude<UserRole, 'владелец'>)}><option value="ученик">Ученик</option><option value="редактор">Редактор (тест)</option><option value="администратор">Администратор (тест)</option></select></label>
+          <label className="text-sm">Уровень JLPT<select className={fieldClass + ' mt-1'} value={newBotLevel} onChange={e => setNewBotLevel(e.target.value as TestBot['level'])}>{(['N5','N4','N3','N2','N1'] as const).map(level => <option key={level} value={level}>{level}</option>)}</select></label>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={newBotPremium} onChange={e => setNewBotPremium(e.target.checked)}/>Premium на 30 дней</label>
+        </div>
+        <button className={buttonClass + ' mt-3'} onClick={createTestBot} disabled={newBotName.trim().length < 2}>Создать бота</button>
+      </div>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2"><h3 className="mr-auto font-semibold">Сохранённые боты ({testBots.length})</h3><button className={buttonClass} onClick={() => { setTestBots([]); saveLocal(TEST_BOTS_KEY, []); setStatus('Список тестовых ботов очищен.'); }}>Очистить список</button></div>
+        {testBots.length === 0 ? <p className="rounded-xl border border-dashed p-5 text-center text-sm text-slate-500">Пока нет тестовых ботов. Создайте первый профиль выше.</p> : testBots.map(bot => <article key={bot.id} className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-3">
+          <div className="min-w-0 flex-1"><b className="block truncate">{bot.name}</b><p className="text-xs text-slate-500">{bot.role} · {bot.level} · {bot.premium ? 'Premium' : 'Без Premium'}</p><p className="text-[11px] text-slate-400">Локальный профиль · не аккаунт D1</p></div>
+          <button className={buttonClass} onClick={() => launchTestBot(bot)}>Запустить</button><button className={buttonClass + ' border-rose-200 text-rose-700'} onClick={() => removeTestBot(bot.id)}>Удалить</button>
+        </article>)}
+      </div>
+    </section>}
     {tab === 'files' && <div className="grid gap-3 md:grid-cols-[minmax(12rem,0.8fr)_minmax(0,2fr)]">
       <div className="space-y-2"><input className={fieldClass} value={query} onChange={e => setQuery(e.target.value)} placeholder="Поиск по пути файла"/><div className="max-h-[28rem] overflow-auto rounded-lg border">{filteredFiles.map(f => <button key={f.path} className={`block w-full border-b px-3 py-2 text-left text-xs hover:bg-slate-50 ${selected === f.path ? 'bg-rose-50 font-semibold' : ''}`} onClick={() => { setSelected(f.path); setDraft(safeRead(`katoba:file-draft:${f.path}`, f.content)); }}>{f.path}</button>)}</div></div>
       <div className="space-y-2"><div className="flex flex-wrap items-center gap-2"><b className="mr-auto text-sm">{selected}</b><span className={draftChanged ? 'rounded-md bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800' : 'rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-800'}>{draftChanged ? 'Есть отличия от исходника' : 'Исходник без изменений'}</span><button className={buttonClass} onClick={() => setDraft(activeFile?.content ?? '')}>Сбросить</button><button className={buttonClass} onClick={() => { void navigator.clipboard.writeText(draft).then(() => setStatus('Содержимое скопировано.')).catch(() => setStatus('Не удалось скопировать.')); }}>Копировать</button><button className={buttonClass} onClick={saveFileDraft}>Сохранить черновик</button><button className={buttonClass} onClick={() => void loadCloudFile()}>Загрузить из облака</button><button className={buttonClass} onClick={() => void syncFile()}>Записать черновик в KV</button></div><textarea className={`${fieldClass} min-h-[28rem] font-mono text-xs`} spellCheck={false} value={draft} onChange={e => setDraft(e.target.value)}/><p className="text-xs text-slate-500">Строк: {draft.split('\n').length}. Редактор показывает исходники из src, но не изменяет файлы репозитория. «Сохранить черновик» хранит локальную копию в браузере; «Записать черновик в KV» сохраняет её в Cloudflare KV и не создаёт Git-коммит.</p></div>
