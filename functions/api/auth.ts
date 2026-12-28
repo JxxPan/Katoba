@@ -3,18 +3,18 @@ interface D1Stmt { bind(...values: unknown[]): D1Stmt; first<T = Record<string, 
 interface D1Database { prepare(sql: string): D1Stmt }
 interface Env { USERS_DB: D1Database; ADMIN_KV?: { get(key: string): Promise<string | null>; put(key: string, value: string): Promise<void>; delete(key: string): Promise<void> }; AUTH_SECRET: string; GOOGLE_CLIENT_ID: string; RESEND_API_KEY?: string; RESEND_FROM?: string; APP_URL?: string; ADMIN_EMAIL?: string }
 interface UserRow { id: string; email: string; name: string; password_hash: string | null; google_sub: string | null; profile_json: string | null; role: string; auth_version: number; premium_until: number | null; premium_lifetime: number }
-type UserPublic = { id: string; email: string; name: string; role: string; premium: boolean; premiumUntil: number | null; premiumLifetime: boolean }
+type UserPublic = { id: string; email: string; name: string; role: string; premium: boolean; premiumUntil: number | null; premiumLifetime: boolean; googleLinked: boolean; hasPassword: boolean }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 const fail = (message: string, status = 400) => json({ error: message }, status);
 const enc = new TextEncoder();
 const b64u = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 const fromB64u = (value: string) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
 const roleRu = (role: string): string => ({ student: 'ученик', editor: 'редактор', admin: 'администратор' }[role] ?? role);
-const publicUser = (u: UserRow, env?: Env): UserPublic => { const premiumLifetime = Number(u.premium_lifetime ?? 0) === 1; const premiumUntil = u.premium_until == null ? null : Number(u.premium_until); const premium = premiumLifetime || (premiumUntil !== null && premiumUntil > Math.floor(Date.now() / 1000)); return { id: u.id, email: u.email, name: u.name, role: env?.ADMIN_EMAIL && u.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'администратор' : roleRu(u.role), premium, premiumUntil, premiumLifetime }; };
+const publicUser = (u: UserRow, env?: Env): UserPublic => { const premiumLifetime = Number(u.premium_lifetime ?? 0) === 1; const premiumUntil = u.premium_until == null ? null : Number(u.premium_until); const premium = premiumLifetime || (premiumUntil !== null && premiumUntil > Math.floor(Date.now() / 1000)); return { id: u.id, email: u.email, name: u.name, role: env?.ADMIN_EMAIL && u.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'администратор' : roleRu(u.role), premium, premiumUntil, premiumLifetime, googleLinked: Boolean(u.google_sub), hasPassword: Boolean(u.password_hash) }; };
 async function passwordHash(password: string, salt?: Uint8Array) {
   const s = salt ?? crypto.getRandomValues(new Uint8Array(16));
   const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: s, iterations: 100000, hash: 'SHA-256' }, key, 256);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: s as BufferSource, iterations: 100000, hash: 'SHA-256' }, key, 256);
   return `pbkdf2$100000${b64u(s)}${b64u(new Uint8Array(bits))}`;
 }
 async function verifyPassword(password: string, stored: string) {
@@ -162,6 +162,62 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const hashed = await passwordHash(password);
     await env.USERS_DB.prepare('UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL, auth_version = auth_version + 1 WHERE id = ?').bind(hashed, user.id).run();
     return json({ message: 'Пароль изменён. Теперь войдите с новым паролем.' });
+  }
+  if (action === 'account-update-name') {
+    const actor = await authUser(request, env);
+    if (!actor) return fail('Сессия истекла. Войдите повторно.', 401);
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (name.length < 2 || name.length > 80) return fail('Никнейм должен содержать от 2 до 80 символов.');
+    await env.USERS_DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, actor.id).run();
+    const refreshed = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version,premium_until,premium_lifetime FROM users WHERE id = ?').bind(actor.id).first<UserRow>();
+    if (!refreshed) return fail('Не удалось обновить никнейм.', 500);
+    return json(await issue(refreshed, env));
+  }
+  if (action === 'password-change') {
+    const actor = await authUser(request, env);
+    if (!actor) return fail('Сессия истекла. Войдите повторно.', 401);
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+    if (actor.password_hash && !(await verifyPassword(currentPassword, actor.password_hash))) return fail('Текущий пароль указан неверно.', 401);
+    if (newPassword.length < 8 || newPassword.length > 128) return fail('Новый пароль должен содержать от 8 до 128 символов.');
+    const hashed = await passwordHash(newPassword);
+    await env.USERS_DB.prepare('UPDATE users SET password_hash = ?, auth_version = auth_version + 1 WHERE id = ?').bind(hashed, actor.id).run();
+    const refreshed = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version,premium_until,premium_lifetime FROM users WHERE id = ?').bind(actor.id).first<UserRow>();
+    if (!refreshed) return fail('Не удалось обновить пароль.', 500);
+    return json(await issue(refreshed, env));
+  }
+  if (action === 'email-change-request') {
+    const actor = await authUser(request, env);
+    if (!actor) return fail('Сессия истекла. Войдите повторно.', 401);
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    if (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email) || email.length > 254) return fail('Введите корректный email.');
+    if (email === actor.email.trim().toLowerCase()) return fail('Это уже email вашего аккаунта.');
+    if (env.ADMIN_EMAIL && email === env.ADMIN_EMAIL.trim().toLowerCase()) return fail('Этот адрес зарезервирован для администратора.', 403);
+    const exists = await env.USERS_DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{id:string}>();
+    if (exists) return fail('Этот email уже используется другим аккаунтом.', 409);
+    if (!env.RESEND_API_KEY || !env.RESEND_FROM) return fail('Подтверждение email пока не настроено на сервере.', 503);
+    const token = b64u(crypto.getRandomValues(new Uint8Array(32)));
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token)));
+    const tokenHash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+    const expires = Math.floor(Date.now() / 1000) + 1800;
+    await env.USERS_DB.prepare('UPDATE users SET email_change_token_hash = ?, email_change_expires_at = ?, pending_email = ? WHERE id = ?').bind(tokenHash, expires, email, actor.id).run();
+    const origin = (env.APP_URL || new URL(request.url).origin).replace(/\\/$/, '');
+    const verifyUrl = origin + '/#email-change=' + encodeURIComponent(token);
+    const sent = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: env.RESEND_FROM, to: [email], subject: 'Подтверждение нового email Katoba', text: 'Подтвердите новый адрес для Katoba по ссылке (действует 30 минут): ' + verifyUrl, html: '<p>Подтвердите новый адрес для Katoba. Ссылка действует 30 минут:</p><p><a href="' + verifyUrl + '">Подтвердить email</a></p>' }) });
+    if (!sent.ok) return fail('Не удалось отправить письмо. Проверьте настройки почтового сервиса.', 502);
+    return json({ message: 'Отправили письмо на новый адрес. Перейдите по ссылке, чтобы подтвердить смену email.' });
+  }
+  if (action === 'email-change-confirm') {
+    const token = typeof body.token === 'string' ? body.token : '';
+    if (token.length < 40 || token.length > 100) return fail('Ссылка подтверждения некорректна или истекла.');
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(token)));
+    const tokenHash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+    const actor = await env.USERS_DB.prepare('SELECT id,pending_email FROM users WHERE email_change_token_hash = ? AND email_change_expires_at > ?').bind(tokenHash, Math.floor(Date.now() / 1000)).first<{id:string;pending_email:string|null}>();
+    if (!actor?.pending_email) return fail('Ссылка подтверждения некорректна или истекла.');
+    try {
+      await env.USERS_DB.prepare('UPDATE users SET email = pending_email, pending_email = NULL, email_change_token_hash = NULL, email_change_expires_at = NULL, auth_version = auth_version + 1 WHERE id = ?').bind(actor.id).run();
+    } catch { return fail('Этот email уже используется другим аккаунтом.', 409); }
+    return json({ message: 'Email изменён. Войдите в Katoba с новым адресом.' });
   }
   if (action === 'google-link') {
     const actor = await authUser(request, env);
