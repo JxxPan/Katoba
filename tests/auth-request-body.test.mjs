@@ -143,6 +143,45 @@ test('admin actions require a valid authenticated session', async () => {
   assert.match(body.error, /Сессия истекла/i);
 });
 
+test('owner can request a password reset for a selected account and the email is sent', async () => {
+  const owner = makeUser('owner', 'owner@katoba.test');
+  const target = makeUser('student');
+  target.password_hash = 'pbkdf2$stored-hash';
+  let resetValues = [];
+  let auditValues = [];
+  const db = { prepare(sql) { let bound=[]; const stmt={bind(...values){bound=values;return stmt;},async first(){if(sql.includes('FROM users WHERE id = ?')) return bound[0]===owner.id?owner:bound[0]===target.id?target:null;return null;},async run(){if(sql.includes('SET reset_token_hash = ?')) resetValues=bound;if(sql.includes('INSERT INTO admin_audit_log'))auditValues=bound;return {success:true,results:[]};}};return stmt;} };
+  const originalFetch = globalThis.fetch;
+  let mailPayload = null;
+  globalThis.fetch = async (_url, options) => { mailPayload = JSON.parse(options.body); return new Response(JSON.stringify({id:'resend-message-id'}),{status:200,headers:{'Content-Type':'application/json'}}); };
+  try {
+    const { response, body } = await adminInvoke(owner,'admin-password-reset-request',{body:{userId:target.id},db});
+    assert.equal(response.status,200);
+    assert.equal(body.sent,true);
+    assert.match(body.message,/student@katoba.test/);
+    assert.deepEqual(mailPayload.to,[target.email]);
+    assert.match(mailPayload.html,/auth-reset=/);
+    assert.equal(resetValues[2],target.id);
+    assert.equal(auditValues[3],'password_reset_requested');
+    assert.equal(auditValues[4],target.id);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('administrator who is not owner cannot request password reset for another user', async () => {
+  const admin = makeUser('admin','admin@katoba.test');
+  const { response, body } = await adminInvoke(admin,'admin-password-reset-request',{body:{userId:'target-user'}});
+  assert.equal(response.status,403);
+  assert.match(body.error,/только владельцу/i);
+});
+
+test('owner password reset reports missing mail configuration instead of success', async () => {
+  const owner = makeUser('owner','owner@katoba.test');
+  const token = await bearerToken(owner);
+  const request = new Request('https://katoba.test/api/auth',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({action:'admin-password-reset-request',userId:'target-user'})});
+  const { response, body } = await invoke(request,{USERS_DB:mockDb(owner),AUTH_SECRET:'test-secret',GOOGLE_CLIENT_ID:'',ADMIN_EMAIL:'owner@katoba.test'});
+  assert.equal(response.status,503);
+  assert.match(body.error,/RESEND_API_KEY/i);
+});
+
 test('owner can read another user detailed card without exposing password hashes', async () => {
   const owner = makeUser('owner', 'owner@katoba.test');
   const target = makeUser('student');
