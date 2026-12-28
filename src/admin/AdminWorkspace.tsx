@@ -51,7 +51,7 @@ async function cloudRequest(action: 'read' | 'write', key: string, value?: unkno
 }
 
 export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { pageKey: string; initialTab?: 'files' | 'users' | 'changes' | 'notes' | 'audit' | 'notifications' }) {
-  const [tab, setTab] = useState<'files' | 'users' | 'changes' | 'notes' | 'audit' | 'notifications'>(initialTab);
+  const [tab, setTab] = useState<'files' | 'users' | 'test-bots' | 'changes' | 'notes' | 'audit' | 'notifications'>(initialTab);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(files[0]?.path ?? '');
   const [draft, setDraft] = useState(files[0]?.content ?? '');
