@@ -372,7 +372,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
       }
       if (!env.ADMIN_KV) return fail('Для индивидуальных прав необходимо подключить ADMIN_KV.',503);
       const allow = Array.isArray(body.allow) ? [...new Set(body.allow.filter((x:unknown):x is string=>typeof x==='string' && permissionIds.includes(x)))] : [];
-      const deny = Array.isArray(body.deny) ? [...new Set(body.deny.filter((x:unknown):x is string=>typeof x==='string' && permissionIds.includes(x)))].filter((x:string)=>!allow.includes(x)) : [];
+      const denyValues: string[] = Array.isArray(body.deny) ? body.deny.filter((x:unknown): x is string => typeof x === 'string' && permissionIds.includes(x)) : [];
+      const deny = [...new Set(denyValues)].filter(x => !allow.includes(x));
       if (allow.length + deny.length > permissionIds.length) return fail('Список разрешений некорректен.');
       const payload = {allow,deny,updatedAt:new Date().toISOString(),updatedBy:actor.email};
       await env.ADMIN_KV.put('katoba:user-permissions:' + userId,JSON.stringify(payload));
