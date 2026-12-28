@@ -27,7 +27,7 @@ function applyAuth(result: AuthResult, patch: (p: any) => void, localProfile: an
 export default function Auth() {
   const { s, patch, go } = useApp(); const [mode, setMode] = useState<'in' | 'up' | 'reset-request' | 'reset-confirm'>('in'); const [resetToken, setResetToken] = useState(''); const [resetPassword, setResetPassword] = useState(''); const [notice, setNotice] = useState('');
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [checking, setChecking] = useState(true); const googleButtonRef = useRef<HTMLDivElement>(null);
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [checking, setChecking] = useState(true); const googleButtonRef = useRef<HTMLDivElement>(null); const profileRef = useRef(s); profileRef.current = s;
   async function requestReset() {
     setBusy(true); setErr(''); setNotice('');
     try { const result = await api('password-reset-request', { email: email.trim() }); setNotice(result.message || 'Проверьте почту: если аккаунт найден, письмо отправлено.'); }
@@ -75,7 +75,7 @@ export default function Auth() {
         if (!credentialResponse?.credential) { setErr('Google не вернул токен авторизации.'); return; }
         setBusy(true); setErr('');
         try {
-          const { account: _account, ...localProfile } = s;
+          const { account: _account, ...localProfile } = profileRef.current;
           const result = await api('google', { credential: credentialResponse.credential, profile: localProfile });
           applyAuth(result, patch, localProfile); go('profile');
         } catch (e: any) { setErr(e?.message || 'Не удалось войти через Google.'); }
@@ -84,7 +84,7 @@ export default function Auth() {
       g.accounts.id.renderButton(googleButtonRef.current, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', logo_alignment: 'left', width: Math.min(360, googleButtonRef.current.clientWidth || 360) });
     }).catch(() => { if (alive) setErr('Не удалось загрузить Google Sign-In. Проверьте подключение и блокировку сторонних скриптов.'); });
     return () => { alive = false; googleButtonRef.current?.replaceChildren(); };
-  }, [checking, mode, s.account, s, patch, go]);
+  }, [checking, mode, s.account, patch, go]);
   const switchMode = (m: 'in' | 'up') => { setMode(m); setErr(''); };
   function logout() { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignored */ } patch({ account: null }); setErr(''); }
   if (checking) return <Card className="mx-auto max-w-md"><p className="text-sm text-slate-500">Проверяем сессию…</p></Card>;
