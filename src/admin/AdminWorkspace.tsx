@@ -224,14 +224,18 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
     } catch (e) { setDetailsStatus(e instanceof Error ? e.message : 'Не удалось загрузить карточку.'); }
     finally { setDetailsLoading(false); }
   };
-  const sendPasswordReset = async (email: string) => {
+  const sendPasswordReset = async (userId: string) => {
     if (!isOwner) return;
-    setDetailsStatus('Отправляем запрос на безопасный сброс пароля…');
+    let token = '';
+    try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* хранилище недоступно */ }
+    if (!token) { setDetailsStatus('Сессия владельца не найдена. Войдите повторно и откройте карточку ещё раз.'); return; }
+    setDetailsStatus('Отправляем ссылку для сброса пароля…');
     try {
-      const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'password-reset-request', email }) });
+      const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'admin-password-reset-request', userId }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || `Ошибка сервера: ${response.status}`);
-      setDetailsStatus('Запрос обработан. Если для аккаунта доступен пароль и почтовая отправка настроена, пользователю отправлено письмо со ссылкой для сброса.');
+      if (result.sent !== true) throw new Error(result.message || 'Почтовый сервис не подтвердил отправку письма.');
+      setDetailsStatus(result.message || 'Письмо со ссылкой для сброса пароля отправлено.');
     } catch (e) { setDetailsStatus(e instanceof Error ? e.message : 'Не удалось отправить письмо для сброса пароля.'); }
   };
   const loadAudit = async () => {
@@ -439,7 +443,7 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
           <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">ID аккаунта</p><p className="mt-1 break-all text-sm font-semibold">{selectedUserDetails.user.id}</p></div>
           <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Email / логин</p><p className="mt-1 break-all text-sm font-semibold">{selectedUserDetails.user.email}</p></div>
           <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Регистрация</p><p className="mt-1 text-sm font-semibold">{selectedUserDetails.user.created_at ? new Date(selectedUserDetails.user.created_at).toLocaleString('ru-RU') : 'Нет данных'}</p></div>
-          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Пароль</p><p className="mt-1 text-sm font-semibold">{selectedUserDetails.user.hasPassword ? 'Установлен (значение скрыто)' : 'Не установлен'}</p>{selectedUserDetails.user.hasPassword && <button className={buttonClass+' mt-2'} onClick={()=>void sendPasswordReset(selectedUserDetails.user.email)}>Отправить письмо для сброса</button>}</div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Пароль</p><p className="mt-1 text-sm font-semibold">{selectedUserDetails.user.hasPassword ? 'Установлен (значение скрыто)' : 'Не установлен'}</p>{selectedUserDetails.user.hasPassword && <button className={buttonClass+' mt-2'} onClick={()=>void sendPasswordReset(selectedUserDetails.user.id)}>Отправить ссылку для сброса</button>}</div>
           <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Google</p><p className="mt-1 text-sm font-semibold">{selectedUserDetails.user.googleLinked ? 'Аккаунт привязан' : 'Не привязан'}</p></div>
           <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Роль</p><p className="mt-1 text-sm font-semibold">{selectedUserDetails.user.role}</p></div>
           <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Premium</p><p className="mt-1 text-sm font-semibold">{selectedUserDetails.user.premium ? (selectedUserDetails.user.premium_lifetime ? 'Бессрочный' : selectedUserDetails.user.premium_until ? 'До '+new Date(selectedUserDetails.user.premium_until*1000).toLocaleString('ru-RU') : 'Активен') : 'Не активен'}</p></div>
