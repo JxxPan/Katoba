@@ -209,6 +209,17 @@ test('owner can read another user detailed card without exposing password hashes
   assert.equal(JSON.stringify(body).includes('password_hash'), false);
 });
 
+test('authenticated logout writes a logout event to user activity', async () => {
+  const actor = makeUser('student');
+  let inserted = null;
+  const db = { prepare(sql) { let bound=[]; const stmt={bind(...values){bound=values;return stmt;},async first(){return actor;},async run(){if(sql.includes('INSERT INTO user_activity')) inserted=bound;return {success:true,results:[]};}};return stmt;} };
+  const { response, body } = await adminInvoke(actor, 'logout', { db });
+  assert.equal(response.status, 200);
+  assert.deepEqual(body, { saved: true });
+  assert.equal(inserted[1], actor.id);
+  assert.equal(inserted[2], 'logout');
+});
+
 test('heartbeat duration is calculated from server timestamps, not client input', async () => {
   const actor = makeUser('student');
   let inserted = null;
