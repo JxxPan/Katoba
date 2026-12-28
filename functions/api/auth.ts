@@ -289,7 +289,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!user) return fail('Не удалось войти через Google.',500);
     return json({ ...(await issue(user, env)), created });
   }
-  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete' || action === 'admin-panel-access-check' || action === 'admin-user-create' || action === 'admin-user-details') {
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete' || action === 'admin-panel-access-check' || action === 'admin-user-create' || action === 'admin-user-details' || action === 'admin-pin-status' || action === 'admin-pin-verify' || action === 'admin-pin-set') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
@@ -306,7 +306,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       'admin-content-load':'manage_content','admin-content-publish':'publish_content',
       'admin-announcement-get':'manage_announcements','admin-announcement-save':'manage_announcements','admin-announcement-clear':'manage_announcements',
       'admin-premium-set':'manage_premium','admin-user-sessions-reset':'reset_sessions',
-      'admin-user-permissions-get':'manage_permissions','admin-user-permissions-set':'manage_permissions','admin-user-delete':'delete_users','admin-panel-access-check':'admin_panel_access','admin-user-create':'manage_users','admin-user-details':'manage_users',
+      'admin-user-permissions-get':'manage_permissions','admin-user-permissions-set':'manage_permissions','admin-user-delete':'delete_users','admin-panel-access-check':'admin_panel_access','admin-pin-status':'admin_panel_access','admin-pin-verify':'admin_panel_access','admin-pin-set':'admin_panel_access','admin-user-create':'manage_users','admin-user-details':'manage_users',
     };
     const effectivePermission = async (user: UserRow, permissionId: string): Promise<boolean> => {
       if (env.ADMIN_EMAIL && user.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return true;
@@ -323,6 +323,37 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (requiredPermission && !await effectivePermission(actor, requiredPermission)) return fail('Недостаточно прав для этого действия.', 403);
     if (['admin-user-role','admin-user-permissions-set','admin-user-delete','admin-user-details'].includes(action) && !isOwner) return fail('Это действие доступно только владельцу Katoba.', 403);
     if (action === 'admin-panel-access-check') return json({ allowed: true });
+    if (action === 'admin-pin-status') {
+      if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
+      return json({ configured: Boolean(await env.ADMIN_KV.get('katoba:admin:shared-pin')), isOwner });
+    }
+    if (action === 'admin-pin-verify') {
+      if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
+      const pin = typeof body.pin === 'string' ? body.pin : '';
+      if (pin.length < 4 || pin.length > 128) return fail('Введите общий пароль админ-панели.');
+      const lockKey = 'katoba:admin:shared-pin:attempts:' + actor.id;
+      let state: { count?: number; until?: number } = {};
+      try { state = JSON.parse((await env.ADMIN_KV.get(lockKey)) || '{}'); } catch { state = {}; }
+      if (Number(state.until) > Date.now()) return fail('Слишком много попыток. Попробуйте позже.', 429);
+      const stored = await env.ADMIN_KV.get('katoba:admin:shared-pin');
+      if (!stored) return fail('Общий пароль ещё не установлен владельцем.', 409);
+      const valid = await verifyPassword(pin, stored);
+      if (!valid) {
+        const count = Number(state.count || 0) + 1;
+        await env.ADMIN_KV.put(lockKey, JSON.stringify(count >= 5 ? { count: 0, until: Date.now() + 60000 } : { count, until: 0 }));
+        return fail('Неверный общий пароль.', 401);
+      }
+      await env.ADMIN_KV.delete(lockKey);
+      return json({ valid: true });
+    }
+    if (action === 'admin-pin-set') {
+      if (!isOwner) return fail('Установить или изменить общий пароль может только владелец Katoba.', 403);
+      if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
+      const pin = typeof body.pin === 'string' ? body.pin : '';
+      if (pin.length < 8 || pin.length > 128) return fail('Общий пароль должен содержать от 8 до 128 символов.');
+      await env.ADMIN_KV.put('katoba:admin:shared-pin', await passwordHash(pin));
+      return json({ saved: true });
+    }
     if (action === 'admin-content-load') {
       if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
       const stored = await env.ADMIN_KV.get('katoba:published-content');
