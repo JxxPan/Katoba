@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [],
+    "noEmit": true
+  },
+  "include": [
+    "types/cloudflare-worker.d.ts",
+    "functions/api/**/*.ts",
+    "workers/**/*.ts"
+  ]
+}
