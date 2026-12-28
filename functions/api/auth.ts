@@ -484,7 +484,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (!userId || !['grant','lifetime','revoke'].includes(premiumAction)) return fail('Укажите аккаунт и допустимое действие Premium.');
       const target = await env.USERS_DB.prepare('SELECT id,email FROM users WHERE id = ?').bind(userId).first<{id:string;email:string}>();
       if (!target) return fail('Пользователь не найден.',404);
-      if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return fail('Premium владельца нельзя изменять.',403);
+      if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() && (!isOwner || target.id !== actor.id)) return fail('Premium владельца может изменять только сам владелец.',403);
       const now = Math.floor(Date.now() / 1000);
       if (premiumAction === 'grant') {
         const days = Number(body.days);
