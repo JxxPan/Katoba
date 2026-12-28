@@ -9,7 +9,7 @@ const fail = (message: string, status = 400) => json({ error: message }, status)
 const enc = new TextEncoder();
 const b64u = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 const fromB64u = (value: string) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - value.length % 4) % 4)), c => c.charCodeAt(0));
-const roleRu = (role: string): string => ({ student: 'ученик', editor: 'редактор', admin: 'администратор' }[role] ?? role);
+const roleRu = (role: string): string => ({ student: 'ученик', editor: 'редактор', admin: 'администратор', owner: 'владелец' }[role] ?? role);
 const publicUser = (u: UserRow, env?: Env): UserPublic => { const premiumLifetime = Number(u.premium_lifetime ?? 0) === 1; const premiumUntil = u.premium_until == null ? null : Number(u.premium_until); const premium = premiumLifetime || (premiumUntil !== null && premiumUntil > Math.floor(Date.now() / 1000)); return { id: u.id, email: u.email, name: u.name, role: env?.ADMIN_EMAIL && u.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'администратор' : roleRu(u.role), premium, premiumUntil, premiumLifetime, googleLinked: Boolean(u.google_sub), hasPassword: Boolean(u.password_hash) }; };
 async function passwordHash(password: string, salt?: Uint8Array) {
   const s = salt ?? crypto.getRandomValues(new Uint8Array(16));
@@ -284,11 +284,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
     const isOwner = actor.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase();
-    const permissionIds = ['manage_users','manage_roles','manage_permissions','delete_users','manage_premium','reset_sessions','view_audit','manage_content','publish_content','manage_announcements','manage_storage'];
+    const permissionIds = ['admin_panel_access','manage_users','manage_roles','manage_permissions','delete_users','manage_premium','reset_sessions','view_audit','manage_content','publish_content','manage_announcements','manage_storage'];
     const roleDefaults: Record<string, string[]> = {
       'ученик': [],
-      'редактор': ['manage_content','publish_content'],
+      'редактор': ['admin_panel_access','manage_content','publish_content'],
       'администратор': permissionIds.filter(id => !['manage_roles','manage_permissions','delete_users'].includes(id)),
+      'владелец': permissionIds,
     };
     const permissionForAction: Record<string, string> = {
       'admin-users-list':'manage_users','admin-user-role':'manage_roles','admin-audit-list':'view_audit',
@@ -354,7 +355,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     }
     if (action === 'admin-users-list') {
       const rows = await env.USERS_DB.prepare('SELECT id,email,name,role,created_at,premium_until,premium_lifetime FROM users ORDER BY created_at DESC LIMIT 500').bind().run();
-      const users = (rows.results ?? []).map((user: any) => ({ ...user, role: env.ADMIN_EMAIL && String(user.email ?? '').toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'администратор' : roleRu(String(user.role ?? 'ученик')), premium: Number(user.premium_lifetime ?? 0) === 1 || Number(user.premium_until ?? 0) > Math.floor(Date.now() / 1000) }));
+      const users = (rows.results ?? []).map((user: any) => ({ ...user, role: env.ADMIN_EMAIL && String(user.email ?? '').toLowerCase() === env.ADMIN_EMAIL.toLowerCase() ? 'владелец' : roleRu(String(user.role ?? 'ученик')), premium: Number(user.premium_lifetime ?? 0) === 1 || Number(user.premium_until ?? 0) > Math.floor(Date.now() / 1000) }));
       return json({ users, total: users.length });
     }
     if (action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set') {
@@ -396,7 +397,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (!userId) return fail('Укажите аккаунт для сброса сессий.');
       const target = await env.USERS_DB.prepare('SELECT id,email FROM users WHERE id = ?').bind(userId).first<{id:string;email:string}>();
       if (!target) return fail('Пользователь не найден.',404);
-      if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() && !isOwner) return fail('Сбросить сессии владельца может только владелец системы.',403);
+      if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return fail('Сессии владельца защищены и не могут быть сброшены через админ-панель.',403);
       await env.USERS_DB.prepare('UPDATE users SET auth_version = auth_version + 1 WHERE id = ?').bind(userId).run();
       await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'user_sessions_reset',target.id,target.email,null,'sessions_invalidated').run();
       return json({saved:true,userId,sessionsInvalidated:true});
@@ -411,6 +412,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (!userId || !['grant','lifetime','revoke'].includes(premiumAction)) return fail('Укажите аккаунт и допустимое действие Premium.');
       const target = await env.USERS_DB.prepare('SELECT id,email FROM users WHERE id = ?').bind(userId).first<{id:string;email:string}>();
       if (!target) return fail('Пользователь не найден.',404);
+      if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return fail('Premium владельца нельзя изменять.',403);
       const now = Math.floor(Date.now() / 1000);
       if (premiumAction === 'grant') {
         const days = Number(body.days);
@@ -437,7 +439,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!id || !['ученик','редактор','администратор'].includes(role)) return fail('Укажите пользователя и допустимую роль.');
     const target = await env.USERS_DB.prepare('SELECT id,email FROM users WHERE id = ?').bind(id).first<{id:string;email:string}>();
     if (!target) return fail('Пользователь не найден.', 404);
-    if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase() && role !== 'администратор') return fail('Нельзя снять роль владельца системы.', 403);
+    if (target.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return fail('Роль владельца нельзя изменять, включая самим владельцем.', 403);
     const previous = await env.USERS_DB.prepare('SELECT role FROM users WHERE id = ?').bind(id).first<{role:string}>();
     await env.USERS_DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(role, id).run();
     await env.USERS_DB.prepare('INSERT INTO admin_audit_log (id,actor_id,actor_email,action,target_id,target_email,old_role,new_role) VALUES (?,?,?,?,?,?,?,?)').bind(crypto.randomUUID(),actor.id,actor.email,'user_role_changed',target.id,target.email,previous ? roleRu(previous.role) : null,role).run();
