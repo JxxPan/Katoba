@@ -163,6 +163,28 @@ async function handle(request: Request, env: Env): Promise<Response> {
     await env.USERS_DB.prepare('UPDATE users SET password_hash = ?, reset_token_hash = NULL, reset_expires_at = NULL, auth_version = auth_version + 1 WHERE id = ?').bind(hashed, user.id).run();
     return json({ message: 'Пароль изменён. Теперь войдите с новым паролем.' });
   }
+  if (action === 'google-link') {
+    const actor = await authUser(request, env);
+    if (!actor) return fail('Сессия истекла. Войдите в Katoba по email и паролю, затем повторите привязку.', 401);
+    if (!env.GOOGLE_CLIENT_ID) return fail('Вход через Google ещё не настроен.', 503);
+    const credential = typeof body.credential === 'string' ? body.credential : '';
+    if (!credential || credential.length > 10000) return fail('Не получен токен Google.');
+    const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    if (!response.ok) return fail('Не удалось подтвердить токен Google.', 401);
+    const claims: any = await response.json();
+    if (claims.aud !== env.GOOGLE_CLIENT_ID || !['accounts.google.com','https://accounts.google.com'].includes(claims.iss) || claims.email_verified !== 'true' || !claims.sub || !claims.email) return fail('Токен Google не прошёл проверку.', 401);
+    const googleEmail = String(claims.email).trim().toLowerCase();
+    if (googleEmail !== actor.email.trim().toLowerCase()) return fail('Email Google не совпадает с email вашего аккаунта Katoba.', 409);
+    if (actor.google_sub && actor.google_sub !== String(claims.sub)) return fail('К аккаунту Katoba уже привязан другой Google-аккаунт. Обратитесь в поддержку.', 409);
+    const linked = await env.USERS_DB.prepare('SELECT id,email FROM users WHERE google_sub = ?').bind(String(claims.sub)).first<{id:string;email:string}>();
+    if (linked && linked.id !== actor.id) return fail('Этот Google-аккаунт уже привязан к другому аккаунту Katoba.', 409);
+    if (!actor.google_sub) {
+      await env.USERS_DB.prepare('UPDATE users SET google_sub = ? WHERE id = ? AND (google_sub IS NULL OR google_sub = ?)').bind(String(claims.sub), actor.id, String(claims.sub)).run();
+    }
+    const refreshed = await env.USERS_DB.prepare('SELECT id,email,name,password_hash,google_sub,profile_json,role,auth_version,premium_until,premium_lifetime FROM users WHERE id = ?').bind(actor.id).first<UserRow>();
+    if (!refreshed || refreshed.google_sub !== String(claims.sub)) return fail('Не удалось сохранить привязку Google. Повторите попытку.', 409);
+    return json({ linked: true, user: publicUser(refreshed, env) });
+  }
   if (action === 'google') {
     if (!env.GOOGLE_CLIENT_ID) return fail('Вход через Google ещё не настроен.', 503);
     const credential = typeof body.credential === 'string' ? body.credential : '';
