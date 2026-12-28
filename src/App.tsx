@@ -15,6 +15,7 @@ import PracticeResult from './pages/PracticeResult';
 import Runner from './pages/Runner';
 import Review from './pages/Review';
 import Profile from './pages/Profile';
+import ProfileSettings from './pages/ProfileSettings';
 import Tools from './pages/Tools';
 import Prep from './pages/Prep';
 import Auth from './pages/Auth';
@@ -36,6 +37,7 @@ function Router() {
   if (a === 'stub' && b === 'vip') return <Premium />;
   if (a === 'stub' && ['about','contact','bug','community','privacy','terms'].includes(b)) return <ProjectPages page={b as 'about'|'contact'|'bug'|'community'|'privacy'|'terms'} />;
   if (a === 'review') return <Review sub={b} />;
+  if (a === 'profile' && b === 'settings') return <ProfileSettings />;
   if (a === 'profile') return <Profile />;
   if (a === 'premium') return <Premium />;
   if (a === 'tools') return <Tools id={b} />;
@@ -127,7 +129,7 @@ function AccountDropdown({ onLogout }: { onLogout: () => void }) {
           ['Мой прогресс и история тестов', 'profile'],
           ['Умное повторение', 'review'],
           ['Инструменты', 'tools'],
-          ['Настройки', 'profile'],
+          ['Настройки профиля', 'profile.settings'],
         ] as const).map(([label, view]) => <button key={label} role="menuitem" type="button" onClick={() => navigate(view)} className="flex w-full items-center rounded-xl px-3 py-2.5 text-left text-sm hover:bg-slate-50">{label}</button>)}
       </div>
       <div className="border-t border-slate-100 p-2">
@@ -188,7 +190,7 @@ function Shell() {
   /** Скрытые входы в админ-панель: семь быстрых нажатий на название сайта или адрес со словом #admin. Нигде не отображаются. */
   const logo = () => { const now = Date.now(); taps.current = [...taps.current.filter(x => now - x < 4000), now]; if (taps.current.length >= 7) { taps.current = []; go('admin'); } else go('home'); };
   useEffect(() => {
-    const h = () => { if (location.hash.startsWith('#auth-reset=')) go('auth'); else if (location.hash === '#admin') { go('admin'); try { history.replaceState(null, '', location.pathname + location.search); } catch { /* запрещено средой */ } } else if (location.hash.startsWith('#view=')) { try { const view = decodeURIComponent(location.hash.slice(6)); if (view) go(view); } catch { go('home'); } } };
+    const h = () => { if (location.hash.startsWith('#auth-reset=')) go('auth'); else if (location.hash.startsWith('#email-change=')) go('profile.settings'); else if (location.hash === '#admin') { go('admin'); try { history.replaceState(null, '', location.pathname + location.search); } catch { /* запрещено средой */ } } else if (location.hash.startsWith('#view=')) { try { const view = decodeURIComponent(location.hash.slice(6)); if (view) go(view); } catch { go('home'); } } };
     h(); window.addEventListener('hashchange', h); window.addEventListener('popstate', h); return () => { window.removeEventListener('hashchange', h); window.removeEventListener('popstate', h); };
   }, []);
   const link = (id: string, ru: string) => <button key={id} onClick={() => go(id)} className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${s.tab === id ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>{ru}</button>;
