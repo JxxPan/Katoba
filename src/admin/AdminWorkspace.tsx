@@ -456,7 +456,7 @@ export default function AdminWorkspace({ pageKey, initialTab = 'files' }: { page
         </div>
         <div><h4 className="font-semibold">Активность аккаунта</h4><div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Входы</p><b>{selectedUserDetails.stats.logins}</b></div>
-          <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Время на сайте</p><b>{Math.floor(selectedUserDetails.stats.duration_seconds/3600)} ч {Math.floor((selectedUserDetails.stats.duration_seconds%3600)/60)} мин</b><p className="text-[11px] text-slate-500">Учёт активной вкладки</p></div>
+          <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Время на сайте</p><b>{Math.floor(selectedUserDetails.stats.duration_seconds/3600)} ч {Math.floor((selectedUserDetails.stats.duration_seconds%3600)/60)} мин</b><p className="text-[11px] text-slate-500">По серверным heartbeat видимой вкладки</p></div>
           <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">События</p><b>{selectedUserDetails.stats.events}</b></div>
           <div className="rounded-lg border p-3"><p className="text-xs text-slate-500">Последняя активность</p><b className="text-sm">{selectedUserDetails.stats.last_seen ? new Date(selectedUserDetails.stats.last_seen).toLocaleString('ru-RU') : 'Нет данных'}</b></div>
         </div>
