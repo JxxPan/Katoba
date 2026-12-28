@@ -201,7 +201,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const tokenHash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
     const expires = Math.floor(Date.now() / 1000) + 1800;
     await env.USERS_DB.prepare('UPDATE users SET email_change_token_hash = ?, email_change_expires_at = ?, pending_email = ? WHERE id = ?').bind(tokenHash, expires, email, actor.id).run();
-    const origin = (env.APP_URL || new URL(request.url).origin).replace(/\\/$/, '');
+    const origin = (env.APP_URL || new URL(request.url).origin).replace(/\/$/, '');
     const verifyUrl = origin + '/#email-change=' + encodeURIComponent(token);
     const sent = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: env.RESEND_FROM, to: [email], subject: 'Подтверждение нового email Katoba', text: 'Подтвердите новый адрес для Katoba по ссылке (действует 30 минут): ' + verifyUrl, html: '<p>Подтвердите новый адрес для Katoba. Ссылка действует 30 минут:</p><p><a href="' + verifyUrl + '">Подтвердить email</a></p>' }) });
     if (!sent.ok) return fail('Не удалось отправить письмо. Проверьте настройки почтового сервиса.', 502);
