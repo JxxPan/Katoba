@@ -132,6 +132,12 @@ async function handle(request: Request, env: Env): Promise<Response> {
     await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'login',null,0).run();
     return json(await issue(user, env));
   }
+  if (action === 'logout') {
+    const user = await authUser(request, env);
+    if (!user) return fail('Сессия истекла. Войдите снова.',401);
+    await env.USERS_DB.prepare('INSERT INTO user_activity (id,user_id,event_type,details,duration_seconds) VALUES (?,?,?,?,?)').bind(crypto.randomUUID(),user.id,'logout',null,0).run();
+    return json({saved:true});
+  }
   if (action === 'activity-track') {
     const user = await authUser(request, env); if (!user) return fail('Сессия истекла. Войдите снова.',401);
     const eventType = typeof body.eventType === 'string' ? body.eventType : '';
