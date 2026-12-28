@@ -408,7 +408,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       if (action === 'admin-user-permissions-get') {
         const raw = env.ADMIN_KV ? await env.ADMIN_KV.get('katoba:user-permissions:' + userId) : null;
         let permissions: {allow:string[];deny:string[]} = {allow:[],deny:[]};
-        try { const parsed = raw ? JSON.parse(raw) : {}; permissions = {allow:Array.isArray(parsed.allow) ? parsed.allow.filter((x:string)=>permissionIds.includes(x)) : [],deny:Array.isArray(parsed.deny) ? parsed.deny.filter((x:string)=>permissionIds.includes(x)) : []}; }
+        try { const parsed = raw ? JSON.parse(raw) : {}; permissions = {allow:Array.isArray(parsed.allow) ? parsed.allow.filter((x:unknown):x is string=>typeof x==='string' && permissionIds.includes(x)) : [],deny:Array.isArray(parsed.deny) ? parsed.deny.filter((x:unknown):x is string=>typeof x==='string' && permissionIds.includes(x)) : []}; }
         catch { return fail('Индивидуальные права повреждены.',500); }
         return json({userId,role:roleRu(target.role),permissions,rolePermissions:roleDefaults[roleRu(target.role)] ?? []});
       }
