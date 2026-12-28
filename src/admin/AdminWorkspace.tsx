@@ -16,6 +16,7 @@ const PERMISSIONS = [
   { id: 'manage_content', title: 'Чтение материалов', description: 'Загружать опубликованные учебные материалы из Cloudflare KV.' },
   { id: 'publish_content', title: 'Публикация материалов', description: 'Публиковать валидированный учебный контент в Cloudflare KV.' },
   { id: 'manage_announcements', title: 'Управление объявлениями', description: 'Создавать, изменять, отключать и удалять объявления сайта.' },
+  { id: 'manage_storage', title: 'Административное хранилище', description: 'Читать и записывать данные рабочего пространства и резервные копии в Cloudflare KV.' },
 ] as const;
 type AuditEntry = { id: string; actor_email: string; action: string; target_id: string; target_email: string; old_role: string | null; new_role: string | null; created_at: string };
 type FileEntry = { path: string; content: string };
