@@ -279,12 +279,11 @@ async function handle(request: Request, env: Env): Promise<Response> {
     if (!user) return fail('Не удалось войти через Google.',500);
     return json({ ...(await issue(user, env)), created });
   }
-  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete') {
+  if (action === 'admin-users-list' || action === 'admin-user-role' || action === 'admin-audit-list' || action === 'admin-content-load' || action === 'admin-content-publish' || action === 'admin-announcement-get' || action === 'admin-announcement-save' || action === 'admin-announcement-clear' || action === 'admin-premium-set' || action === 'admin-user-sessions-reset' || action === 'admin-user-permissions-get' || action === 'admin-user-permissions-set' || action === 'admin-user-delete' || action === 'admin-panel-access-check') {
     if (!env.ADMIN_EMAIL) return fail('Администратор не настроен: задайте ADMIN_EMAIL в окружении Worker.', 503);
     const actor = await authUser(request, env);
     if (!actor) return fail('Сессия истекла. Войдите снова.', 401);
     const isOwner = actor.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase();
-    const actorRole = roleRu(actor.role);
     const permissionIds = ['manage_users','manage_roles','manage_permissions','delete_users','manage_premium','reset_sessions','view_audit','manage_content','publish_content','manage_announcements','manage_storage'];
     const roleDefaults: Record<string, string[]> = {
       'ученик': [],
@@ -296,7 +295,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
       'admin-content-load':'manage_content','admin-content-publish':'publish_content',
       'admin-announcement-get':'manage_announcements','admin-announcement-save':'manage_announcements','admin-announcement-clear':'manage_announcements',
       'admin-premium-set':'manage_premium','admin-user-sessions-reset':'reset_sessions',
-      'admin-user-permissions-get':'manage_permissions','admin-user-permissions-set':'manage_permissions','admin-user-delete':'delete_users',
+      'admin-user-permissions-get':'manage_permissions','admin-user-permissions-set':'manage_permissions','admin-user-delete':'delete_users','admin-panel-access-check':'admin_panel_access',
     };
     const effectivePermission = async (user: UserRow, permissionId: string): Promise<boolean> => {
       if (env.ADMIN_EMAIL && user.email.toLowerCase() === env.ADMIN_EMAIL.toLowerCase()) return true;
@@ -312,6 +311,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
     const requiredPermission = permissionForAction[action];
     if (requiredPermission && !await effectivePermission(actor, requiredPermission)) return fail('Недостаточно прав для этого действия.', 403);
     if (['admin-user-role','admin-user-permissions-set','admin-user-delete'].includes(action) && !isOwner) return fail('Это действие доступно только владельцу Katoba.', 403);
+    if (action === 'admin-panel-access-check') return json({ allowed: true });
     if (action === 'admin-content-load') {
       if (!env.ADMIN_KV) return fail('Облачное хранилище не подключено.', 503);
       const stored = await env.ADMIN_KV.get('katoba:published-content');

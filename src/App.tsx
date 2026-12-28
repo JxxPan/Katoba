@@ -25,6 +25,27 @@ import Premium from './pages/Premium';
 import WordGames from './pages/WordGames';
 import ProjectPages from './pages/ProjectPages';
 
+function AdminAccess() {
+  const { go } = useApp();
+  const [status, setStatus] = useState<'checking' | 'allowed' | 'denied'>('checking');
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      let token = '';
+      try { token = localStorage.getItem('katoba:auth:token') || ''; } catch { /* storage unavailable */ }
+      if (!token) { if (alive) setStatus('denied'); return; }
+      try {
+        const response = await fetch('/api/auth', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'admin-panel-access-check' }) });
+        if (alive) setStatus(response.ok ? 'allowed' : 'denied');
+      } catch { if (alive) setStatus('denied'); }
+    })();
+    return () => { alive = false; };
+  }, []);
+  if (status === 'checking') return <section className="mx-auto max-w-xl rounded-2xl border bg-white p-6 text-center"><p className="text-sm text-slate-600">Проверяем разрешение на вход в админ-панель…</p></section>;
+  if (status === 'denied') return <section className="mx-auto max-w-xl rounded-2xl border bg-white p-6 text-center"><h1 className="text-xl font-bold">Доступ запрещён</h1><p className="mt-2 text-sm text-slate-600">Для входа в административную панель вашему аккаунту необходимо разрешение «Доступ в админ-панель».</p><button type="button" className="katoba-btn-primary mt-4 rounded-xl px-4 py-2 text-sm font-semibold" onClick={() => go('home')}>Вернуться на главную</button></section>;
+  return <Admin />;
+}
+
 function Router() {
   const { s } = useApp(); const [a, b, c, d, e] = s.view.split('.');
   if (a === 'learn') return b === 'course' ? <Course id={c} /> : b === 'lesson' ? <LessonView course={c} level={d} n={Number(e)} /> : <Learn />;
@@ -44,7 +65,7 @@ function Router() {
   if (a === 'prep' && b === 'vocabgames') return <WordGames />;
   if (a === 'prep') return <Prep skill={b} />;
   if (a === 'auth') return <Auth />;
-  if (a === 'admin') return <Admin />;
+  if (a === 'admin') return <AdminAccess />;
   if (a === 'stub') return <StubScreen k={b} />;
   return <Home />;
 }

@@ -6,6 +6,7 @@ type UserRole = 'ученик' | 'редактор' | 'администрато�
 type UserAccess = { id: string; name: string; email: string; role: UserRole; created_at?: string; premium?: boolean; premium_until?: number | null; premium_lifetime?: number };
 type PermissionOverride = { allow: string[]; deny: string[] };
 const PERMISSIONS = [
+  { id: 'admin_panel_access', title: 'Доступ в админ-панель', description: 'Разрешает вход и просмотр административного интерфейса Katoba. Отдельные действия внутри панели регулируются другими правами.' },
   { id: 'manage_users', title: 'Просмотр аккаунтов', description: 'Просматривать список пользователей и данные аккаунта в админ-разделе.' },
   { id: 'manage_roles', title: 'Назначение ролей', description: 'Менять стандартную роль пользователя. Доступно только владельцу Katoba.', ownerOnly: true },
   { id: 'manage_permissions', title: 'Управление индивидуальными правами', description: 'Просматривать права пользователей. Изменение набора прав остается только у владельца.' },
