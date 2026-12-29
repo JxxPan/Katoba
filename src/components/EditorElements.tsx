@@ -195,7 +195,8 @@ function ElementView({ item, items, editing, preview, selected, snapToGrid, grid
 }
 
 export default function EditorElements({ items, editing, preview, selectedId, snapToGrid, gridSize, showGuides, onSelect, onAdd, onPatch, onDelete, onDuplicate }: Props) {
-  const target = document.querySelector('main');
+  // Prefer the admin content canvas so the absolute overlay never covers its sidebar.
+  const target = document.querySelector('.katoba-admin-main') || document.querySelector('main');
   const [guides, setGuides] = useState<Guide[]>([]);
   useEffect(() => { if (!editing || preview) setGuides([]); }, [editing, preview]);
   if (!target) return null;
