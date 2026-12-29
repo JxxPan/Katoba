@@ -51,3 +51,121 @@
 @media(max-width:480px){.katoba-admin-dashboard .katoba-admin-panel .katoba-admin-quick-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 :root[data-theme="dark"] .katoba-admin-sidebar .katoba-admin-edit-page-action{background:#33231f;border-color:#b83a2d55;color:#ffb4a9}
 :root[data-theme="dark"] .katoba-admin-sidebar .katoba-admin-edit-page-action:hover{background:#b83a2d;color:#fff}
+
+
+/* Builder canvas responsive fix: adapt admin layout to the simulated canvas width,
+   not only to the real browser viewport. */
+.katoba-admin-shell {
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+.katoba-admin-frame {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: clamp(190px, 24%, 250px) minmax(0, 1fr);
+}
+.katoba-admin-main {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.katoba-admin-page-heading {
+  width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.katoba-admin-page-heading > div {
+  min-width: 0;
+  flex: 1 1 15rem;
+}
+.katoba-admin-page-heading h1 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.katoba-admin-page-date {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@container (max-width: 760px) {
+  .katoba-admin-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 10px;
+  }
+  .katoba-admin-sidebar {
+    position: relative;
+    top: auto;
+    width: 100%;
+    height: auto;
+    max-height: 9rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    padding: 8px;
+  }
+  .katoba-admin-sidebar-caption,
+  .katoba-admin-sidebar-bottom {
+    display: none;
+  }
+  .katoba-admin-nav-item {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 9rem;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .katoba-admin-main {
+    padding: 4px 2px;
+  }
+  .katoba-admin-dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .katoba-admin-hero {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+@container (max-width: 560px) {
+  .katoba-admin-page-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .katoba-admin-page-heading > div {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+  .katoba-admin-page-heading h1 {
+    font-size: clamp(22px, 7cqw, 28px);
+    line-height: 1.15;
+  }
+  .katoba-admin-page-date {
+    white-space: normal;
+  }
+  .katoba-admin-dashboard-grid,
+  .katoba-admin-quick-actions,
+  .katoba-admin-system-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .katoba-admin-levels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .katoba-admin-hero {
+    padding: 16px;
+  }
+  .katoba-admin-hero h2 {
+    font-size: clamp(21px, 6cqw, 26px);
+    overflow-wrap: anywhere;
+  }
+}
