@@ -150,51 +150,38 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   const pageData = data.pages[pageKey] || {};
   const addedElements = Object.entries(pageData).filter(([key, value]) => key.startsWith('element::') && value.id && value.type).map(([, value]) => value as AddedElement);
   useEffect(() => {
-    // Keep viewport sizing on the outer page main; root() is the scoped edit canvas.
-    const main = document.querySelector('main') as HTMLElement | null;
-    if (!editing || !main) return;
+    // Resize only the editor canvas, never the outer application <main>.
+    // The outer main participates in the admin grid and its width must be
+    // determined by the layout, not by browser zoom or fixed dock deductions.
+    const canvas = (document.querySelector('.katoba-admin-main') || root()) as HTMLElement | null;
+    if (!editing || !canvas) return;
     const properties = ['width', 'max-width', 'margin-inline', 'box-sizing'] as const;
     const previous = properties.map(property => ({
-      property, value: main.style.getPropertyValue(property), priority: main.style.getPropertyPriority(property),
+      property, value: canvas.style.getPropertyValue(property), priority: canvas.style.getPropertyPriority(property),
     }));
     const applyViewport = () => {
-      const narrowViewport = window.innerWidth <= 900;
       let width: string;
       let maxWidth: string;
       let marginInline: string;
       if (device === 'phone') {
-        width = 'min(375px, 100%)';
-        maxWidth = '375px';
-        marginInline = 'auto';
+        width = 'min(375px, 100%)'; maxWidth = '375px'; marginInline = 'auto';
       } else if (device === 'tablet') {
-        width = 'min(768px, 100%)';
-        maxWidth = '768px';
-        marginInline = 'auto';
-      } else if (narrowViewport) {
-        width = 'calc(100% - 1rem)';
-        maxWidth = '100%';
-        marginInline = '.5rem';
-      } else if (window.innerWidth <= 1360) {
-        width = 'calc(100vw - 360px)';
-        maxWidth = 'calc(100vw - 360px)';
-        marginInline = '1rem 344px';
+        width = 'min(768px, 100%)'; maxWidth = '768px'; marginInline = 'auto';
       } else {
-        width = 'calc(100vw - 404px)';
-        maxWidth = 'calc(100vw - 404px)';
-        marginInline = '1rem 388px';
+        width = '100%'; maxWidth = 'none'; marginInline = '0';
       }
-      main.style.setProperty('width', width, 'important');
-      main.style.setProperty('max-width', maxWidth, 'important');
-      main.style.setProperty('margin-inline', marginInline, 'important');
-      main.style.setProperty('box-sizing', 'border-box', 'important');
+      canvas.style.setProperty('width', width, 'important');
+      canvas.style.setProperty('max-width', maxWidth, 'important');
+      canvas.style.setProperty('margin-inline', marginInline, 'important');
+      canvas.style.setProperty('box-sizing', 'border-box', 'important');
     };
     applyViewport();
     window.addEventListener('resize', applyViewport);
     return () => {
       window.removeEventListener('resize', applyViewport);
       previous.forEach(({ property, value, priority }) => {
-        if (value) main.style.setProperty(property, value, priority);
-        else main.style.removeProperty(property);
+        if (value) canvas.style.setProperty(property, value, priority);
+        else canvas.style.removeProperty(property);
       });
     };
   }, [editing, device, root]);
