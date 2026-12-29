@@ -109,7 +109,12 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   const [projectFiles, setProjectFiles] = useState<ProjectFile[]>(() => { try { return JSON.parse(localStorage.getItem(PROJECT_FILES_KEY) || '[]') as ProjectFile[]; } catch { return []; } });
   const [changeRecords, setChangeRecords] = useState<ChangeRecord[]>(() => { try { return JSON.parse(localStorage.getItem(CHANGE_LOG_KEY) || '[]') as ChangeRecord[]; } catch { return []; } });
   const rootRef = useRef<HTMLElement | null>(null);
-  const root = useCallback(() => document.querySelector('main') as HTMLElement | null, []);
+  const root = useCallback(() => {
+    // On the admin route, use the dashboard content as the editing canvas.
+    // The outer <main> also contains the sidebar, so placing the element layer there
+    // makes absolute-positioned test/design elements overlap navigation at 100% zoom.
+    return (document.querySelector('.katoba-admin-main') || document.querySelector('main')) as HTMLElement | null;
+  }, []);
   const applying = useRef(false);
 
   useEffect(() => {
@@ -145,7 +150,8 @@ export default function PageEditor({ pageKey }: { pageKey: string }) {
   const pageData = data.pages[pageKey] || {};
   const addedElements = Object.entries(pageData).filter(([key, value]) => key.startsWith('element::') && value.id && value.type).map(([, value]) => value as AddedElement);
   useEffect(() => {
-    const main = root();
+    // Keep viewport sizing on the outer page main; root() is the scoped edit canvas.
+    const main = document.querySelector('main') as HTMLElement | null;
     if (!editing || !main) return;
     const properties = ['width', 'max-width', 'margin-inline', 'box-sizing'] as const;
     const previous = properties.map(property => ({
