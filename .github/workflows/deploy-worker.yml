@@ -44,6 +44,9 @@ jobs:
         env:
           # Google OAuth Web Client ID is public and must match wrangler.jsonc.
           VITE_GOOGLE_CLIENT_ID: 369997755783-g8rr66fab07ac0e58t8tn9safpv9ca1g.apps.googleusercontent.com
+          # Owner-approved Monetag In-Page Push zone. Do not allow a stale
+          # repository variable to silently turn production advertising off.
+          VITE_KATOBA_ADS_ENABLED: 'true'
         run: npm run build
       - name: Validate Cloudflare credentials are configured
         env:
