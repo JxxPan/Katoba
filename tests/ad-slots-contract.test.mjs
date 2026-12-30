@@ -11,6 +11,20 @@ test('ad slots stay disabled unless explicit Vite flag is true', async () => {
   assert.match(component, /aria-label="Рекламный блок"/);
 });
 
+test('approved Monetag tag is injected into document head, not body', async () => {
+  const component = await read('../src/components/AdSlot.tsx');
+  assert.match(component, /MONETAG_ZONE_ID = '12607608'/);
+  assert.match(component, /script\.src = 'https:\/\/nap5k\.com\/tag\.min\.js'/);
+  assert.match(component, /document\.head\.prepend\(script\)/);
+  assert.doesNotMatch(component, /document\.body\.appendChild\(script\)/);
+});
+
+test('production deploy cannot be silently disabled by a stale GitHub variable', async () => {
+  const workflow = await read('../.github/workflows/deploy-worker.yml');
+  assert.match(workflow, /VITE_KATOBA_ADS_ENABLED: 'true'/);
+  assert.doesNotMatch(workflow, /vars\.VITE_KATOBA_ADS_ENABLED/);
+});
+
 test('ad slots are placed only on home and practice overview', async () => {
   const home = await read('../src/pages/Home.tsx');
   const practice = await read('../src/pages/Practice.tsx');
