@@ -5,11 +5,12 @@ import { useContent } from '../contentStore';
 import { iso, nextExam, streakOf, useApp } from '../store';
 import { Btn, Card, Chip, H } from '../components/ui';
 import QuestionCard from '../components/QuestionCard';
+import AdSlot from '../components/AdSlot';
 
 const FAQ: [string, string][] = [
   ['Что такое JLPT?', 'Официальный экзамен по японскому языку (Japanese-Language Proficiency Test), его проводят Japan Foundation и JEES. Пять уровней: от N5 (начальный) до N1 (продвинутый).'],
   ['Чем отличаются режимы практики?', 'Быстрая практика — разминка с мгновенным итогом. Режим обучения — свой темп, пауза и разбор. Реальный экзамен — таймер, секции и аудио один раз, как на тесте.'],
-  ['Это бесплатно?', 'Базовые уроки и быстрая практика доступны бесплатно. Premium открывает дополнительные возможности, включая безлимитное Smart Review и реальный экзаменационный режим на готовых уровнях. Оплата доступна через Stripe, если тарифы настроены.'],
+  ['Это бесплатно?', 'Базовые уроки и быстрая практика доступны бесплатно. Premium открывает дополнительные возможности, включая безлимитное Smart Review и реальный экзаменационный режим на готовых уровнях. Доступ Premium пока выдаётся администратором.'],
   ['Где посмотреть свои ответы и ошибки?', 'В Профиле: история попыток, статистика и работа над ошибками.'],
 ];
 const BENEFITS: [string, string][] = [
@@ -53,6 +54,7 @@ export default function Home() {
     <div className="grid gap-4 md:grid-cols-3">
       <Card className="md:col-span-2"><Countdown /></Card>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-1">{stat(`🔥 ${streakOf(s.days)}`, 'дн. подряд (стрик)', 'profile')}{stat(due, 'повторений на сегодня', 'review')}</div></div>
+    <AdSlot slot="home-inline" premium={s.account?.premium === true} />
     <section><H sub="Каждый уровень: учебник + пробный тест в формате JLPT">Ваш путь в японском</H>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 shadow-sm"><b>あ</b> Азбука (хирагана и катакана) <Btn kind="ghost" className="ml-auto" onClick={() => go('tools.kana')}>Таблица каны</Btn></div>
