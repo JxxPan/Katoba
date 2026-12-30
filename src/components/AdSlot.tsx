@@ -1,11 +1,14 @@
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 
 /**
- * Reusable, non-intrusive ad placement.
- * The slot is disabled by default; enabling it only renders a labeled container.
- * No ad network, remote script, tracking, or provider is loaded by this component.
+ * Monetag In-Page Push is loaded only while a free-user ad placement is mounted.
+ * The provider script is external and may render its own in-page creative.
+ * Keep the feature disabled until the production build flag is explicitly enabled.
  */
 const ADS_ENABLED = import.meta.env.VITE_KATOBA_ADS_ENABLED === 'true';
+const MONETAG_ZONE_ID = '12607608';
+const MONETAG_SCRIPT_ID = 'katoba-monetag-inpage-push';
 
 type AdSlotProps = {
   slot: 'home-inline' | 'practice-footer';
@@ -14,6 +17,26 @@ type AdSlotProps = {
 };
 
 export default function AdSlot({ slot, premium = false, children }: AdSlotProps) {
+  useEffect(() => {
+    if (!ADS_ENABLED || premium) return;
+
+    // Avoid duplicate provider scripts if multiple placements mount in one session.
+    if (document.getElementById(MONETAG_SCRIPT_ID)) return;
+
+    const script = document.createElement('script');
+    script.id = MONETAG_SCRIPT_ID;
+    script.dataset.zone = MONETAG_ZONE_ID;
+    script.src = 'https://nap5k.com/tag.min.js';
+    script.async = true;
+    document.body.appendChild(script);
+
+    return () => {
+      // Remove the loader when leaving an ad-enabled page. This cannot guarantee
+      // removal of creatives already injected by the third-party provider.
+      script.remove();
+    };
+  }, [premium]);
+
   if (!ADS_ENABLED || premium) return null;
 
   return (
@@ -21,11 +44,10 @@ export default function AdSlot({ slot, premium = false, children }: AdSlotProps)
       className="katoba-ad-slot"
       aria-label="Рекламный блок"
       data-ad-slot={slot}
+      data-ad-provider="monetag"
     >
       <span className="katoba-ad-slot__label">Реклама</span>
-      <div className="katoba-ad-slot__content">
-        {children ?? <span>Рекламное место · интеграция не подключена</span>}
-      </div>
+      {children && <div className="katoba-ad-slot__content">{children}</div>}
     </aside>
   );
 }
