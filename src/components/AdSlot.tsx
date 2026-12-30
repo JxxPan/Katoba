@@ -2,10 +2,10 @@ import { useEffect } from 'react';
 
 /**
  * Single site-wide Monetag MultiTag placement.
- * The provider script is loaded once from <head>; Monetag controls the
- * creatives and formats enabled for this zone.
+ * The provider controls which MultiTag creatives and formats are eligible.
+ * Do not gate this on a Vite build variable: a missing build-time flag silently
+ * disables all ads even when the approved zone is configured correctly.
  */
-const ADS_ENABLED = import.meta.env.VITE_KATOBA_ADS_ENABLED === 'true';
 const MONETAG_ZONE_ID = '329776';
 const MONETAG_SCRIPT_ID = 'katoba-monetag-multitag';
 
@@ -16,7 +16,7 @@ type AdSlotProps = {
 };
 
 export default function AdSlot({ slot, premium = false, enabled = true }: AdSlotProps) {
-  const active = ADS_ENABLED && enabled && !premium;
+  const active = enabled && !premium;
 
   useEffect(() => {
     if (!active) {
@@ -32,6 +32,10 @@ export default function AdSlot({ slot, premium = false, enabled = true }: AdSlot
     script.async = true;
     // Keep Monetag's tag from being delayed by Cloudflare Rocket Loader.
     script.setAttribute('data-cfasync', 'false');
+    script.onerror = () => {
+      console.error('[Katoba ads] Monetag MultiTag script failed to load.');
+      script.remove();
+    };
     document.head.appendChild(script);
 
     return () => {
