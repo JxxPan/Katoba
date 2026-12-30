@@ -27,6 +27,8 @@ export default function AdSlot({ slot, premium = false, enabled = true }: AdSlot
 
     const script = document.createElement('script');
     script.id = MONETAG_SCRIPT_ID;
+    // Monetag requires this attribute when Cloudflare Rocket Loader is enabled.
+    script.setAttribute('data-cfasync', 'false');
     script.dataset.zone = MONETAG_ZONE_ID;
     script.src = 'https://nap5k.com/tag.min.js';
     script.async = true;
