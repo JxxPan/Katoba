@@ -24,6 +24,11 @@ test('quiz result is not conveyed by colour alone', async () => {
   assert.match(card, /role="status"/);
 });
 
+test('current section follows the view, IME Enter is ignored in Safari', async () => {
+  assert.match(await read('../src/App.tsx'), /section === id \\? 'page'/);
+  assert.match(await read('../src/pages/Auth.tsx'), /keyCode === 229/);
+});
+
 test('reduced motion is respected', async () => {
   assert.match(await read('../src/index.css'), /prefers-reduced-motion:reduce/);
 });
