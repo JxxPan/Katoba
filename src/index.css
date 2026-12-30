@@ -13,7 +13,3 @@ rt{font-size:.5em;color:#64748b;font-weight:400}
 .katoba-ad-slot__content{display:flex;min-height:2.5rem;align-items:center;justify-content:center;overflow-wrap:anywhere;font-size:.75rem;line-height:1.4;}
 @media(min-width:768px){.katoba-ad-slot{margin:1.5rem 0;padding:1rem 1.25rem}.katoba-ad-slot__content{min-height:3rem;font-size:.8125rem}}
 @media(prefers-reduced-motion:reduce){.katoba-ad-slot *{animation:none!important;transition:none!important}}
-
-/* Единственная рекламная полоса Monetag над шапкой сайта. */
-.katoba-ad-slot--header{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-height:34px;margin:0;padding:4px 12px;border:0;border-bottom:1px solid #e8dfd1;border-radius:0;background:#f7f3ec;color:#786b5d;text-align:center}
-.katoba-ad-slot--header .katoba-ad-slot__label{display:block;margin:0;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#8a7760}
