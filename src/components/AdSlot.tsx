@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 
 /**
- * Single site-wide Monetag In-Page Push placement.
- * The provider script is loaded once from <head>; Monetag controls the actual
- * In-Page Push creative and its delivery/positioning.
+ * Single site-wide Monetag MultiTag placement.
+ * The provider script is loaded once from <head>; Monetag controls the
+ * creatives and formats enabled for this zone.
  */
 const ADS_ENABLED = import.meta.env.VITE_KATOBA_ADS_ENABLED === 'true';
-const MONETAG_ZONE_ID = '12607608';
-const MONETAG_SCRIPT_ID = 'katoba-monetag-inpage-push';
+const MONETAG_ZONE_ID = '329776';
+const MONETAG_SCRIPT_ID = 'katoba-monetag-multitag';
 
 type AdSlotProps = {
   slot: 'header-banner';
@@ -27,11 +27,11 @@ export default function AdSlot({ slot, premium = false, enabled = true }: AdSlot
 
     const script = document.createElement('script');
     script.id = MONETAG_SCRIPT_ID;
-    // Monetag requires this attribute when Cloudflare Rocket Loader is enabled.
-    script.setAttribute('data-cfasync', 'false');
+    script.src = 'https://quge5.com/88/tag.min.js';
     script.dataset.zone = MONETAG_ZONE_ID;
-    script.src = 'https://nap5k.com/tag.min.js';
     script.async = true;
+    // Keep Monetag's tag from being delayed by Cloudflare Rocket Loader.
+    script.setAttribute('data-cfasync', 'false');
     document.head.appendChild(script);
 
     return () => {
