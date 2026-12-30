@@ -25,7 +25,7 @@ test('quiz result is not conveyed by colour alone', async () => {
 });
 
 test('current section follows the view, IME Enter is ignored in Safari', async () => {
-  assert.match(await read('../src/App.tsx'), /section === id \\? 'page'/);
+  assert.match(await read('../src/App.tsx'), /section === id \? 'page'/);
   assert.match(await read('../src/pages/Auth.tsx'), /keyCode === 229/);
 });
 
