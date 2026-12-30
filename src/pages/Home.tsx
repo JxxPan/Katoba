@@ -5,7 +5,6 @@ import { useContent } from '../contentStore';
 import { iso, nextExam, streakOf, useApp } from '../store';
 import { Btn, Card, Chip, H } from '../components/ui';
 import QuestionCard from '../components/QuestionCard';
-import AdSlot from '../components/AdSlot';
 
 const FAQ: [string, string][] = [
   ['Что такое JLPT?', 'Официальный экзамен по японскому языку (Japanese-Language Proficiency Test), его проводят Japan Foundation и JEES. Пять уровней: от N5 (начальный) до N1 (продвинутый).'],
@@ -54,7 +53,6 @@ export default function Home() {
     <div className="grid gap-4 md:grid-cols-3">
       <Card className="md:col-span-2"><Countdown /></Card>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-1">{stat(`🔥 ${streakOf(s.days)}`, 'дн. подряд (стрик)', 'profile')}{stat(due, 'повторений на сегодня', 'review')}</div></div>
-    <AdSlot slot="home-inline" premium={s.account?.premium === true} />
     <section><H sub="Каждый уровень: учебник + пробный тест в формате JLPT">Ваш путь в японском</H>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 shadow-sm"><b>あ</b> Азбука (хирагана и катакана) <Btn kind="ghost" className="ml-auto" onClick={() => go('tools.kana')}>Таблица каны</Btn></div>
