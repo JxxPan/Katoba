@@ -43,7 +43,7 @@ export default function Auth() {
   }
   const up = mode === 'up'; const field = 'mt-1 block w-full rounded-lg border px-3 py-2';
   const submitEmail = () => mode === 'reset-request' ? requestReset() : submit();
-  const onEnter = (action: () => void) => (e: { key: string; nativeEvent: { isComposing: boolean }; preventDefault: () => void }) => { if (e.key !== 'Enter' || e.nativeEvent.isComposing || busy) return; e.preventDefault(); action(); };
+  const onEnter = (action: () => void) => (e: { key: string; nativeEvent: { isComposing: boolean; keyCode: number }; preventDefault: () => void }) => { if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229 || busy) return; e.preventDefault(); action(); };
   useEffect(() => { const hash = location.hash; if (hash.startsWith('#auth-reset=')) { setResetToken(decodeURIComponent(hash.slice('#auth-reset='.length))); setMode('reset-confirm'); } }, []);
   useEffect(() => {
     let alive = true;
