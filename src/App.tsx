@@ -21,6 +21,7 @@ import Prep from './pages/Prep';
 import Auth from './pages/Auth';
 import Admin from './pages/Admin';
 import PageEditor from './components/PageEditor';
+import AdSlot from './components/AdSlot';
 import Premium from './pages/Premium';
 import WordGames from './pages/WordGames';
 import ProjectPages from './pages/ProjectPages';
@@ -250,6 +251,7 @@ function Shell() {
   const link = (id: string, ru: string) => <button key={id} onClick={() => go(id)} className={`shrink-0 rounded-lg px-2 py-1.5 text-xs font-semibold transition xl:px-2.5 xl:text-sm ${s.tab === id ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>{ru}</button>;
   return <div className={`katoba-page min-h-screen bg-slate-50 text-slate-900 ${s.compact ? 'text-sm' : ''} ${s.view.split('.')[0] === 'admin' ? 'katoba-admin-route' : ''}`}>
     {testBotMode && <div role="status" className="sticky top-0 z-[200] flex flex-wrap items-center gap-2 border-b border-amber-300 bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-950 sm:text-sm"><span className="mr-auto">РЕЖИМ ТЕСТОВОГО БОТА · изменения не затрагивают реальные аккаунты</span><button type="button" onClick={exitTestBot} className="rounded-lg border border-amber-400 bg-white px-3 py-1.5">Завершить тест</button></div>}
+    <AdSlot slot="header-banner" premium={s.account?.premium === true} enabled={!testBotMode} />
     <header className={`sticky ${testBotMode ? "top-10" : "top-0"} z-10 border-b bg-white katoba-card`}><div className="mx-auto flex w-full max-w-screen-2xl flex-nowrap items-center gap-2 px-3 py-2 sm:px-4 xl:px-6">
       <button onClick={logo} className="min-w-0 shrink-0 text-base font-bold text-rose-600 sm:text-lg">Katoba <span className="hidden text-xs font-normal text-slate-400 sm:inline">かとば</span></button>
       <nav aria-label="Основная навигация" className="mx-1 hidden min-w-0 flex-1 flex-nowrap items-center justify-center gap-0.5 overflow-visible whitespace-nowrap rounded-xl bg-slate-100 p-1 lg:flex xl:mx-2 xl:gap-1">{TABS.map(t => link(t.id, t.ru))}{link('tools', 'Инструменты')}</nav>
