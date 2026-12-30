@@ -45,8 +45,6 @@ API-маршруты обрабатываются Worker (методы и дей
 | `POST /api/admin-storage` | Доступ к общему админ-хранилищу |
 | `GET /api/content` | Получение опубликованного контента |
 | `GET /api/announcement` | Получение объявления |
-| `POST /api/billing/checkout` | Создание Stripe Checkout |
-| `POST /api/billing/webhook` | Проверка и обработка webhook Stripe |
 
 API не должен считаться проверенным только на основании успешной сборки; авторизованные runtime-сценарии требуют отдельного тестирования.
 
@@ -64,7 +62,6 @@ API не должен считаться проверенным только н�
 - Для административных функций: `ADMIN_SECRET` (admin-storage), `ADMIN_EMAIL` (права владельца в auth).
 - Google OAuth: `GOOGLE_CLIENT_ID`.
 - Восстановление пароля: `RESEND_API_KEY`, `RESEND_FROM`, опционально `APP_URL`.
-- Stripe: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_YEARLY`, `STRIPE_PRICE_LIFETIME`; `APP_URL` используется для URL возврата.
 
 Проверяйте фактические bindings и secrets в Cloudflare Dashboard для нужного окружения. Placeholder в tracked-конфигурации не означает, что OAuth/платежи настроены в production.
 
