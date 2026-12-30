@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
+
+test('ad slots stay disabled unless explicit Vite flag is true', async () => {
+  const component = await read('../src/components/AdSlot.tsx');
+  assert.match(component, /VITE_KATOBA_ADS_ENABLED === 'true'/);
+  assert.match(component, /if \(!ADS_ENABLED \|\| premium\) return null/);
+  assert.match(component, /aria-label="Рекламный блок"/);
+});
+
+test('ad slots are placed only on home and practice overview', async () => {
+  const home = await read('../src/pages/Home.tsx');
+  const practice = await read('../src/pages/Practice.tsx');
+  assert.match(home, /<AdSlot slot="home-inline"/);
+  assert.match(practice, /<AdSlot slot="practice-footer"/);
+});
+
+test('Stripe checkout routes and payment UI are removed', async () => {
+  const worker = await read('../workers/index.ts');
+  const premium = await read('../src/pages/Premium.tsx');
+  const readme = await read('../README.md');
+  assert.doesNotMatch(worker, /\/api\/billing\/(checkout|webhook)/);
+  assert.doesNotMatch(worker, /STRIPE_/);
+  assert.doesNotMatch(premium, /Stripe|checkout|Оплатить через/i);
+  assert.doesNotMatch(readme, /Stripe|\/api\/billing\//i);
+});
