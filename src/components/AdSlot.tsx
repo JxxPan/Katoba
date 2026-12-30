@@ -1,25 +1,28 @@
 import { useEffect } from 'react';
-import type { ReactNode } from 'react';
 
 /**
- * Monetag In-Page Push is activated only on free-user pages that contain an
- * approved ad placement. Monetag requires its tag to be installed in <head>.
+ * Single site-wide Monetag In-Page Push placement.
+ * The provider script is loaded once from <head>; Monetag controls the actual
+ * In-Page Push creative and its delivery/positioning.
  */
 const ADS_ENABLED = import.meta.env.VITE_KATOBA_ADS_ENABLED === 'true';
 const MONETAG_ZONE_ID = '12607608';
 const MONETAG_SCRIPT_ID = 'katoba-monetag-inpage-push';
 
 type AdSlotProps = {
-  slot: 'home-inline' | 'practice-footer';
+  slot: 'header-banner';
   premium?: boolean;
-  children?: ReactNode;
+  enabled?: boolean;
 };
 
-export default function AdSlot({ slot, premium = false, children }: AdSlotProps) {
-  useEffect(() => {
-    if (!ADS_ENABLED || premium) return;
+export default function AdSlot({ slot, premium = false, enabled = true }: AdSlotProps) {
+  const active = ADS_ENABLED && enabled && !premium;
 
-    // One provider tag per page session; put it in <head> as required by Monetag.
+  useEffect(() => {
+    if (!active) {
+      document.getElementById(MONETAG_SCRIPT_ID)?.remove();
+      return;
+    }
     if (document.getElementById(MONETAG_SCRIPT_ID)) return;
 
     const script = document.createElement('script');
@@ -27,26 +30,24 @@ export default function AdSlot({ slot, premium = false, children }: AdSlotProps)
     script.dataset.zone = MONETAG_ZONE_ID;
     script.src = 'https://nap5k.com/tag.min.js';
     script.async = true;
-    document.head.prepend(script);
+    document.head.appendChild(script);
 
     return () => {
-      // Removing the tag prevents another page from keeping the loader active.
-      // It cannot guarantee removal of creatives already injected by the provider.
       script.remove();
     };
-  }, [premium]);
+  }, [active]);
 
-  if (!ADS_ENABLED || premium) return null;
+  if (!active) return null;
 
   return (
     <aside
-      className="katoba-ad-slot"
+      className="katoba-ad-slot katoba-ad-slot--header"
       aria-label="Рекламный блок"
       data-ad-slot={slot}
       data-ad-provider="monetag"
+      data-ad-zone={MONETAG_ZONE_ID}
     >
       <span className="katoba-ad-slot__label">Реклама</span>
-      {children && <div className="katoba-ad-slot__content">{children}</div>}
     </aside>
   );
 }
